@@ -4,6 +4,7 @@ import { askTab } from '@/lib/tab';
 import { getSettings, handoffsItem, pendingItem } from '@/lib/storage';
 import { buildHandoff, renderCapsule, type HandoffSections } from '@/lib/handoff';
 import { PROVIDERS, PROVIDER_IDS } from '@/lib/providers';
+import { formatTokenCount, estimateConversationTokens } from '@/lib/tokens';
 import { browser } from '#imports';
 import { track } from '@/lib/analytics';
 import {
@@ -120,11 +121,18 @@ export default function Handoff() {
             <span className="text-[11px] font-medium tracking-wide uppercase text-white/50">
               Capsule Modules ({engineUsed})
             </span>
-            {sanitizedCount > 0 && (
-              <span className="flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-300">
-                🛡️ {sanitizedCount} secrets sanitized
-              </span>
-            )}
+            <div className="flex items-center gap-1.5">
+              {conv && (
+                <span className="rounded-full border border-sky-400/30 bg-sky-500/15 px-2 py-0.5 text-[10px] text-sky-200">
+                  ⚡ ~{formatTokenCount(estimateConversationTokens(conv.messages).totalTokens)} tokens
+                </span>
+              )}
+              {sanitizedCount > 0 && (
+                <span className="flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-300">
+                  🛡️ {sanitizedCount} sanitized
+                </span>
+              )}
+            </div>
           </div>
           <div className="flex flex-wrap gap-1.5">
             {[
