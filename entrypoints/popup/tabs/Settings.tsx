@@ -84,7 +84,8 @@ export default function Settings() {
         </div>
 
         <select
-          className="field cursor-pointer text-[12px]"
+          className="field cursor-pointer text-[12px] font-medium"
+          style={{ backgroundColor: '#131525', color: '#f1f5f9' }}
           value={s.llmProvider}
           onChange={(e) => {
             const p = e.target.value as LLMProvider;
@@ -102,11 +103,21 @@ export default function Settings() {
             setTestResult(null);
           }}
         >
-          <option value="local">Local Heuristics (Default, ₹0 / No Key)</option>
-          <option value="gemini">Google Gemini API (Free Tier Available)</option>
-          <option value="groq">Groq (Llama 3.3 70B / Ultra-Fast Free Tier)</option>
-          <option value="openai">OpenAI (GPT-4o-mini / GPT-4o)</option>
-          <option value="anthropic">Anthropic (Claude 3.5 Sonnet / Haiku)</option>
+          <option value="local" style={{ backgroundColor: '#181a2e', color: '#f1f5f9' }}>
+            Local Heuristics (Default, ₹0 / No Key)
+          </option>
+          <option value="gemini" style={{ backgroundColor: '#181a2e', color: '#f1f5f9' }}>
+            Google Gemini API (Free Tier Available)
+          </option>
+          <option value="groq" style={{ backgroundColor: '#181a2e', color: '#f1f5f9' }}>
+            Groq (Llama 3.3 70B / Ultra-Fast Free Tier)
+          </option>
+          <option value="openai" style={{ backgroundColor: '#181a2e', color: '#f1f5f9' }}>
+            OpenAI (GPT-4o-mini / GPT-4o)
+          </option>
+          <option value="anthropic" style={{ backgroundColor: '#181a2e', color: '#f1f5f9' }}>
+            Anthropic (Claude 3.5 Sonnet / Haiku)
+          </option>
         </select>
 
         {s.llmProvider === 'gemini' && (

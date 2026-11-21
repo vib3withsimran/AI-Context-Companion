@@ -159,63 +159,100 @@ export function detectLimitWarning(p: ProviderId): LimitWarning | null {
 
     if (p === 'claude') {
       const remainingMatch = bodyText.match(
-        /(?:you have|have)\s+(\d+)\s+messages?\s+remaining(?:\s+until\s+([0-9:]+\s*(?:am|pm)?))?/i,
+        /(?:you have|you've|have)?\s*(\d+)\s+messages?\s+(?:remaining|left)(?:\s+(?:until|before)\s+([0-9:]+\s*(?:am|pm)?|[a-z0-9\s]+))?/i,
       );
       if (remainingMatch) {
         return {
           detected: true,
-          message: remainingMatch[0],
-          resetsIn: remainingMatch[2] ? `Resets at ${remainingMatch[2]}` : null,
+          message: remainingMatch[0].trim(),
+          resetsIn: remainingMatch[2] ? `Resets at ${remainingMatch[2].trim()}` : null,
         };
       }
 
       const limitReachedMatch = bodyText.match(
-        /(?:free plan|message)\s+limit reached(?:\s*[-–.]?\s*(?:resets|try again)?\s*(?:at|in)?\s*([0-9:]+\s*(?:am|pm)?))?/i,
+        /(?:free plan|message|usage)\s+limit reached(?:\s*[-–.]?\s*(?:resets|try again)?\s*(?:at|in)?\s*([0-9:]+\s*(?:am|pm)?))?/i,
       );
       if (limitReachedMatch) {
         return {
           detected: true,
           message: 'Claude message limit reached',
-          resetsIn: limitReachedMatch[1] ? `Resets at ${limitReachedMatch[1]}` : null,
+          resetsIn: limitReachedMatch[1] ? `Resets at ${limitReachedMatch[1].trim()}` : null,
+        };
+      }
+
+      const outOfMessagesMatch = bodyText.match(
+        /(?:you are|you're)\s+out of messages(?:\s+until\s+([0-9:]+\s*(?:am|pm)?))?/i,
+      );
+      if (outOfMessagesMatch) {
+        return {
+          detected: true,
+          message: 'Out of messages on Claude',
+          resetsIn: outOfMessagesMatch[1] ? `Resets at ${outOfMessagesMatch[1].trim()}` : null,
+        };
+      }
+
+      // Check for Claude warning banner containers
+      const banner = document.querySelector<HTMLElement>('[data-testid*="banner"], [class*="banner"], [class*="warning-message"]');
+      if (banner && (banner.textContent || '').match(/limit|remaining|reset/i)) {
+        return {
+          detected: true,
+          message: (banner.textContent || 'Claude limit warning').slice(0, 100).trim(),
         };
       }
     }
 
     if (p === 'chatgpt') {
       const gptMatch = bodyText.match(
-        /you(?:'ve| have) reached (?:your|the current) (?:usage )?limit(?:\s+for\s+[a-zA-Z0-9.-]+)?(?:\.|\s+)*(?:try again after\s+([0-9:]+\s*(?:am|pm)?))?/i,
+        /you(?:'ve| have) reached (?:your|the current) (?:usage )?limit(?:\s+for\s+[a-zA-Z0-9.-]+)?(?:\.|\s+)*(?:try again (?:after|at)\s+([0-9:]+\s*(?:am|pm)?))?/i,
       );
       if (gptMatch) {
         return {
           detected: true,
-          message: gptMatch[0].slice(100),
-          resetsIn: gptMatch[1] ? `Resets after ${gptMatch[1]}` : null,
+          message: gptMatch[0].slice(0, 100).trim(),
+          resetsIn: gptMatch[1] ? `Resets after ${gptMatch[1].trim()}` : null,
         };
       }
 
       const errorTurn = document.querySelector<HTMLElement>(
-        '[data-testid="conversation-turn-error"], div[class*="text-token-text-error"]',
+        '[data-testid="conversation-turn-error"], [data-testid*="error"], div[class*="text-token-text-error"]',
       );
-      if (errorTurn && (errorTurn.textContent || '').match(/limit/i)) {
+      if (errorTurn && (errorTurn.textContent || '').match(/limit|try again/i)) {
         return {
           detected: true,
           message: (errorTurn.textContent || 'ChatGPT limit reached').slice(0, 100).trim(),
         };
       }
+
+      // Check disabled textarea with limit placeholder
+      const gptTextarea = document.querySelector<HTMLTextAreaElement>('#prompt-textarea');
+      if (gptTextarea?.disabled && (gptTextarea.placeholder || '').match(/limit|reached/i)) {
+        return {
+          detected: true,
+          message: gptTextarea.placeholder.slice(0, 100).trim(),
+        };
+      }
     }
 
     if (p === 'gemini') {
-      const alert = document.querySelector<HTMLElement>('div[role="alert"], snack-bar, .error-message, [class*="alert"]');
-      if (alert && (alert.textContent || '').match(/limit|try again/i)) {
+      const alert = document.querySelector<HTMLElement>(
+        'div[role="alert"], snack-bar, .error-message, [class*="alert"], [class*="warning"]',
+      );
+      if (alert && (alert.textContent || '').match(/limit|try again|quota/i)) {
         return {
           detected: true,
           message: (alert.textContent || 'Gemini rate limit reached').slice(0, 100).trim(),
         };
       }
+      if (bodyText.match(/(?:you've|you have)\s+reached (?:your|the) (?:limit|rate limit)/i)) {
+        return {
+          detected: true,
+          message: 'Gemini rate limit reached',
+        };
+      }
     }
 
     if (p === 'deepseek') {
-      if (bodyText.match(/server is busy|limit exceeded/i)) {
+      if (bodyText.match(/server is busy|limit exceeded|rate limit|too many requests/i)) {
         return {
           detected: true,
           message: 'DeepSeek server busy / limit reached',

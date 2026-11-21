@@ -17,13 +17,31 @@ export default function Usage() {
     activeProvider().then((p) => {
       setCurrent(p);
       if (p) {
-        askTab<{ limitWarning: LimitWarning | null }>('CHECK_LIMIT')
-          .then((res) => {
+        // 1. Try background real session quota via cookies/API
+        browser.runtime
+          .sendMessage({ type: 'GET_REAL_QUOTA', provider: p })
+          .then((res: any) => {
+            if (res?.quota?.detected) {
+              setLiveWarning(res.quota);
+              return;
+            }
+            // 2. Fallback to DOM detection in the tab
+            return askTab<{ limitWarning: LimitWarning | null }>('CHECK_LIMIT');
+          })
+          .then((res: any) => {
             if (res?.limitWarning?.detected) {
               setLiveWarning(res.limitWarning);
             }
           })
-          .catch(() => {});
+          .catch(() => {
+            askTab<{ limitWarning: LimitWarning | null }>('CHECK_LIMIT')
+              .then((res) => {
+                if (res?.limitWarning?.detected) {
+                  setLiveWarning(res.limitWarning);
+                }
+              })
+              .catch(() => {});
+          });
       }
     });
   }, []);

@@ -29,17 +29,28 @@ function toast(text: string) {
 }
 
 async function fetchRealQuota(provider: ProviderId): Promise<LimitWarning | null> {
+  // 1. Try background cookie-privileged query first
+  try {
+    const bgRes: any = await browser.runtime.sendMessage({ type: 'GET_REAL_QUOTA', provider });
+    if (bgRes?.quota?.detected) {
+      return bgRes.quota;
+    }
+  } catch {
+    /* fallback to content page queries */
+  }
+
+  // 2. Fallback to origin-level fetch if on claude.ai
   if (provider === 'claude') {
     try {
       const orgsRes = await fetch('/api/organizations', { credentials: 'include' });
       if (orgsRes.ok) {
         const orgs = await orgsRes.json();
-        const orgId = orgs?.[0]?.id;
+        const orgId = orgs?.[0]?.id || orgs?.[0]?.uuid;
         if (orgId) {
           const usageRes = await fetch(`/api/organizations/${orgId}/usage`, { credentials: 'include' });
           if (usageRes.ok) {
             const data = await usageRes.json();
-            const fiveHour = data?.five_hour || data?.session;
+            const fiveHour = data?.five_hour || data?.session || data?.seven_day;
             const resetsAt = fiveHour?.resets_at
               ? new Date(fiveHour.resets_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
               : null;
@@ -49,7 +60,7 @@ async function fetchRealQuota(provider: ProviderId): Promise<LimitWarning | null
               const pct = Math.round(utilization * 100);
               return {
                 detected: true,
-                message: `Claude Session Limit: ${pct}% used`,
+                message: pct >= 80 ? `Claude Limit Warning (${pct}% used)` : `Claude Session: ${pct}% used`,
                 resetsIn: resetsAt ? `Resets at ${resetsAt}` : null,
                 percentage: pct,
                 isRealQuota: true,

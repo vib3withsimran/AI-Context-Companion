@@ -2,9 +2,96 @@ import { browser, defineBackground } from '#imports';
 import { eventsItem, getSettings, sessionsItem, warnedItem } from '@/lib/storage';
 import { usageFor } from '@/lib/usage';
 import { PROVIDER_IDS, PROVIDERS } from '@/lib/providers';
-import type { ProviderId } from '@/lib/types';
+import type { LimitWarning, ProviderId } from '@/lib/types';
 
 const WEEK = 7 * 24 * 3_600_000;
+
+async function fetchRealQuotaFromBackground(provider: ProviderId): Promise<LimitWarning | null> {
+  if (provider === 'claude') {
+    try {
+      // 1. Try finding org ID from cookie
+      let orgId: string | null = null;
+      try {
+        const orgCookie = await browser.cookies.get({ url: 'https://claude.ai', name: 'lastActiveOrg' });
+        if (orgCookie?.value) {
+          orgId = orgCookie.value;
+        }
+      } catch {
+        /* cookie read fallback */
+      }
+
+      // 2. Fallback: fetch organizations list
+      if (!orgId) {
+        const orgRes = await fetch('https://claude.ai/api/organizations', { credentials: 'include' });
+        if (orgRes.ok) {
+          const orgs = await orgRes.json();
+          orgId = orgs?.[0]?.id || orgs?.[0]?.uuid;
+        }
+      }
+
+      if (orgId) {
+        const usageRes = await fetch(`https://claude.ai/api/organizations/${orgId}/usage`, { credentials: 'include' });
+        if (usageRes.ok) {
+          const data = await usageRes.json();
+          const windowData = data?.five_hour || data?.session || data?.seven_day;
+          const utilization = windowData?.utilization ?? (data?.used && data?.limit ? data.used / data.limit : null);
+          if (utilization !== null && utilization !== undefined) {
+            const pct = Math.round(utilization * 100);
+            let resetsIn: string | null = null;
+            if (windowData?.resets_at) {
+              const resetDate = new Date(windowData.resets_at);
+              const now = new Date();
+              const diffMs = resetDate.getTime() - now.getTime();
+              const timeStr = resetDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+              if (diffMs > 0) {
+                const diffMin = Math.round(diffMs / 60000);
+                const hrs = Math.floor(diffMin / 60);
+                const mins = diffMin % 60;
+                const durStr = hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+                resetsIn = `Resets at ${timeStr} (in ${durStr})`;
+              } else {
+                resetsIn = `Resets at ${timeStr}`;
+              }
+            }
+            return {
+              detected: true,
+              message: pct >= 80 ? `Claude Limit Warning (${pct}% used)` : `Claude Session: ${pct}% used`,
+              resetsIn,
+              percentage: pct,
+              isRealQuota: true,
+            };
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('Claude quota check failed:', e);
+    }
+  }
+
+  if (provider === 'chatgpt') {
+    try {
+      const res = await fetch('https://chatgpt.com/backend-api/wham/usage', { credentials: 'include' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.cap || data?.limit) {
+          const used = data.used || 0;
+          const cap = data.cap || data.limit || 1;
+          const pct = Math.round((used / cap) * 100);
+          return {
+            detected: true,
+            message: `ChatGPT Quota: ${used}/${cap} used (${pct}%)`,
+            percentage: pct,
+            isRealQuota: true,
+          };
+        }
+      }
+    } catch (e) {
+      console.warn('ChatGPT quota check failed:', e);
+    }
+  }
+
+  return null;
+}
 
 async function updateBadge() {
   const [s, events] = await Promise.all([getSettings(), eventsItem.getValue()]);
@@ -67,6 +154,12 @@ export default defineBackground(() => {
   browser.runtime.onMessage.addListener((msg: any, sender, sendResponse) => {
     if (msg?.type === 'MSG_SENT') {
       onMessageSent(msg, sender.tab?.id).then(() => sendResponse({ ok: true }));
+      return true;
+    }
+    if (msg?.type === 'GET_REAL_QUOTA' && msg?.provider) {
+      fetchRealQuotaFromBackground(msg.provider as ProviderId)
+        .then((quota) => sendResponse({ quota }))
+        .catch(() => sendResponse({ quota: null }));
       return true;
     }
     if (msg?.type === 'TRANSFER' && msg?.to) {
