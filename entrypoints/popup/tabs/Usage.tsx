@@ -12,6 +12,7 @@ export default function Usage() {
   const [sessions] = useItem(sessionsItem, {});
   const [current, setCurrent] = useState<ProviderId | null>(null);
   const [liveWarning, setLiveWarning] = useState<LimitWarning | null>(null);
+  const [activeTabUsage, setActiveTabUsage] = useState<number>(0);
 
   useEffect(() => {
     activeProvider().then((p) => {
@@ -26,18 +27,24 @@ export default function Usage() {
               return;
             }
             // 2. Fallback to DOM detection in the tab
-            return askTab<{ limitWarning: LimitWarning | null }>('CHECK_LIMIT');
+            return askTab<{ limitWarning: LimitWarning | null; userMessages?: number }>('CHECK_LIMIT');
           })
           .then((res: any) => {
             if (res?.limitWarning?.detected) {
               setLiveWarning(res.limitWarning);
             }
+            if (res?.userMessages) {
+              setActiveTabUsage(res.userMessages);
+            }
           })
           .catch(() => {
-            askTab<{ limitWarning: LimitWarning | null }>('CHECK_LIMIT')
+            askTab<{ limitWarning: LimitWarning | null; userMessages?: number }>('CHECK_LIMIT')
               .then((res) => {
                 if (res?.limitWarning?.detected) {
                   setLiveWarning(res.limitWarning);
+                }
+                if (res?.userMessages) {
+                  setActiveTabUsage(res.userMessages);
                 }
               })
               .catch(() => {});
@@ -46,10 +53,36 @@ export default function Usage() {
     });
   }, []);
 
-  const rows = PROVIDER_IDS.map((p) => ({
-    p,
-    s: usageFor(events, p, { ...DEFAULT_SETTINGS.limits[p], ...settings.limits?.[p] }),
-  })).filter((r) => r.s.used > 0 || r.p === current);
+  const rows = PROVIDER_IDS.map((p) => {
+    const raw = usageFor(events, p, { ...DEFAULT_SETTINGS.limits[p], ...settings.limits?.[p] });
+    if (p === current) {
+      if (liveWarning?.percentage !== null && liveWarning?.percentage !== undefined) {
+        const ratio = Math.min(1, liveWarning.percentage / 100);
+        const used = Math.round(ratio * raw.limit);
+        return {
+          p,
+          s: {
+            ...raw,
+            used,
+            ratio,
+          },
+        };
+      }
+      if (activeTabUsage > raw.used) {
+        const used = activeTabUsage;
+        const ratio = Math.min(1, used / raw.limit);
+        return {
+          p,
+          s: {
+            ...raw,
+            used,
+            ratio,
+          },
+        };
+      }
+    }
+    return { p, s: raw };
+  }).filter((r) => r.s.used > 0 || r.p === current);
   const recent = Object.values(sessions).sort((a, b) => b.lastActive - a.lastActive).slice(0, 4);
 
   return (

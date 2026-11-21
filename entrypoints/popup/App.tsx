@@ -11,7 +11,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('Improve');
 
   return (
-    <div className="flex h-full w-full max-h-[580px] flex-col p-3.5 gap-2.5 overflow-hidden">
+    <div className="flex h-[580px] w-[380px] max-h-[580px] flex-col p-3.5 gap-2.5 overflow-hidden box-border">
       <header className="flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-indigo-300 to-pink-300" />
@@ -36,7 +36,7 @@ export default function App() {
         ))}
       </nav>
 
-      <main className="flex-1 min-h-0 overflow-y-auto pr-1 pb-2">
+      <main className="popup-main pr-1 pb-3">
         {tab === 'Improve' && <Improve />}
         {tab === 'Usage' && <Usage />}
         {tab === 'Handoff' && <Handoff />}

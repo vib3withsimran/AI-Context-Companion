@@ -39,33 +39,72 @@ async function fetchRealQuota(provider: ProviderId): Promise<LimitWarning | null
     /* fallback to content page queries */
   }
 
-  // 2. Fallback to origin-level fetch if on claude.ai
+  // 2. Direct same-origin fetch on claude.ai
   if (provider === 'claude') {
     try {
-      const orgsRes = await fetch('/api/organizations', { credentials: 'include' });
-      if (orgsRes.ok) {
-        const orgs = await orgsRes.json();
-        const orgId = orgs?.[0]?.id || orgs?.[0]?.uuid;
-        if (orgId) {
-          const usageRes = await fetch(`/api/organizations/${orgId}/usage`, { credentials: 'include' });
-          if (usageRes.ok) {
-            const data = await usageRes.json();
-            const fiveHour = data?.five_hour || data?.session || data?.seven_day;
-            const resetsAt = fiveHour?.resets_at
-              ? new Date(fiveHour.resets_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-              : null;
-            const utilization =
-              fiveHour?.utilization ?? (data?.used && data?.limit ? data.used / data.limit : null);
-            if (utilization !== null && utilization !== undefined) {
-              const pct = Math.round(utilization * 100);
-              return {
-                detected: true,
-                message: pct >= 80 ? `Claude Limit Warning (${pct}% used)` : `Claude Session: ${pct}% used`,
-                resetsIn: resetsAt ? `Resets at ${resetsAt}` : null,
-                percentage: pct,
-                isRealQuota: true,
-              };
+      let orgId: string | null = null;
+      const cookieMatch = document.cookie.match(/lastActiveOrg=([a-zA-Z0-9-]+)/);
+      if (cookieMatch) {
+        orgId = cookieMatch[1];
+      }
+      if (!orgId) {
+        try {
+          orgId = localStorage.getItem('lastActiveOrg') || localStorage.getItem('currentOrganizationId');
+        } catch {
+          /* ignore */
+        }
+      }
+      if (!orgId) {
+        const orgsRes = await fetch('/api/organizations', {
+          credentials: 'include',
+          headers: { accept: 'application/json' },
+        });
+        if (orgsRes.ok) {
+          const orgs = await orgsRes.json();
+          orgId = orgs?.[0]?.id || orgs?.[0]?.uuid;
+        }
+      }
+
+      if (orgId) {
+        const usageRes = await fetch(`/api/organizations/${orgId}/usage`, {
+          credentials: 'include',
+          headers: { accept: 'application/json' },
+        });
+        if (usageRes.ok) {
+          const data = await usageRes.json();
+          const windowData = data?.five_hour || data?.session || data?.seven_day;
+          const utilization =
+            windowData?.utilization ??
+            (data?.message_limit
+              ? (data.message_limit.total - data.message_limit.remaining) / data.message_limit.total
+              : null) ??
+            (data?.used && data?.limit ? data.used / data.limit : null);
+
+          if (utilization !== null && utilization !== undefined) {
+            const pct = Math.round(utilization * 100);
+            let resetsIn: string | null = null;
+            if (windowData?.resets_at) {
+              const resetDate = new Date(windowData.resets_at);
+              const now = new Date();
+              const diffMs = resetDate.getTime() - now.getTime();
+              const timeStr = resetDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+              if (diffMs > 0) {
+                const diffMin = Math.round(diffMs / 60000);
+                const hrs = Math.floor(diffMin / 60);
+                const mins = diffMin % 60;
+                const durStr = hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+                resetsIn = `Resets at ${timeStr} (in ${durStr})`;
+              } else {
+                resetsIn = `Resets at ${timeStr}`;
+              }
             }
+            return {
+              detected: true,
+              message: pct >= 80 ? `Claude Limit Warning (${pct}% used)` : `Claude Session: ${pct}% used`,
+              resetsIn,
+              percentage: pct,
+              isRealQuota: true,
+            };
           }
         }
       }
@@ -76,7 +115,10 @@ async function fetchRealQuota(provider: ProviderId): Promise<LimitWarning | null
 
   if (provider === 'chatgpt') {
     try {
-      const res = await fetch('/backend-api/wham/usage', { credentials: 'include' });
+      const res = await fetch('/backend-api/wham/usage', {
+        credentials: 'include',
+        headers: { accept: 'application/json' },
+      });
       if (res.ok) {
         const data = await res.json();
         if (data?.cap || data?.limit) {
@@ -268,8 +310,9 @@ export default defineContentScript({
     // ---- popup requests ----
     browser.runtime.onMessage.addListener((msg: any, _s, sendResponse) => {
       if (msg?.type === 'CHECK_LIMIT') {
+        const userMessages = userMessageCount(provider);
         fetchRealQuota(provider).then((limitWarning) => {
-          sendResponse({ limitWarning });
+          sendResponse({ limitWarning, userMessages });
         });
         return true;
       }

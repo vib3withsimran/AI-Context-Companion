@@ -6,6 +6,14 @@ import { submitFeedback, supabase, syncHandoffs } from '@/lib/supabase';
 import { testKeyConnection } from '@/lib/llm';
 import type { Handoff, LLMProvider } from '@/lib/types';
 
+const LLM_OPTIONS: { id: LLMProvider; name: string; tag: string; defaultModel: string }[] = [
+  { id: 'local', name: 'Local Heuristics', tag: '₹0 / Zero Key', defaultModel: '' },
+  { id: 'gemini', name: 'Google Gemini', tag: 'Free Tier', defaultModel: 'gemini-1.5-flash' },
+  { id: 'groq', name: 'Groq (Llama 3.3 70B)', tag: 'Ultra-Fast', defaultModel: 'llama-3.3-70b-versatile' },
+  { id: 'openai', name: 'OpenAI (GPT-4o mini)', tag: 'BYOK', defaultModel: 'gpt-4o-mini' },
+  { id: 'anthropic', name: 'Anthropic (Claude 3.5)', tag: 'BYOK', defaultModel: 'claude-3-5-haiku-latest' },
+];
+
 export default function Settings() {
   const [s, setS] = useItem(settingsItem, DEFAULT_SETTINGS);
   const [handoffs, setHandoffs] = useItem<Handoff[]>(handoffsItem, []);
@@ -19,6 +27,7 @@ export default function Settings() {
   const [feedbackEmail, setFeedbackEmail] = useState('');
   const [feedbackMsg, setFeedbackMsg] = useState('');
   const [sendingFeedback, setSendingFeedback] = useState(false);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
   const [flash, setFlash] = useFlash();
 
   useEffect(() => {
@@ -83,42 +92,57 @@ export default function Settings() {
           <span className="text-[11px] text-white/50">BYOK / Local</span>
         </div>
 
-        <select
-          className="field cursor-pointer text-[12px] font-medium"
-          style={{ backgroundColor: '#131525', color: '#f1f5f9' }}
-          value={s.llmProvider}
-          onChange={(e) => {
-            const p = e.target.value as LLMProvider;
-            const defModel =
-              p === 'gemini'
-                ? 'gemini-1.5-flash'
-                : p === 'openai'
-                ? 'gpt-4o-mini'
-                : p === 'groq'
-                ? 'llama-3.3-70b-versatile'
-                : p === 'anthropic'
-                ? 'claude-3-5-haiku-latest'
-                : '';
-            setS({ ...s, llmProvider: p, model: defModel || s.model });
-            setTestResult(null);
-          }}
-        >
-          <option value="local" style={{ backgroundColor: '#181a2e', color: '#f1f5f9' }}>
-            Local Heuristics (Default, ₹0 / No Key)
-          </option>
-          <option value="gemini" style={{ backgroundColor: '#181a2e', color: '#f1f5f9' }}>
-            Google Gemini API (Free Tier Available)
-          </option>
-          <option value="groq" style={{ backgroundColor: '#181a2e', color: '#f1f5f9' }}>
-            Groq (Llama 3.3 70B / Ultra-Fast Free Tier)
-          </option>
-          <option value="openai" style={{ backgroundColor: '#181a2e', color: '#f1f5f9' }}>
-            OpenAI (GPT-4o-mini / GPT-4o)
-          </option>
-          <option value="anthropic" style={{ backgroundColor: '#181a2e', color: '#f1f5f9' }}>
-            Anthropic (Claude 3.5 Sonnet / Haiku)
-          </option>
-        </select>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setDropdownOpen(!dropdownOpen)}
+            className="w-full flex items-center justify-between rounded-xl bg-[#14162a] border border-white/15 px-3 py-2 text-[12px] font-medium text-slate-100 outline-none hover:border-indigo-400/50 hover:bg-[#1a1d36] transition shadow-sm"
+          >
+            <div className="flex items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-indigo-400 shadow-[0_0_8px_rgba(129,140,248,0.8)]" />
+              <span>{LLM_OPTIONS.find((o) => o.id === s.llmProvider)?.name || 'Select Engine'}</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[10px] text-indigo-300/80 bg-indigo-500/15 border border-indigo-500/25 px-1.5 py-0.5 rounded-md">
+                {LLM_OPTIONS.find((o) => o.id === s.llmProvider)?.tag}
+              </span>
+              <span className="text-[10px] text-white/50">{dropdownOpen ? '▲' : '▼'}</span>
+            </div>
+          </button>
+
+          {dropdownOpen && (
+            <div className="absolute top-full left-0 right-0 mt-1.5 z-50 rounded-xl border border-white/20 bg-[#16182e] shadow-2xl overflow-hidden backdrop-blur-2xl">
+              {LLM_OPTIONS.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    setS({ ...s, llmProvider: opt.id, model: opt.defaultModel || s.model });
+                    setTestResult(null);
+                    setDropdownOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-3 py-2.5 text-left text-[12px] transition border-b border-white/5 last:border-b-0 ${
+                    s.llmProvider === opt.id
+                      ? 'bg-indigo-600/30 text-white font-semibold'
+                      : 'text-slate-200 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        s.llmProvider === opt.id ? 'bg-indigo-400' : 'bg-transparent'
+                      }`}
+                    />
+                    <span>{opt.name}</span>
+                  </div>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-white/10 text-white/70">
+                    {opt.tag}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
         {s.llmProvider === 'gemini' && (
           <div className="flex flex-col gap-1.5">

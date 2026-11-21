@@ -45,15 +45,15 @@ const SCRAPE: Record<ProviderId, () => Message[]> = {
   claude: () => {
     // Primary selectors for Claude 3.5 / 3.7 web UI
     const sel =
-      '[data-testid="user-message"], .font-user-message, [data-testid="assistant-message"], .font-claude-response, .font-claude-message';
+      '[data-testid="user-message"], .font-user-message, [class*="user-message"], [data-testid="assistant-message"], .font-claude-response, .font-claude-message, [class*="claude-message"]';
     const items = collect(sel, (el) =>
-      el.matches('[data-testid="user-message"], .font-user-message') ? 'user' : 'assistant',
+      el.matches('[data-testid="user-message"], .font-user-message, [class*="user-message"]') ? 'user' : 'assistant',
     );
     if (items.length) return items;
 
     // Fallback: conversation turns container
-    return collect('div[data-is-streaming="false"]', (el) =>
-      el.querySelector('.font-user-message') ? 'user' : 'assistant',
+    return collect('div[data-is-streaming="false"], div[class*="Turn_turn"]', (el) =>
+      el.querySelector('.font-user-message, [data-testid="user-message"], [class*="user"]') ? 'user' : 'assistant',
     );
   },
 
@@ -162,54 +162,83 @@ export function detectLimitWarning(p: ProviderId): LimitWarning | null {
         /(?:you have|you've|have)?\s*(\d+)\s+messages?\s+(?:remaining|left)(?:\s+(?:until|before)\s+([0-9:]+\s*(?:am|pm)?|[a-z0-9\s]+))?/i,
       );
       if (remainingMatch) {
+        const remaining = parseInt(remainingMatch[1], 10);
+        const resetAt = remainingMatch[2] ? remainingMatch[2].trim() : null;
+        // Free plan limit is ~40-45 messages. Calculate percentage used:
+        const pct = Math.max(10, Math.min(100, Math.round(((45 - remaining) / 45) * 100)));
         return {
           detected: true,
-          message: remainingMatch[0].trim(),
-          resetsIn: remainingMatch[2] ? `Resets at ${remainingMatch[2].trim()}` : null,
+          message: `${remaining} message${remaining === 1 ? '' : 's'} remaining on Claude`,
+          resetsIn: resetAt ? `Resets at ${resetAt}` : null,
+          percentage: pct,
+          isRealQuota: true,
         };
       }
 
       const limitReachedMatch = bodyText.match(
-        /(?:free plan|message|usage)\s+limit reached(?:\s*[-–.]?\s*(?:resets|try again)?\s*(?:at|in)?\s*([0-9:]+\s*(?:am|pm)?))?/i,
+        /(?:free plan|message|usage)\s+limit reached(?:\s*[-–.]?\s*(?:resets|try again)?\s*(?:at|in)?\s*([0-9:]+\s*(?:am|pm)?|[a-z0-9\s]+))?/i,
       );
       if (limitReachedMatch) {
         return {
           detected: true,
           message: 'Claude message limit reached',
           resetsIn: limitReachedMatch[1] ? `Resets at ${limitReachedMatch[1].trim()}` : null,
+          percentage: 100,
+          isRealQuota: true,
         };
       }
 
       const outOfMessagesMatch = bodyText.match(
-        /(?:you are|you're)\s+out of messages(?:\s+until\s+([0-9:]+\s*(?:am|pm)?))?/i,
+        /(?:you are|you're)\s+out of messages(?:\s+until\s+([0-9:]+\s*(?:am|pm)?|[a-z0-9\s]+))?/i,
       );
       if (outOfMessagesMatch) {
         return {
           detected: true,
           message: 'Out of messages on Claude',
           resetsIn: outOfMessagesMatch[1] ? `Resets at ${outOfMessagesMatch[1].trim()}` : null,
+          percentage: 100,
+          isRealQuota: true,
         };
       }
 
       // Check for Claude warning banner containers
-      const banner = document.querySelector<HTMLElement>('[data-testid*="banner"], [class*="banner"], [class*="warning-message"]');
+      const banner = document.querySelector<HTMLElement>(
+        '[data-testid*="banner"], [class*="banner"], [class*="warning-message"], div[role="alert"]',
+      );
       if (banner && (banner.textContent || '').match(/limit|remaining|reset/i)) {
         return {
           detected: true,
           message: (banner.textContent || 'Claude limit warning').slice(0, 100).trim(),
+          percentage: 90,
+          isRealQuota: true,
         };
       }
     }
 
     if (p === 'chatgpt') {
       const gptMatch = bodyText.match(
-        /you(?:'ve| have) reached (?:your|the current) (?:usage )?limit(?:\s+for\s+[a-zA-Z0-9.-]+)?(?:\.|\s+)*(?:try again (?:after|at)\s+([0-9:]+\s*(?:am|pm)?))?/i,
+        /you(?:'ve| have) reached (?:your|the current) (?:usage )?limit(?:\s+for\s+([a-zA-Z0-9.-]+))?(?:\.|\s+)*(?:try again (?:after|at)\s+([0-9:]+\s*(?:am|pm)?|[a-z0-9\s]+))?/i,
       );
       if (gptMatch) {
         return {
           detected: true,
-          message: gptMatch[0].slice(0, 100).trim(),
-          resetsIn: gptMatch[1] ? `Resets after ${gptMatch[1].trim()}` : null,
+          message: gptMatch[1] ? `Limit reached for ${gptMatch[1]}` : 'ChatGPT usage limit reached',
+          resetsIn: gptMatch[2] ? `Resets after ${gptMatch[2].trim()}` : null,
+          percentage: 100,
+          isRealQuota: true,
+        };
+      }
+
+      const gptFallback = bodyText.match(
+        /responses will use (?:gpt-4o mini|another model) until your limit resets at\s+([0-9:]+\s*(?:am|pm)?|[a-z0-9\s]+)/i,
+      );
+      if (gptFallback) {
+        return {
+          detected: true,
+          message: 'ChatGPT 4o limit reached',
+          resetsIn: `Resets at ${gptFallback[1].trim()}`,
+          percentage: 100,
+          isRealQuota: true,
         };
       }
 
@@ -220,6 +249,8 @@ export function detectLimitWarning(p: ProviderId): LimitWarning | null {
         return {
           detected: true,
           message: (errorTurn.textContent || 'ChatGPT limit reached').slice(0, 100).trim(),
+          percentage: 100,
+          isRealQuota: true,
         };
       }
 
@@ -229,6 +260,8 @@ export function detectLimitWarning(p: ProviderId): LimitWarning | null {
         return {
           detected: true,
           message: gptTextarea.placeholder.slice(0, 100).trim(),
+          percentage: 100,
+          isRealQuota: true,
         };
       }
     }
