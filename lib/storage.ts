@@ -4,8 +4,11 @@ import type { Handoff, Pending, ProviderId, Session, Settings, UsageEvent } from
 // Known limits are only ESTIMATES - providers change them often and vary by plan. Users can edit them in Settings.
 export const DEFAULT_SETTINGS: Settings = {
   threshold: 0.8,
+  llmProvider: 'local',
+  geminiKey: '',
+  openaiKey: '',
   anthropicKey: '',
-  model: 'claude-haiku-5-5',
+  model: 'gemini-1.5-flash',
   analytics: true,
   limits: {
     chatgpt: { messages: 80, windowHours: 3 },
@@ -28,6 +31,5 @@ export const distinctIdItem = storage.defineItem<string>('local:distinctId', { f
 
 export async function getSettings(): Promise<Settings> {
   const s = await settingsItem.getValue();
-  // merge so newly added defaults appear after updates
   return { ...DEFAULT_SETTINGS, ...s, limits: { ...DEFAULT_SETTINGS.limits, ...s.limits } };
 }

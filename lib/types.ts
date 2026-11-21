@@ -1,5 +1,7 @@
 export type ProviderId = 'chatgpt' | 'claude' | 'gemini' | 'perplexity' | 'grok' | 'deepseek' | 'copilot';
 
+export type LLMProvider = 'local' | 'gemini' | 'openai' | 'anthropic';
+
 export interface Message { role: 'user' | 'assistant'; text: string }
 
 export interface Limit { messages: number; windowHours: number }
@@ -7,6 +9,9 @@ export interface Limit { messages: number; windowHours: number }
 export interface Settings {
   threshold: number; // 0.5 - 1.0
   limits: Record<ProviderId, Limit>;
+  llmProvider: LLMProvider;
+  geminiKey: string;
+  openaiKey: string;
   anthropicKey: string;
   model: string;
   analytics: boolean;

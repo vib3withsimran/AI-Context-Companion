@@ -1,7 +1,7 @@
 import type { CapsuleOptions, Conversation, Message, Settings } from './types';
 import { DEFAULT_CAPSULE_OPTIONS } from './types';
 import { PROVIDERS } from './providers';
-import { complete } from './llm';
+import { completeWithSettings } from './llm';
 
 const SENT = /(?<=[.!?])\s+|\n+/;
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n).trimEnd() + '…' : s);
@@ -162,25 +162,30 @@ export async function buildHandoff(
   c: Conversation,
   settings: Settings,
   opts: CapsuleOptions = DEFAULT_CAPSULE_OPTIONS,
-): Promise<{ text: string; mode: 'ai' | 'local'; sanitizedCount: number; sections: HandoffSections }> {
+): Promise<{ text: string; mode: 'ai' | 'local'; sanitizedCount: number; sections: HandoffSections; providerUsed: string }> {
   const sections = extractHandoffSections(c);
 
-  if (settings.anthropicKey) {
+  if (settings.llmProvider !== 'local') {
     const transcript = c.messages
       .map((m) => `${m.role.toUpperCase()}:\n${m.text}`)
       .join('\n\n---\n\n')
       .slice(-60000);
-    const rawAi = await complete(
-      settings.anthropicKey,
-      settings.model,
-      SYSTEM,
-      `Source: ${PROVIDERS[c.provider].name}\n\n${transcript}`,
-      2500,
-    );
-    const { cleanText, count } = sanitizeSecrets(rawAi);
-    return { text: cleanText, mode: 'ai', sanitizedCount: count, sections };
+    try {
+      const res = await completeWithSettings(
+        settings,
+        SYSTEM,
+        `Source: ${PROVIDERS[c.provider].name}\n\n${transcript}`,
+        2500,
+      );
+      if (res.text) {
+        const { cleanText, count } = sanitizeSecrets(res.text);
+        return { text: cleanText, mode: 'ai', sanitizedCount: count, sections, providerUsed: res.providerUsed };
+      }
+    } catch {
+      /* fallback to local heuristics if API fails */
+    }
   }
 
   const { text, sanitizedCount } = renderCapsule(sections, opts);
-  return { text, mode: 'local', sanitizedCount, sections };
+  return { text, mode: 'local', sanitizedCount, sections, providerUsed: 'Local Heuristics' };
 }

@@ -1,5 +1,5 @@
 import type { Settings } from './types';
-import { complete } from './llm';
+import { completeWithSettings } from './llm';
 
 const SYSTEM = `You improve prompts written for AI assistants.
 Rules: preserve the user's intent, language, names, code and constraints exactly. Make it clearer and more specific only where it is vague.
@@ -39,10 +39,19 @@ export function improveLocal(input: string): string {
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export async function improvePrompt(input: string, settings: Settings): Promise<{ text: string; mode: 'ai' | 'local' }> {
-  if (settings.anthropicKey) {
-    const text = await complete(settings.anthropicKey, settings.model, SYSTEM, input, 1200);
-    return { text, mode: 'ai' };
+export async function improvePrompt(
+  input: string,
+  settings: Settings,
+): Promise<{ text: string; mode: 'ai' | 'local'; providerUsed: string }> {
+  if (settings.llmProvider !== 'local') {
+    try {
+      const res = await completeWithSettings(settings, SYSTEM, input, 1200);
+      if (res.text) {
+        return { text: res.text, mode: 'ai', providerUsed: res.providerUsed };
+      }
+    } catch {
+      /* fallback to local */
+    }
   }
-  return { text: improveLocal(input), mode: 'local' };
+  return { text: improveLocal(input), mode: 'local', providerUsed: 'Local Heuristics' };
 }

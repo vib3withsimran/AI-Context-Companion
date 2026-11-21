@@ -3,7 +3,8 @@ import { Btn, Card, Muted, useFlash, useItem } from '../ui';
 import { DEFAULT_SETTINGS, handoffsItem, settingsItem } from '@/lib/storage';
 import { PROVIDERS, PROVIDER_IDS } from '@/lib/providers';
 import { supabase, syncHandoffs } from '@/lib/supabase';
-import type { Handoff } from '@/lib/types';
+import { testKeyConnection } from '@/lib/llm';
+import type { Handoff, LLMProvider } from '@/lib/types';
 
 export default function Settings() {
   const [s, setS] = useItem(settingsItem, DEFAULT_SETTINGS);
@@ -11,9 +12,13 @@ export default function Settings() {
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [user, setUser] = useState<string | null>(null);
+  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
+  const [testing, setTesting] = useState(false);
   const [flash, setFlash] = useFlash();
 
-  useEffect(() => { supabase?.auth.getUser().then(({ data }) => setUser(data.user?.email ?? null)); }, []);
+  useEffect(() => {
+    supabase?.auth.getUser().then(({ data }) => setUser(data.user?.email ?? null));
+  }, []);
 
   const limit = (p: keyof typeof s.limits) => ({ ...DEFAULT_SETTINGS.limits[p], ...s.limits?.[p] });
   const setLimit = (p: keyof typeof s.limits, k: 'messages' | 'windowHours', v: number) =>
@@ -29,23 +34,182 @@ export default function Settings() {
   };
 
   const sync = async () => {
-    try { setHandoffs(await syncHandoffs(handoffs)); setFlash('Synced'); } catch (e: any) { setFlash(e.message); }
+    try {
+      setHandoffs(await syncHandoffs(handoffs));
+      setFlash('Synced');
+    } catch (e: any) {
+      setFlash(e.message);
+    }
+  };
+
+  const testKey = async () => {
+    setTesting(true);
+    setTestResult(null);
+    const key =
+      s.llmProvider === 'gemini'
+        ? s.geminiKey
+        : s.llmProvider === 'openai'
+        ? s.openaiKey
+        : s.llmProvider === 'anthropic'
+        ? s.anthropicKey
+        : '';
+    const res = await testKeyConnection(s.llmProvider, key, s.model);
+    setTestResult(res);
+    setTesting(false);
   };
 
   return (
     <div className="flex flex-col gap-3">
+      {/* AI Engine & BYOK */}
+      <Card className="flex flex-col gap-2.5">
+        <div className="flex items-center justify-between">
+          <span className="text-[13px] font-medium">AI Summarization Engine</span>
+          <span className="text-[11px] text-white/50">BYOK / Local</span>
+        </div>
+
+        <select
+          className="field cursor-pointer text-[12px]"
+          value={s.llmProvider}
+          onChange={(e) => {
+            const p = e.target.value as LLMProvider;
+            const defModel =
+              p === 'gemini'
+                ? 'gemini-1.5-flash'
+                : p === 'openai'
+                ? 'gpt-4o-mini'
+                : p === 'anthropic'
+                ? 'claude-3-5-haiku-latest'
+                : '';
+            setS({ ...s, llmProvider: p, model: defModel || s.model });
+            setTestResult(null);
+          }}
+        >
+          <option value="local">Local Heuristics (Default, ₹0 / No Key)</option>
+          <option value="gemini">Google Gemini API (Free Tier Available)</option>
+          <option value="openai">OpenAI (GPT-4o-mini / GPT-4o)</option>
+          <option value="anthropic">Anthropic (Claude 3.5 Sonnet / Haiku)</option>
+        </select>
+
+        {s.llmProvider === 'gemini' && (
+          <div className="flex flex-col gap-1.5">
+            <input
+              className="field"
+              type="password"
+              placeholder="Gemini API Key (AIzaSy...)"
+              value={s.geminiKey}
+              onChange={(e) => setS({ ...s, geminiKey: e.target.value.trim() })}
+            />
+            <input
+              className="field"
+              placeholder="Model (e.g. gemini-1.5-flash)"
+              value={s.model}
+              onChange={(e) => setS({ ...s, model: e.target.value.trim() })}
+            />
+            <Muted>
+              Free API keys available at aistudio.google.com without credit card.
+            </Muted>
+          </div>
+        )}
+
+        {s.llmProvider === 'openai' && (
+          <div className="flex flex-col gap-1.5">
+            <input
+              className="field"
+              type="password"
+              placeholder="OpenAI API Key (sk-...)"
+              value={s.openaiKey}
+              onChange={(e) => setS({ ...s, openaiKey: e.target.value.trim() })}
+            />
+            <input
+              className="field"
+              placeholder="Model (e.g. gpt-4o-mini)"
+              value={s.model}
+              onChange={(e) => setS({ ...s, model: e.target.value.trim() })}
+            />
+          </div>
+        )}
+
+        {s.llmProvider === 'anthropic' && (
+          <div className="flex flex-col gap-1.5">
+            <input
+              className="field"
+              type="password"
+              placeholder="Anthropic API Key (sk-ant-...)"
+              value={s.anthropicKey}
+              onChange={(e) => setS({ ...s, anthropicKey: e.target.value.trim() })}
+            />
+            <input
+              className="field"
+              placeholder="Model (e.g. claude-3-5-haiku-latest)"
+              value={s.model}
+              onChange={(e) => setS({ ...s, model: e.target.value.trim() })}
+            />
+          </div>
+        )}
+
+        {s.llmProvider === 'local' && (
+          <Muted>
+            Local heuristics run 100% offline inside your browser. No API keys or data transfer required.
+          </Muted>
+        )}
+
+        {s.llmProvider !== 'local' && (
+          <div className="flex items-center gap-2 pt-1">
+            <Btn onClick={testKey} disabled={testing} className="flex-1 !py-1 text-[11px]">
+              {testing ? 'Testing…' : 'Test Key Connection'}
+            </Btn>
+          </div>
+        )}
+
+        {testResult && (
+          <div
+            className={`rounded-lg p-2 text-[11px] ${
+              testResult.ok
+                ? 'border border-emerald-500/30 bg-emerald-500/15 text-emerald-200'
+                : 'border border-rose-500/30 bg-rose-500/15 text-rose-200'
+            }`}
+          >
+            {testResult.ok ? '✓ ' : '✕ '}
+            {testResult.message}
+          </div>
+        )}
+      </Card>
+
+      {/* Threshold & Provider Limits */}
       <Card className="flex flex-col gap-2">
-        <div className="flex justify-between text-[13px]"><span>Warn me at</span><span className="text-white/60">{Math.round(s.threshold * 100)}%</span></div>
-        <input type="range" min={50} max={100} step={5} value={Math.round(s.threshold * 100)} onChange={(e) => setS({ ...s, threshold: Number(e.target.value) / 100 })} />
+        <div className="flex justify-between text-[13px]">
+          <span>Warn me at usage threshold</span>
+          <span className="text-white/60">{Math.round(s.threshold * 100)}%</span>
+        </div>
+        <input
+          type="range"
+          min={50}
+          max={100}
+          step={5}
+          value={Math.round(s.threshold * 100)}
+          onChange={(e) => setS({ ...s, threshold: Number(e.target.value) / 100 })}
+        />
         <details className="mt-1">
-          <summary className="cursor-pointer text-[12px] text-white/50 hover:text-white/80">Provider limits (estimates)</summary>
+          <summary className="cursor-pointer text-[12px] text-white/50 hover:text-white/80">
+            Provider limits (estimates)
+          </summary>
           <div className="mt-2 flex flex-col gap-1.5">
             {PROVIDER_IDS.map((p) => (
               <div key={p} className="flex items-center gap-2 text-[12px]">
                 <span className="w-20 text-white/70">{PROVIDERS[p].name}</span>
-                <input className="field !w-16 !py-1" type="number" value={limit(p).messages} onChange={(e) => setLimit(p, 'messages', Number(e.target.value))} />
+                <input
+                  className="field !w-16 !py-1"
+                  type="number"
+                  value={limit(p).messages}
+                  onChange={(e) => setLimit(p, 'messages', Number(e.target.value))}
+                />
                 <span className="text-white/40">msgs /</span>
-                <input className="field !w-14 !py-1" type="number" value={limit(p).windowHours} onChange={(e) => setLimit(p, 'windowHours', Number(e.target.value))} />
+                <input
+                  className="field !w-14 !py-1"
+                  type="number"
+                  value={limit(p).windowHours}
+                  onChange={(e) => setLimit(p, 'windowHours', Number(e.target.value))}
+                />
                 <span className="text-white/40">h</span>
               </div>
             ))}
@@ -53,32 +217,51 @@ export default function Settings() {
         </details>
       </Card>
 
+      {/* Cloud Account & Cross-Device Sync */}
       <Card className="flex flex-col gap-2">
-        <span className="text-[13px]">Anthropic API key <span className="text-white/40">(optional)</span></span>
-        <input className="field" type="password" placeholder="sk-ant-…" value={s.anthropicKey} onChange={(e) => setS({ ...s, anthropicKey: e.target.value.trim() })} />
-        <input className="field" placeholder="Model" value={s.model} onChange={(e) => setS({ ...s, model: e.target.value.trim() })} />
-        <Muted>Used only to improve prompts and write handoffs. Stored on this device, sent only to Anthropic.</Muted>
-      </Card>
-
-      <Card className="flex flex-col gap-2">
-        <span className="text-[13px]">Account</span>
+        <span className="text-[13px] font-medium">Cloud Sync (Supabase)</span>
         {!supabase ? (
-          <Muted>Sync is off. Add Supabase keys to .env to enable sign-in.</Muted>
+          <Muted>Sync is disabled. Add Supabase keys to .env to enable multi-device sync.</Muted>
         ) : user ? (
           <>
             <Muted>{user}</Muted>
             <div className="flex gap-2">
-              <Btn className="flex-1" onClick={sync}>Sync handoffs</Btn>
-              <Btn className="flex-1" onClick={async () => { await supabase!.auth.signOut(); setUser(null); }}>Sign out</Btn>
+              <Btn className="flex-1" onClick={sync}>
+                Sync handoffs
+              </Btn>
+              <Btn
+                className="flex-1"
+                onClick={async () => {
+                  await supabase!.auth.signOut();
+                  setUser(null);
+                }}
+              >
+                Sign out
+              </Btn>
             </div>
           </>
         ) : (
           <>
-            <input className="field" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} />
-            <input className="field" type="password" placeholder="Password" value={pw} onChange={(e) => setPw(e.target.value)} />
+            <input
+              className="field"
+              placeholder="Email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <input
+              className="field"
+              type="password"
+              placeholder="Password"
+              value={pw}
+              onChange={(e) => setPw(e.target.value)}
+            />
             <div className="flex gap-2">
-              <Btn variant="primary" className="flex-1" onClick={() => auth('in')}>Sign in</Btn>
-              <Btn className="flex-1" onClick={() => auth('up')}>Create account</Btn>
+              <Btn variant="primary" className="flex-1" onClick={() => auth('in')}>
+                Sign in
+              </Btn>
+              <Btn className="flex-1" onClick={() => auth('up')}>
+                Create account
+              </Btn>
             </div>
           </>
         )}
@@ -86,8 +269,12 @@ export default function Settings() {
       </Card>
 
       <label className="flex items-center justify-between px-1 text-[12px] text-white/60">
-        Share anonymous usage stats (never your chats)
-        <input type="checkbox" checked={s.analytics} onChange={(e) => setS({ ...s, analytics: e.target.checked })} />
+        Share anonymous usage diagnostics (never your chats)
+        <input
+          type="checkbox"
+          checked={s.analytics}
+          onChange={(e) => setS({ ...s, analytics: e.target.checked })}
+        />
       </label>
     </div>
   );
