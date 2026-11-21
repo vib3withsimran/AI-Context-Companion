@@ -9,6 +9,7 @@ export default defineConfig({
     permissions: ['storage', 'unlimitedStorage', 'tabs', 'clipboardWrite', 'alarms'],
     host_permissions: [
       ...MATCHES,
+      'https://api.groq.com/*',
       'https://generativelanguage.googleapis.com/*',
       'https://api.openai.com/*',
       'https://api.anthropic.com/*',

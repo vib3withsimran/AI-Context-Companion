@@ -79,6 +79,43 @@ export async function completeOpenAI(
   return text.trim();
 }
 
+// ---------------- Groq API (Ultra-Fast Inference) ----------------
+export async function completeGroq(
+  apiKey: string,
+  model = 'llama-3.3-70b-versatile',
+  system: string,
+  user: string,
+  maxTokens = 1500,
+): Promise<string> {
+  const targetModel = model || 'llama-3.3-70b-versatile';
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${apiKey}`,
+    },
+    body: JSON.stringify({
+      model: targetModel,
+      max_tokens: maxTokens,
+      temperature: 0.2,
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ],
+    }),
+  });
+
+  if (!res.ok) {
+    const body = await res.text();
+    throw new Error(`Groq API error ${res.status}: ${body.slice(0, 160)}`);
+  }
+
+  const data = await res.json();
+  const text = data?.choices?.[0]?.message?.content;
+  if (!text) throw new Error('No content returned by Groq API');
+  return text.trim();
+}
+
 // ---------------- Anthropic API ----------------
 export async function completeAnthropic(
   apiKey: string,
@@ -136,6 +173,11 @@ export async function completeWithSettings(
     return { text, mode: 'ai', providerUsed: 'OpenAI' };
   }
 
+  if (provider === 'groq' && settings.groqKey) {
+    const text = await completeGroq(settings.groqKey, settings.model || 'llama-3.3-70b-versatile', system, user, maxTokens);
+    return { text, mode: 'ai', providerUsed: 'Groq (Llama 3.3)' };
+  }
+
   if (provider === 'anthropic' && settings.anthropicKey) {
     const text = await completeAnthropic(settings.anthropicKey, settings.model || 'claude-3-5-haiku-latest', system, user, maxTokens);
     return { text, mode: 'ai', providerUsed: 'Anthropic' };
@@ -159,6 +201,10 @@ export async function testKeyConnection(
     if (provider === 'openai') {
       const res = await completeOpenAI(key, model || 'gpt-4o-mini', 'Respond with OK', 'Test connection', 20);
       return { ok: true, message: `Connected to OpenAI (${res.slice(0, 20)})` };
+    }
+    if (provider === 'groq') {
+      const res = await completeGroq(key, model || 'llama-3.3-70b-versatile', 'Respond with OK', 'Test connection', 20);
+      return { ok: true, message: `Connected to Groq (${res.slice(0, 20)})` };
     }
     if (provider === 'anthropic') {
       const res = await completeAnthropic(key, model || 'claude-3-5-haiku-latest', 'Respond with OK', 'Test connection', 20);

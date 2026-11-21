@@ -8,8 +8,10 @@ export const DEFAULT_SETTINGS: Settings = {
   geminiKey: '',
   openaiKey: '',
   anthropicKey: '',
+  groqKey: '',
   model: 'gemini-1.5-flash',
   analytics: true,
+  showFloatingPill: true,
   limits: {
     chatgpt: { messages: 80, windowHours: 3 },
     claude: { messages: 45, windowHours: 5 },

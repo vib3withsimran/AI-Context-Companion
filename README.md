@@ -25,8 +25,9 @@ When working with AI assistants—especially for coding, debugging, or complex r
   - Zero chat transcripts, prompts, or code are sent to external analytics.
   - Client-side secret sanitizer to strip API keys/tokens before transfer.
 - **🧠 Multi-Provider BYOK (Bring Your Own Key)**:
-  - Free heuristic summaries out-of-the-box.
-  - Optional AI-powered synthesis using your own Anthropic, OpenAI, or Google Gemini API key.
+  - Free heuristic summaries out-of-the-box ($0 cost, 100% offline).
+  - Optional AI synthesis using your own Google Gemini (Free tier), Groq (Ultra-fast Llama 3.3), OpenAI, or Anthropic API key.
+- **✨ In-Chat Floating Quick-Handoff Pill**: Sleek, non-intrusive floating pill injected on Claude, ChatGPT, Gemini, and DeepSeek for 1-click context copying and transfers directly inside your chat tabs.
 - **📊 Real-World Usage Awareness**: Tracks message activity and alerts you when you approach provider session thresholds.
 - **☁️ Optional Cloud Sync**: Optional Supabase integration for synchronizing saved handoffs across your workstations.
 

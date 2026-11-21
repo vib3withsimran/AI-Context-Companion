@@ -69,6 +69,13 @@ export default defineBackground(() => {
       onMessageSent(msg, sender.tab?.id).then(() => sendResponse({ ok: true }));
       return true;
     }
+    if (msg?.type === 'TRANSFER' && msg?.to) {
+      const url = PROVIDERS[msg.to as ProviderId]?.newUrl;
+      if (url) {
+        browser.tabs.create({ url }).then(() => sendResponse({ ok: true }));
+        return true;
+      }
+    }
   });
 
   // Handle keyboard shortcut (Alt+H / Cmd+Shift+H)

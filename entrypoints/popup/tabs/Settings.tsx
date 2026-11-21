@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Btn, Card, Muted, useFlash, useItem } from '../ui';
 import { DEFAULT_SETTINGS, handoffsItem, settingsItem } from '@/lib/storage';
 import { PROVIDERS, PROVIDER_IDS } from '@/lib/providers';
-import { supabase, syncHandoffs } from '@/lib/supabase';
+import { submitFeedback, supabase, syncHandoffs } from '@/lib/supabase';
 import { testKeyConnection } from '@/lib/llm';
 import type { Handoff, LLMProvider } from '@/lib/types';
 
@@ -14,6 +14,11 @@ export default function Settings() {
   const [user, setUser] = useState<string | null>(null);
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [testing, setTesting] = useState(false);
+  const [showFeedback, setShowFeedback] = useState(false);
+  const [feedbackText, setFeedbackText] = useState('');
+  const [feedbackEmail, setFeedbackEmail] = useState('');
+  const [feedbackMsg, setFeedbackMsg] = useState('');
+  const [sendingFeedback, setSendingFeedback] = useState(false);
   const [flash, setFlash] = useFlash();
 
   useEffect(() => {
@@ -49,18 +54,29 @@ export default function Settings() {
       s.llmProvider === 'gemini'
         ? s.geminiKey
         : s.llmProvider === 'openai'
-          ? s.openaiKey
-          : s.llmProvider === 'anthropic'
-            ? s.anthropicKey
-            : '';
+        ? s.openaiKey
+        : s.llmProvider === 'groq'
+        ? s.groqKey
+        : s.llmProvider === 'anthropic'
+        ? s.anthropicKey
+        : '';
     const res = await testKeyConnection(s.llmProvider, key, s.model);
     setTestResult(res);
     setTesting(false);
   };
 
+  const handleSendFeedback = async () => {
+    setSendingFeedback(true);
+    setFeedbackMsg('');
+    const res = await submitFeedback(feedbackText, feedbackEmail || user || undefined);
+    setFeedbackMsg(res.message);
+    setSendingFeedback(false);
+    if (res.ok) setFeedbackText('');
+  };
+
   return (
     <div className="flex flex-col gap-3">
-      {/* AI Engine & BYOK */}
+      {/* AI Engine & Multi-Model BYOK */}
       <Card className="flex flex-col gap-2.5">
         <div className="flex items-center justify-between">
           <span className="text-[13px] font-medium">AI Summarization Engine</span>
@@ -76,16 +92,19 @@ export default function Settings() {
               p === 'gemini'
                 ? 'gemini-1.5-flash'
                 : p === 'openai'
-                  ? 'gpt-4o-mini'
-                  : p === 'anthropic'
-                    ? 'claude-3-5-haiku-latest'
-                    : '';
+                ? 'gpt-4o-mini'
+                : p === 'groq'
+                ? 'llama-3.3-70b-versatile'
+                : p === 'anthropic'
+                ? 'claude-3-5-haiku-latest'
+                : '';
             setS({ ...s, llmProvider: p, model: defModel || s.model });
             setTestResult(null);
           }}
         >
           <option value="local">Local Heuristics (Default, ₹0 / No Key)</option>
           <option value="gemini">Google Gemini API (Free Tier Available)</option>
+          <option value="groq">Groq (Llama 3.3 70B / Ultra-Fast Free Tier)</option>
           <option value="openai">OpenAI (GPT-4o-mini / GPT-4o)</option>
           <option value="anthropic">Anthropic (Claude 3.5 Sonnet / Haiku)</option>
         </select>
@@ -105,9 +124,26 @@ export default function Settings() {
               value={s.model}
               onChange={(e) => setS({ ...s, model: e.target.value.trim() })}
             />
-            <Muted>
-              Free API keys available at aistudio.google.com without credit card.
-            </Muted>
+            <Muted>Free API keys available at aistudio.google.com without credit card.</Muted>
+          </div>
+        )}
+
+        {s.llmProvider === 'groq' && (
+          <div className="flex flex-col gap-1.5">
+            <input
+              className="field"
+              type="password"
+              placeholder="Groq API Key (gsk_...)"
+              value={s.groqKey}
+              onChange={(e) => setS({ ...s, groqKey: e.target.value.trim() })}
+            />
+            <input
+              className="field"
+              placeholder="Model (e.g. llama-3.3-70b-versatile)"
+              value={s.model}
+              onChange={(e) => setS({ ...s, model: e.target.value.trim() })}
+            />
+            <Muted>Ultra-fast inference. Free API keys available at console.groq.com.</Muted>
           </div>
         )}
 
@@ -149,7 +185,7 @@ export default function Settings() {
 
         {s.llmProvider === 'local' && (
           <Muted>
-            Local heuristics run 100% offline inside your browser. No API keys or data transfer required.
+            Local heuristics run 100% offline inside your browser. No API keys or external requests.
           </Muted>
         )}
 
@@ -163,10 +199,11 @@ export default function Settings() {
 
         {testResult && (
           <div
-            className={`rounded-lg p-2 text-[11px] ${testResult.ok
+            className={`rounded-lg p-2 text-[11px] ${
+              testResult.ok
                 ? 'border border-emerald-500/30 bg-emerald-500/15 text-emerald-200'
                 : 'border border-rose-500/30 bg-rose-500/15 text-rose-200'
-              }`}
+            }`}
           >
             {testResult.ok ? '✓ ' : '✕ '}
             {testResult.message}
@@ -215,6 +252,16 @@ export default function Settings() {
           </div>
         </details>
       </Card>
+
+      {/* In-Chat Floating Pill Toggle */}
+      <label className="flex items-center justify-between px-1 text-[12px] text-white/70">
+        <span>Show in-chat floating quick-handoff pill</span>
+        <input
+          type="checkbox"
+          checked={s.showFloatingPill !== false}
+          onChange={(e) => setS({ ...s, showFloatingPill: e.target.checked })}
+        />
+      </label>
 
       {/* Cloud Account & Cross-Device Sync */}
       <Card className="flex flex-col gap-2">
@@ -267,14 +314,66 @@ export default function Settings() {
         {flash && <Muted>{flash}</Muted>}
       </Card>
 
-      <label className="flex items-center justify-between px-1 text-[12px] text-white/60">
-        Share anonymous usage diagnostics (never your chats)
+      {/* Anonymous Diagnostics */}
+      <label className="flex items-center justify-between px-1 text-[12px] text-white/50">
+        Share anonymous usage diagnostics (never chats)
         <input
           type="checkbox"
           checked={s.analytics}
           onChange={(e) => setS({ ...s, analytics: e.target.checked })}
         />
       </label>
+
+      {/* Discreet Feedback & Contact Section */}
+      <div className="mt-1 flex flex-col items-center border-t border-white/5 pt-2">
+        <button
+          type="button"
+          onClick={() => setShowFeedback(!showFeedback)}
+          className="text-[11px] text-white/40 transition hover:text-white/70 underline underline-offset-2"
+        >
+          {showFeedback ? 'Hide feedback form' : 'Contact us · Give us feedback'}
+        </button>
+
+        {showFeedback && (
+          <div className="mt-2 flex w-full flex-col gap-2 rounded-xl border border-white/10 bg-white/5 p-2.5">
+            <span className="text-[11px] text-white/70">
+              Share your thoughts, suggestions, or bug reports with our team:
+            </span>
+            <textarea
+              className="field h-20 resize-none text-[11px]"
+              placeholder="What can we improve? Encountered any issues?"
+              value={feedbackText}
+              onChange={(e) => setFeedbackText(e.target.value)}
+            />
+            {!user && (
+              <input
+                className="field text-[11px]"
+                placeholder="Your email (optional, for reply)"
+                value={feedbackEmail}
+                onChange={(e) => setFeedbackEmail(e.target.value)}
+              />
+            )}
+            <Btn
+              variant="primary"
+              onClick={handleSendFeedback}
+              disabled={sendingFeedback || !feedbackText.trim()}
+              className="!py-1 text-[11px]"
+            >
+              {sendingFeedback ? 'Submitting…' : 'Submit Feedback'}
+            </Btn>
+            {feedbackMsg && <p className="text-[10px] text-emerald-300">{feedbackMsg}</p>}
+            <p className="pt-1 text-[10px] text-white/40">
+              For direct queries:{' '}
+              <a
+                href="mailto:mssimran54321@gmail.com?subject=AI%20Context%20Companion%20Query"
+                className="text-sky-300/80 hover:underline"
+              >
+                mssimran54321@gmail.com
+              </a>
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

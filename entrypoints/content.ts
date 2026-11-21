@@ -1,5 +1,5 @@
 import { browser, defineContentScript } from '#imports';
-import { MATCHES, detectProvider } from '@/lib/providers';
+import { MATCHES, PROVIDER_IDS, PROVIDERS, detectProvider } from '@/lib/providers';
 import {
   detectLimitWarning,
   detectModel,
@@ -9,8 +9,9 @@ import {
   setInputText,
   userMessageCount,
 } from '@/lib/scrapers';
-import { pendingItem } from '@/lib/storage';
-import type { LimitWarning, ProviderId } from '@/lib/types';
+import { getSettings, pendingItem } from '@/lib/storage';
+import { extractHandoffSections, renderCapsule } from '@/lib/handoff';
+import type { Conversation, LimitWarning, ProviderId } from '@/lib/types';
 
 function toast(text: string) {
   const host = document.createElement('div');
@@ -87,12 +88,143 @@ async function fetchRealQuota(provider: ProviderId): Promise<LimitWarning | null
   return detectLimitWarning(provider);
 }
 
+function mountFloatingPill(provider: ProviderId) {
+  if (document.getElementById('ai-companion-pill-host')) return;
+
+  const host = document.createElement('div');
+  host.id = 'ai-companion-pill-host';
+  host.style.cssText =
+    'all:initial;position:fixed;z-index:2147483640;right:24px;bottom:80px;font-family:system-ui,-apple-system,sans-serif';
+  const root = host.attachShadow({ mode: 'open' });
+
+  root.innerHTML = `
+    <style>
+      .pill {
+        display: flex; align-items: center; gap: 6px;
+        background: rgba(15, 17, 30, 0.88); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+        color: #e2e8f0; font-size: 12px; font-weight: 500;
+        padding: 7px 12px; border-radius: 9999px; cursor: pointer;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+        transition: all 0.2s ease; user-select: none;
+      }
+      .pill:hover { background: rgba(30, 35, 60, 0.95); transform: translateY(-1px); border-color: rgba(99, 102, 241, 0.5); }
+      .menu {
+        display: none; position: absolute; bottom: 42px; right: 0;
+        width: 230px; background: rgba(18, 20, 36, 0.95);
+        backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+        border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 14px;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        padding: 10px; color: #fff; flex-direction: column; gap: 8px;
+      }
+      .menu.open { display: flex; }
+      .menu-header { display: flex; justify-content: space-between; align-items: center; font-size: 11px; opacity: 0.6; text-transform: uppercase; font-weight: 600; padding: 0 2px; }
+      .btn {
+        background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.12);
+        color: #f1f5f9; padding: 7px 10px; border-radius: 8px;
+        font-size: 11px; font-weight: 500; cursor: pointer; text-align: left;
+        transition: all 0.15s ease; display: flex; align-items: center; justify-content: space-between;
+      }
+      .btn:hover { background: rgba(99, 102, 241, 0.25); border-color: rgba(99, 102, 241, 0.4); }
+      .targets { display: flex; flex-wrap: wrap; gap: 4px; }
+      .target-btn {
+        background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.1);
+        color: #93c5fd; padding: 4px 8px; border-radius: 6px; font-size: 11px;
+        cursor: pointer; transition: all 0.15s;
+      }
+      .target-btn:hover { background: rgba(147, 197, 253, 0.2); }
+      .close-btn { background: none; border: none; color: rgba(255, 255, 255, 0.4); cursor: pointer; font-size: 13px; }
+      .close-btn:hover { color: #fff; }
+    </style>
+    <div class="pill" id="pill-trigger">
+      <span>🧠</span>
+      <span>Quick Handoff</span>
+    </div>
+    <div class="menu" id="pill-menu">
+      <div class="menu-header">
+        <span>AI Context Companion</span>
+        <button class="close-btn" id="close-menu">✕</button>
+      </div>
+      <button class="btn" id="copy-capsule">
+        <span>📋 Copy Context Capsule</span>
+      </button>
+      <div class="menu-header">
+        <span>Transfer To</span>
+      </div>
+      <div class="targets" id="target-container"></div>
+    </div>
+  `;
+
+  document.body.appendChild(host);
+
+  const pill = root.getElementById('pill-trigger')!;
+  const menu = root.getElementById('pill-menu')!;
+  const closeBtn = root.getElementById('close-menu')!;
+  const copyBtn = root.getElementById('copy-capsule')!;
+  const targetContainer = root.getElementById('target-container')!;
+
+  pill.addEventListener('click', () => menu.classList.toggle('open'));
+  closeBtn.addEventListener('click', () => menu.classList.remove('open'));
+
+  const getHandoffText = () => {
+    const { messages } = scrapeMessages(provider);
+    if (!messages.length) return null;
+    const conv: Conversation = {
+      provider,
+      title: document.title.replace(/\s*[-|–].*$/, '') || 'Untitled',
+      url: location.href,
+      model: detectModel(provider),
+      messages,
+      structured: true,
+    };
+    const sections = extractHandoffSections(conv);
+    return renderCapsule(sections).text;
+  };
+
+  copyBtn.addEventListener('click', async () => {
+    const text = getHandoffText();
+    if (!text) {
+      toast('No conversation found to copy.');
+      return;
+    }
+    await navigator.clipboard.writeText(text).catch(() => {});
+    menu.classList.remove('open');
+    toast('Context Capsule copied to clipboard!');
+  });
+
+  const targets = PROVIDER_IDS.filter((p) => p !== provider).slice(0, 4);
+  targets.forEach((to) => {
+    const btn = document.createElement('button');
+    btn.className = 'target-btn';
+    btn.textContent = `→ ${PROVIDERS[to].name}`;
+    btn.addEventListener('click', async () => {
+      const text = getHandoffText();
+      if (!text) {
+        toast('No conversation found to transfer.');
+        return;
+      }
+      await pendingItem.setValue({ provider: to, text, expires: Date.now() + 120_000 });
+      await navigator.clipboard.writeText(text).catch(() => {});
+      menu.classList.remove('open');
+      browser.runtime.sendMessage({ type: 'TRANSFER', to }).catch(() => {});
+    });
+    targetContainer.appendChild(btn);
+  });
+}
+
 export default defineContentScript({
   matches: MATCHES,
   runAt: 'document_idle',
   main() {
     const provider = detectProvider(location.hostname);
     if (!provider) return;
+
+    // Mount In-Chat Floating Quick-Handoff Pill if enabled in Settings
+    getSettings().then((s) => {
+      if (s.showFloatingPill !== false) {
+        mountFloatingPill(provider);
+      }
+    });
 
     // ---- usage tracking: a +1 jump in user messages = a sent prompt. Bigger jumps = history loading. ----
     const counts = new Map<string, number>();

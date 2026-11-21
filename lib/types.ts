@@ -1,6 +1,6 @@
 export type ProviderId = 'chatgpt' | 'claude' | 'gemini' | 'perplexity' | 'grok' | 'deepseek' | 'copilot';
 
-export type LLMProvider = 'local' | 'gemini' | 'openai' | 'anthropic';
+export type LLMProvider = 'local' | 'gemini' | 'openai' | 'anthropic' | 'groq';
 
 export interface Message { role: 'user' | 'assistant'; text: string }
 
@@ -13,8 +13,10 @@ export interface Settings {
   geminiKey: string;
   openaiKey: string;
   anthropicKey: string;
+  groqKey: string;
   model: string;
   analytics: boolean;
+  showFloatingPill: boolean;
 }
 
 export interface UsageEvent { t: number; provider: ProviderId; model: string | null; session: string }
