@@ -1,0 +1,19 @@
+import './globals.css';
+import type { Metadata } from 'next';
+import Script from 'next/script';
+
+export const metadata: Metadata = {
+  title: 'AI Context Companion: never lose your AI workflow',
+  description: 'Improve prompts, track usage limits, and carry your context between ChatGPT, Claude, Gemini and more.',
+};
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body className="font-sans antialiased">
+        {children}
+        <Script src="https://checkout.razorpay.com/v1/checkout.js" strategy="lazyOnload" />
+      </body>
+    </html>
+  );
+}

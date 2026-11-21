@@ -1,0 +1,28 @@
+export type ProviderId = 'chatgpt' | 'claude' | 'gemini' | 'perplexity' | 'grok' | 'deepseek' | 'copilot';
+
+export interface Message { role: 'user' | 'assistant'; text: string }
+
+export interface Limit { messages: number; windowHours: number }
+
+export interface Settings {
+  threshold: number; // 0.5 - 1.0
+  limits: Record<ProviderId, Limit>;
+  anthropicKey: string;
+  model: string;
+  analytics: boolean;
+}
+
+export interface UsageEvent { t: number; provider: ProviderId; model: string | null; session: string }
+
+export interface Session {
+  id: string; provider: ProviderId; model: string | null; title: string;
+  startedAt: number; lastActive: number; messages: number;
+}
+
+export interface Handoff { id: string; title: string; provider: ProviderId | null; content: string; createdAt: number }
+
+export interface Pending { provider: ProviderId; text: string; expires: number }
+
+export interface Conversation {
+  provider: ProviderId; title: string; url: string; model: string | null; messages: Message[]; structured: boolean;
+}
