@@ -20,7 +20,7 @@ export default function Handoff() {
   const [sections, setSections] = useState<HandoffSections | null>(null);
   const [options, setOptions] = useState<CapsuleOptions>(DEFAULT_CAPSULE_OPTIONS);
   const [sanitizedCount, setSanitizedCount] = useState(0);
-  const [mode, setMode] = useState<'ai' | 'local'>('local');
+  const [engineUsed, setEngineUsed] = useState<string>('Local Heuristics');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [flash, setFlash] = useFlash();
@@ -33,14 +33,14 @@ export default function Handoff() {
       const c = await askTab<Conversation>('GET_CONVERSATION');
       if (!c || !c.messages.length)
         throw new Error(
-          'No conversation found. Open a chat on Claude, ChatGPT, or Gemini (reload tab once after installing).',
+          'No conversation found. Open a chat on Claude, ChatGPT, Gemini, or DeepSeek (reload tab once after installing).',
         );
       setConv(c);
       const r = await buildHandoff(c, await getSettings(), options);
       setSections(r.sections);
       setText(r.text);
       setSanitizedCount(r.sanitizedCount);
-      setMode(r.mode);
+      setEngineUsed(r.providerUsed);
       track('handoff_generated', { mode: r.mode, provider: c.provider });
     } catch (e: any) {
       setErr(e.message);
@@ -75,6 +75,19 @@ export default function Handoff() {
     setFlash('Saved');
   };
 
+  const downloadMarkdown = () => {
+    const title = text.split('\n')[0].replace(/^#\s*(Context handoff:)?\s*/i, '') || 'handoff';
+    const filename = `${title.toLowerCase().replace(/[^a-z0-9_-]+/g, '-')}.md`;
+    const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+    setFlash('Downloaded .md');
+  };
+
   const transfer = async (to: ProviderId) => {
     await pendingItem.setValue({ provider: to, text, expires: Date.now() + 120_000 });
     await navigator.clipboard.writeText(text).catch(() => {});
@@ -105,7 +118,7 @@ export default function Handoff() {
         <div className="flex flex-col gap-1.5 rounded-xl border border-white/10 bg-white/5 p-2.5">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-medium tracking-wide uppercase text-white/50">
-              Capsule Modules ({mode.toUpperCase()})
+              Capsule Modules ({engineUsed})
             </span>
             {sanitizedCount > 0 && (
               <span className="flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-300">
@@ -144,7 +157,7 @@ export default function Handoff() {
       )}
 
       {text && (
-        <Card className="flex flex-col gap-2">
+        <Card className="flex flex-col gap-2.5">
           <textarea
             className="field h-44 resize-none font-mono text-[12px] leading-relaxed"
             value={text}
@@ -155,24 +168,29 @@ export default function Handoff() {
               className="flex-1"
               onClick={async () => {
                 await navigator.clipboard.writeText(text);
-                setFlash('Copied');
+                setFlash('Copied to clipboard');
               }}
             >
               Copy
+            </Btn>
+            <Btn className="flex-1" onClick={downloadMarkdown}>
+              Export .md
             </Btn>
             <Btn className="flex-1" onClick={save}>
               Save
             </Btn>
           </div>
-          <Muted>{flash || 'Continue in another tool. Context is copied and auto-inserted.'}</Muted>
+          <Muted>
+            {flash || 'Transfer to another assistant (auto-copies and pastes into chat):'}
+          </Muted>
           <div className="flex flex-wrap gap-1.5">
             {PROVIDER_IDS.filter((p) => p !== conv?.provider).map((p) => (
               <button
                 key={p}
                 onClick={() => transfer(p)}
-                className="rounded-full border border-white/12 bg-white/8 px-2.5 py-1 text-[12px] text-white/80 transition hover:bg-white/18"
+                className="rounded-full border border-sky-400/20 bg-sky-500/10 px-2.5 py-1 text-[12px] font-medium text-sky-200 transition hover:bg-sky-500/20"
               >
-                {PROVIDERS[p].name}
+                → {PROVIDERS[p].name}
               </button>
             ))}
           </div>
@@ -206,6 +224,14 @@ export default function Handoff() {
           ))}
         </Card>
       )}
+
+      <div className="flex items-center justify-center gap-1.5 py-1 text-[11px] text-white/40">
+        <span>⚡ Shortcut:</span>
+        <kbd className="rounded border border-white/20 bg-white/10 px-1.5 py-0.5 text-[10px] text-white/70">
+          Alt+H
+        </kbd>
+        <span>(or Cmd+Shift+H) to capture anytime</span>
+      </div>
     </div>
   );
 }

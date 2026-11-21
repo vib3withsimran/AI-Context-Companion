@@ -26,10 +26,18 @@ async function onMessageSent(msg: any, tabId?: number) {
 
   const sessions = await sessionsItem.getValue();
   const cur = sessions[msg.sessionId] ?? {
-    id: msg.sessionId, provider, model: msg.model ?? null, title: msg.title || PROVIDERS[provider].name,
-    startedAt: now, lastActive: now, messages: 0,
+    id: msg.sessionId,
+    provider,
+    model: msg.model ?? null,
+    title: msg.title || PROVIDERS[provider].name,
+    startedAt: now,
+    lastActive: now,
+    messages: 0,
   };
-  cur.messages += 1; cur.lastActive = now; cur.model = msg.model ?? cur.model; cur.title = msg.title || cur.title;
+  cur.messages += 1;
+  cur.lastActive = now;
+  cur.model = msg.model ?? cur.model;
+  cur.title = msg.title || cur.title;
   sessions[msg.sessionId] = cur;
   const keep = Object.values(sessions).sort((a, b) => b.lastActive - a.lastActive).slice(0, 50);
   await sessionsItem.setValue(Object.fromEntries(keep.map((x) => [x.id, x])));
@@ -47,7 +55,9 @@ async function onMessageSent(msg: any, tabId?: number) {
           type: 'TOAST',
           text: `${PROVIDERS[provider].name}: ${stat.used}/${stat.limit} messages used (${left} left). Consider saving a handoff.`,
         });
-      } catch { /* tab gone */ }
+      } catch {
+        /* tab gone */
+      }
     }
   }
   await updateBadge();
@@ -60,6 +70,26 @@ export default defineBackground(() => {
       return true;
     }
   });
+
+  // Handle keyboard shortcut (Alt+H / Cmd+Shift+H)
+  browser.commands?.onCommand?.addListener(async (command) => {
+    if (command === 'capture-handoff') {
+      try {
+        await (browser.action as any).openPopup?.();
+      } catch {
+        const [activeTab] = await browser.tabs.query({ active: true, currentWindow: true });
+        if (activeTab?.id) {
+          await browser.tabs
+            .sendMessage(activeTab.id, {
+              type: 'TOAST',
+              text: '⚡ Press extension icon to view or transfer your context handoff!',
+            })
+            .catch(() => {});
+        }
+      }
+    }
+  });
+
   browser.runtime.onStartup.addListener(updateBadge);
   browser.runtime.onInstalled.addListener(updateBadge);
   browser.alarms?.create?.('badge', { periodInMinutes: 5 });

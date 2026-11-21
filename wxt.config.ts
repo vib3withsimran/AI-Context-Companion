@@ -9,9 +9,20 @@ export default defineConfig({
     permissions: ['storage', 'unlimitedStorage', 'tabs', 'clipboardWrite', 'alarms'],
     host_permissions: [
       ...MATCHES,
+      'https://generativelanguage.googleapis.com/*',
+      'https://api.openai.com/*',
       'https://api.anthropic.com/*',
       'https://*.supabase.co/*',
       'https://us.i.posthog.com/*',
     ],
+    commands: {
+      'capture-handoff': {
+        suggested_key: {
+          default: 'Alt+H',
+          mac: 'Command+Shift+H',
+        },
+        description: 'Capture active conversation for context handoff',
+      },
+    },
   },
 });
