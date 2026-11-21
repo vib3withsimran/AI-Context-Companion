@@ -30,12 +30,19 @@ export interface Handoff { id: string; title: string; provider: ProviderId | nul
 
 export interface Pending { provider: ProviderId; text: string; expires: number }
 
+export type Confidence = 'exact' | 'observed' | 'estimated';
+
 export interface LimitWarning {
   detected: boolean;
   message: string;
   resetsIn?: string | null;
   percentage?: number | null;
   isRealQuota?: boolean;
+  confidence?: Confidence;
+  lo?: number;
+  hi?: number;
+  remaining?: number;
+  source?: 'api' | 'stream' | 'dom' | 'banner' | 'estimate';
 }
 
 export interface Conversation {

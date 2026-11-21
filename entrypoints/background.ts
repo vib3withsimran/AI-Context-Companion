@@ -23,22 +23,15 @@ function buildResetString(resetsAt: string | null | undefined): string | null {
 }
 
 async function fetchRealQuotaFromBackground(provider: ProviderId): Promise<LimitWarning | null> {
-  // ---- CLAUDE ----
+  // ---- CLAUDE (Exact API reading with null bucket resilience) ----
   if (provider === 'claude') {
     try {
-      // 1. Get organization ID using chrome.cookies API
       let orgId: string | null = null;
       try {
         const lastOrgCookie = await browser.cookies.get({ url: 'https://claude.ai', name: 'lastActiveOrg' });
-        if (lastOrgCookie?.value) {
-          orgId = lastOrgCookie.value;
-        }
+        if (lastOrgCookie?.value) orgId = lastOrgCookie.value;
       } catch { /* ignore */ }
 
-      // 2. If cookie didn't give orgId, query organizations endpoint
-      // CRITICAL: Claude organizations have both `id` (numeric e.g. 65812097)
-      // and `uuid` (UUID string e.g. "cbd9cf97-...").
-      // The /usage endpoint REQUIRES the `uuid`, NOT the numeric `id`!
       if (!orgId) {
         try {
           const orgRes = await fetch('https://claude.ai/api/organizations', {
@@ -54,7 +47,6 @@ async function fetchRealQuotaFromBackground(provider: ProviderId): Promise<Limit
 
       if (!orgId) return null;
 
-      // 3. Query the internal usage endpoint
       const usageRes = await fetch(`https://claude.ai/api/organizations/${orgId}/usage`, {
         credentials: 'include',
         headers: { Accept: 'application/json' },
@@ -64,39 +56,39 @@ async function fetchRealQuotaFromBackground(provider: ProviderId): Promise<Limit
         const data = await usageRes.json();
         const win = data?.five_hour || data?.session;
         const weekly = data?.seven_day;
+        const opus = data?.seven_day_opus;
+        const sonnet = data?.seven_day_sonnet;
 
-        if (win?.utilization !== undefined && win.utilization !== null) {
-          const pct = Math.round(win.utilization);
+        // Pick highest active bucket
+        const target = (win?.utilization != null) ? win
+          : (weekly?.utilization != null) ? weekly
+          : (opus?.utilization != null) ? opus
+          : (sonnet?.utilization != null) ? sonnet
+          : null;
+
+        if (target && typeof target.utilization === 'number') {
+          const pct = Math.min(100, Math.max(0, Math.round(target.utilization)));
           return {
             detected: true,
-            message: pct >= 80 ? `Claude session at ${pct}% — approaching limit` : `Claude session: ${pct}% used`,
-            resetsIn: buildResetString(win.resets_at),
+            message: pct >= 80 ? `Claude at ${pct}% — limit approaching` : `Claude session: ${pct}% used`,
+            resetsIn: buildResetString(target.resets_at),
             percentage: pct,
             isRealQuota: true,
-          };
-        }
-        if (weekly?.utilization !== undefined && weekly.utilization !== null) {
-          const pct = Math.round(weekly.utilization);
-          return {
-            detected: true,
-            message: `Claude weekly quota: ${pct}% used`,
-            resetsIn: buildResetString(weekly.resets_at),
-            percentage: pct,
-            isRealQuota: true,
+            confidence: 'exact',
+            source: 'api',
           };
         }
       }
     } catch (e) {
-      console.warn('[AI-CC] Claude quota check failed:', e);
+      console.warn('[AI-CC] Claude quota check:', e);
     }
   }
 
-  // ---- CHATGPT ----
+  // ---- CHATGPT (Check user accounts endpoint) ----
   if (provider === 'chatgpt') {
     for (const endpoint of [
       'https://chatgpt.com/backend-api/accounts/check/v4-2023-04-27',
       'https://chatgpt.com/backend-api/sentinel/chat-requirements',
-      'https://chatgpt.com/backend-api/wham/usage',
     ]) {
       try {
         const res = await fetch(endpoint, {
@@ -118,59 +110,22 @@ async function fetchRealQuotaFromBackground(provider: ProviderId): Promise<Limit
 function parseChatGPTData(data: any): LimitWarning | null {
   if (!data) return null;
 
-  // Pattern 1: message_limit object
-  const ml = data?.message_limit;
+  // Rate limits progress / message limit
+  const ml = data?.message_limit || data?.limits_progress?.default;
   if (ml && (ml.cap !== undefined || ml.remaining !== undefined)) {
     const cap = ml.cap ?? 80;
     const remaining = ml.remaining ?? cap;
     const used = cap - remaining;
     const pct = Math.round((used / cap) * 100);
-    let resetsIn: string | null = null;
-    if (ml.reset_time) {
-      resetsIn = buildResetString(new Date(ml.reset_time * 1000).toISOString());
-    }
     return {
       detected: true,
       message: `ChatGPT: ${remaining} messages left of ${cap}`,
-      resetsIn,
+      resetsIn: ml.reset_time ? buildResetString(new Date(ml.reset_time * 1000).toISOString()) : null,
       percentage: pct,
       isRealQuota: true,
-    };
-  }
-
-  // Pattern 2: rate_limits array
-  const rl = data?.rate_limits;
-  if (Array.isArray(rl) && rl.length > 0) {
-    const first = rl[0];
-    const mw = first?.message_window;
-    if (mw?.capacity) {
-      const used = mw.used ?? 0;
-      const cap = mw.capacity;
-      const pct = Math.round((used / cap) * 100);
-      let resetsIn: string | null = null;
-      if (first?.reset_after_seconds) {
-        resetsIn = buildResetString(new Date(Date.now() + first.reset_after_seconds * 1000).toISOString());
-      }
-      return {
-        detected: true,
-        message: `ChatGPT: ${used}/${cap} used (${first?.model_slug ?? 'gpt-4o'})`,
-        resetsIn,
-        percentage: pct,
-        isRealQuota: true,
-      };
-    }
-  }
-
-  // Pattern 3: direct used / cap
-  const used = data?.used ?? data?.gpt4?.used ?? null;
-  const cap = data?.cap ?? data?.gpt4?.cap ?? data?.limit ?? null;
-  if (used !== null && cap !== null && cap > 0) {
-    const pct = Math.round((used / cap) * 100);
-    return {
-      detected: true,
-      message: `ChatGPT quota: ${pct}% used (${used}/${cap})`,
-      percentage: pct,
-      isRealQuota: true,
+      confidence: 'exact',
+      source: 'api',
+      remaining,
     };
   }
 
@@ -255,7 +210,6 @@ export default defineBackground(() => {
     }
   });
 
-  // Handle keyboard shortcut (Alt+H / Cmd+Shift+H)
   browser.commands?.onCommand?.addListener(async (command) => {
     if (command === 'capture-handoff') {
       try {
