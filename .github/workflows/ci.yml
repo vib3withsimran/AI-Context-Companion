@@ -27,6 +27,9 @@ jobs:
       - name: Typecheck TypeScript
         run: npm run compile
 
+      - name: Run Unit Tests
+        run: npm test
+
       - name: Build Extension (Chrome MV3)
         run: npm run build
 
