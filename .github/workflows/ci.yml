@@ -8,33 +8,38 @@ on:
 
 jobs:
   extension-ci:
-    name: Build & Package Extension
+    name: Build, Test & Package Extension
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: 'npm'
+          node-version: 22
+          cache: 'pnpm'
 
       - name: Install dependencies
-        run: npm ci
+        run: pnpm install --frozen-lockfile
 
       - name: Typecheck TypeScript
-        run: npm run compile
+        run: pnpm run compile
 
       - name: Run Unit Tests
-        run: npm test
+        run: pnpm test
 
       - name: Build Extension (Chrome MV3)
-        run: npm run build
+        run: pnpm run build
 
       - name: Package Extension (.zip)
-        run: npm run zip
+        run: pnpm run zip
 
       - name: Upload Extension Artifact
         uses: actions/upload-artifact@v4
@@ -62,6 +67,4 @@ jobs:
 
       - name: Build Next.js Landing
         working-directory: ./landing
-        env:
-          NEXT_TELEMETRY_DISABLED: 1
         run: npm run build
