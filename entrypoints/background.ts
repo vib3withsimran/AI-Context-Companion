@@ -35,9 +35,10 @@ async function fetchRealQuotaFromBackground(provider: ProviderId): Promise<Limit
         }
       } catch { /* ignore */ }
 
-      // 2. If cookie didn't give orgId, query the organizations endpoint with credentials: 'include'
-      // Note: In Chrome extensions with host_permissions for https://claude.ai/*,
-      // fetch with credentials: 'include' automatically sends the browser's stored cookies!
+      // 2. If cookie didn't give orgId, query organizations endpoint
+      // CRITICAL: Claude organizations have both `id` (numeric e.g. 65812097)
+      // and `uuid` (UUID string e.g. "cbd9cf97-...").
+      // The /usage endpoint REQUIRES the `uuid`, NOT the numeric `id`!
       if (!orgId) {
         try {
           const orgRes = await fetch('https://claude.ai/api/organizations', {
@@ -46,7 +47,7 @@ async function fetchRealQuotaFromBackground(provider: ProviderId): Promise<Limit
           });
           if (orgRes.ok) {
             const orgs = await orgRes.json();
-            orgId = orgs?.[0]?.id || orgs?.[0]?.uuid || null;
+            orgId = orgs?.[0]?.uuid || orgs?.[0]?.id || null;
           }
         } catch { /* ignore */ }
       }
@@ -93,7 +94,7 @@ async function fetchRealQuotaFromBackground(provider: ProviderId): Promise<Limit
   // ---- CHATGPT ----
   if (provider === 'chatgpt') {
     for (const endpoint of [
-      'https://chatgpt.com/backend-api/conversation_limit',
+      'https://chatgpt.com/backend-api/accounts/check/v4-2023-04-27',
       'https://chatgpt.com/backend-api/sentinel/chat-requirements',
       'https://chatgpt.com/backend-api/wham/usage',
     ]) {

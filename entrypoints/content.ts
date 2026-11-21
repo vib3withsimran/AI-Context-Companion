@@ -64,12 +64,13 @@ async function fetchRealQuota(provider: ProviderId): Promise<LimitWarning | null
       }
 
       // 1d. Same-origin fetch to /api/organizations (cookies auto-sent)
+      // CRITICAL: MUST use `uuid` (UUID string), NOT numeric `id`!
       if (!orgId) {
         try {
           const r = await fetch('/api/organizations', { credentials: 'include', headers: { accept: 'application/json' } });
           if (r.ok) {
             const orgs = await r.json();
-            orgId = orgs?.[0]?.id || orgs?.[0]?.uuid || null;
+            orgId = orgs?.[0]?.uuid || orgs?.[0]?.id || null;
           }
         } catch { /* ignore */ }
       }
@@ -113,8 +114,9 @@ async function fetchRealQuota(provider: ProviderId): Promise<LimitWarning | null
   if (provider === 'chatgpt') {
     // Try multiple known endpoints — ChatGPT changes these frequently
     for (const path of [
-      '/backend-api/conversation_limit',
+      '/backend-api/accounts/check/v4-2023-04-27',
       '/backend-api/sentinel/chat-requirements',
+      '/backend-api/wham/usage',
     ]) {
       try {
         const r = await fetch(path, {
