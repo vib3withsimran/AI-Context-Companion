@@ -1,4 +1,13 @@
 {
   "extends": "./.wxt/tsconfig.json",
-  "compilerOptions": { "jsx": "react-jsx", "strict": true, "skipLibCheck": true }
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true
+  },
+  "exclude": [
+    "landing",
+    "node_modules",
+    ".output"
+  ]
 }
