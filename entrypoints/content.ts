@@ -29,78 +29,75 @@ function toast(text: string) {
 }
 
 async function fetchRealQuota(provider: ProviderId): Promise<LimitWarning | null> {
-  // 1. Try background cookie-privileged query first
-  try {
-    const bgRes: any = await browser.runtime.sendMessage({ type: 'GET_REAL_QUOTA', provider });
-    if (bgRes?.quota?.detected) {
-      return bgRes.quota;
-    }
-  } catch {
-    /* fallback to content page queries */
-  }
-
-  // 2. Direct same-origin fetch on claude.ai
+  // ---- CLAUDE ----
+  // Content script runs IN the claude.ai page context. Same-origin fetch works
+  // with existing session cookies — same approach used by claude-meter, quota-tracker etc.
   if (provider === 'claude') {
     try {
+      // Get org ID — try cookie first, then localStorage, then API
       let orgId: string | null = null;
-      const cookieMatch = document.cookie.match(/lastActiveOrg=([a-zA-Z0-9-]+)/);
-      if (cookieMatch) {
-        orgId = cookieMatch[1];
-      }
+
+      // Cookie (non-httpOnly cookies accessible from JS)
+      const cookieMatch = document.cookie.match(/(?:^|;\s*)lastActiveOrg=([a-zA-Z0-9_-]+)/);
+      if (cookieMatch) orgId = cookieMatch[1];
+
+      // localStorage fallback
       if (!orgId) {
         try {
-          orgId = localStorage.getItem('lastActiveOrg') || localStorage.getItem('currentOrganizationId');
-        } catch {
-          /* ignore */
-        }
+          orgId =
+            localStorage.getItem('lastActiveOrg') ||
+            localStorage.getItem('currentOrganizationId') ||
+            localStorage.getItem('activeOrgId');
+        } catch { /* sandboxed */ }
       }
+
+      // Pull from __NEXT_DATA__ or window state if injected
       if (!orgId) {
-        const orgsRes = await fetch('/api/organizations', {
-          credentials: 'include',
-          headers: { accept: 'application/json' },
-        });
-        if (orgsRes.ok) {
-          const orgs = await orgsRes.json();
-          orgId = orgs?.[0]?.id || orgs?.[0]?.uuid;
+        try {
+          const nextData = (window as any).__NEXT_DATA__;
+          orgId = nextData?.props?.pageProps?.organizationId || nextData?.query?.orgId || null;
+        } catch { /* ignore */ }
+      }
+
+      // Last resort: fetch organizations list (same-origin, works with session)
+      if (!orgId) {
+        const r = await fetch('/api/organizations', { credentials: 'include', headers: { accept: 'application/json' } });
+        if (r.ok) {
+          const orgs = await r.json();
+          orgId = orgs?.[0]?.id || orgs?.[0]?.uuid || null;
         }
       }
 
       if (orgId) {
-        const usageRes = await fetch(`/api/organizations/${orgId}/usage`, {
+        const r = await fetch(`/api/organizations/${orgId}/usage`, {
           credentials: 'include',
           headers: { accept: 'application/json' },
         });
-        if (usageRes.ok) {
-          const data = await usageRes.json();
-          const windowData = data?.five_hour || data?.session || data?.seven_day;
-          const utilization =
-            windowData?.utilization ??
-            (data?.message_limit
-              ? (data.message_limit.total - data.message_limit.remaining) / data.message_limit.total
-              : null) ??
-            (data?.used && data?.limit ? data.used / data.limit : null);
+        if (r.ok) {
+          const data = await r.json();
+          // The API returns: { five_hour: { utilization: 33, resets_at: "ISO string" }, seven_day: { ... } }
+          // utilization is 0–100 (percent), NOT 0–1
+          const win = data?.five_hour || data?.session;
+          const weekly = data?.seven_day;
 
-          if (utilization !== null && utilization !== undefined) {
-            const pct = Math.round(utilization * 100);
-            let resetsIn: string | null = null;
-            if (windowData?.resets_at) {
-              const resetDate = new Date(windowData.resets_at);
-              const now = new Date();
-              const diffMs = resetDate.getTime() - now.getTime();
-              const timeStr = resetDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-              if (diffMs > 0) {
-                const diffMin = Math.round(diffMs / 60000);
-                const hrs = Math.floor(diffMin / 60);
-                const mins = diffMin % 60;
-                const durStr = hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
-                resetsIn = `Resets at ${timeStr} (in ${durStr})`;
-              } else {
-                resetsIn = `Resets at ${timeStr}`;
-              }
-            }
+          if (win?.utilization !== undefined && win.utilization !== null) {
+            const pct = Math.round(win.utilization); // already 0–100
+            const resetsIn = buildResetString(win.resets_at);
             return {
               detected: true,
-              message: pct >= 80 ? `Claude Limit Warning (${pct}% used)` : `Claude Session: ${pct}% used`,
+              message: pct >= 80 ? `Claude session at ${pct}% — approaching limit` : `Claude session: ${pct}% used`,
+              resetsIn,
+              percentage: pct,
+              isRealQuota: true,
+            };
+          }
+          // weekly fallback
+          if (weekly?.utilization !== undefined && weekly.utilization !== null) {
+            const pct = Math.round(weekly.utilization);
+            const resetsIn = buildResetString(weekly.resets_at);
+            return {
+              detected: true,
+              message: `Claude weekly quota: ${pct}% used`,
               resetsIn,
               percentage: pct,
               isRealQuota: true,
@@ -108,37 +105,54 @@ async function fetchRealQuota(provider: ProviderId): Promise<LimitWarning | null
           }
         }
       }
-    } catch {
-      /* fallback */
-    }
+    } catch { /* ignore */ }
   }
 
+  // ---- CHATGPT ----
+  // /backend-api/wham/usage — polled by ChatGPT's own UI for rate limit UI
   if (provider === 'chatgpt') {
     try {
-      const res = await fetch('/backend-api/wham/usage', {
+      const r = await fetch('/backend-api/wham/usage', {
         credentials: 'include',
         headers: { accept: 'application/json' },
       });
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.cap || data?.limit) {
-          const used = data.used || 0;
-          const cap = data.cap || data.limit || 1;
+      if (r.ok) {
+        const data = await r.json();
+        // Response shape varies: { used, cap } or { used, limit } or model-keyed object
+        // Try top-level first
+        const used = data?.used ?? data?.gpt4?.used ?? null;
+        const cap = data?.cap ?? data?.gpt4?.cap ?? data?.limit ?? null;
+        if (used !== null && cap !== null && cap > 0) {
           const pct = Math.round((used / cap) * 100);
           return {
             detected: true,
-            message: `ChatGPT Quota: ${used}/${cap} used (${pct}%)`,
+            message: `ChatGPT quota: ${pct}% used (${used}/${cap})`,
             percentage: pct,
             isRealQuota: true,
           };
         }
       }
-    } catch {
-      /* fallback */
-    }
+    } catch { /* ignore */ }
   }
 
+  // Final fallback: DOM text pattern matching
   return detectLimitWarning(provider);
+}
+
+function buildResetString(resetsAt: string | null | undefined): string | null {
+  if (!resetsAt) return null;
+  try {
+    const d = new Date(resetsAt);
+    const now = new Date();
+    const diffMs = d.getTime() - now.getTime();
+    const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    if (diffMs <= 0) return `Resets at ${timeStr}`;
+    const mins = Math.round(diffMs / 60000);
+    const hrs = Math.floor(mins / 60);
+    const rem = mins % 60;
+    const dur = hrs > 0 ? `${hrs}h ${rem}m` : `${rem}m`;
+    return `Resets at ${timeStr} (in ${dur})`;
+  } catch { return null; }
 }
 
 function mountFloatingPill(provider: ProviderId) {

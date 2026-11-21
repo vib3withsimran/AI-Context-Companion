@@ -34,9 +34,14 @@ async function fetchRealQuotaFromBackground(provider: ProviderId): Promise<Limit
         if (usageRes.ok) {
           const data = await usageRes.json();
           const windowData = data?.five_hour || data?.session || data?.seven_day;
-          const utilization = windowData?.utilization ?? (data?.used && data?.limit ? data.used / data.limit : null);
+          // utilization from Claude API is already 0–100 (not 0–1)
+          // For five_hour/session keys: direct percent. For manual calc (used/limit): multiply by 100.
+          const rawUtil = windowData?.utilization;
+          const utilization = rawUtil !== undefined && rawUtil !== null
+            ? rawUtil  // already 0–100
+            : (data?.used && data?.limit ? (data.used / data.limit) * 100 : null);
           if (utilization !== null && utilization !== undefined) {
-            const pct = Math.round(utilization * 100);
+            const pct = Math.round(utilization);
             let resetsIn: string | null = null;
             if (windowData?.resets_at) {
               const resetDate = new Date(windowData.resets_at);
