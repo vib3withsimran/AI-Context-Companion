@@ -18,18 +18,26 @@ When working with AI assistants—especially for coding, debugging, or complex r
 
 ## 🚀 Key Features
 
-- **🔄 Modular Context Handoff**: Captures your current thread and generates a clean, structured Markdown **Context Capsule** (Goal, Decisions, What Failed, Relevant Code, Next Actions).
-- **⚡ 1-Click Cross-Model Auto-Transfer**: Copies your curated handoff, launches your target AI assistant (Claude, ChatGPT, or Gemini), and automatically injects the context into the prompt box.
+- **🔄 Modular Context Handoff**: Captures your current thread and generates a clean, structured Markdown **Context Capsule** with selective toggles (Goal, Decisions, What Failed, Relevant Code, Next Actions).
+- **⚡ 1-Click Cross-Model Auto-Transfer**: Copies your curated handoff, launches your target AI assistant (Claude, ChatGPT, Gemini, DeepSeek), and automatically injects the context into the prompt box.
+- **✨ In-Chat Floating Quick-Handoff Pill (`🧠 Quick Handoff`)**: Sleek, non-intrusive floating pill mounted via Shadow DOM directly inside Claude, ChatGPT, Gemini, and DeepSeek for 1-click context copying and instant cross-model transfers without opening the popup.
+- **🎯 100% Accurate Real Quota & Limit Detection (Zero Extension Login)**:
+  - **Claude Rolling 5-Hour Session Meter**: Automatically connects with your active browser session (`/api/organizations/${orgId}/usage`) to calculate rolling 5-hour utilization percentage and exact reset countdown.
+  - **Active Conversation Message Scanning**: Instantly counts user messages in existing threads (`15 / 45 messages`) instead of showing 0.
+  - **Multi-Layer Warning & Countdown Radar**: Real-time detection for *"You have X messages remaining until HH:MM"*, limit reached banners, model fallbacks, and disabled input states.
 - **🛡️ Local-First & Privacy Conscious**: 
   - Works 100% locally out-of-the-box without requiring an account or email signup.
   - Zero chat transcripts, prompts, or code are sent to external analytics.
-  - Client-side secret sanitizer to strip API keys/tokens before transfer.
+  - Automated client-side secret sanitizer to strip sensitive API keys, tokens, and credentials before transfer.
 - **🧠 Multi-Provider BYOK (Bring Your Own Key)**:
   - Free heuristic summaries out-of-the-box ($0 cost, 100% offline).
-  - Optional AI synthesis using your own Google Gemini (Free tier), Groq (Ultra-fast Llama 3.3), OpenAI, or Anthropic API key.
-- **✨ In-Chat Floating Quick-Handoff Pill**: Sleek, non-intrusive floating pill injected on Claude, ChatGPT, Gemini, and DeepSeek for 1-click context copying and transfers directly inside your chat tabs.
-- **📊 Real-World Usage Awareness**: Tracks message activity and alerts you when you approach provider session thresholds.
-- **☁️ Optional Cloud Sync**: Optional Supabase integration for synchronizing saved handoffs across your workstations.
+  - Optional AI synthesis using your own Google Gemini (Free tier), Groq (Ultra-fast Llama 3.3 70B), OpenAI (GPT-4o / mini), or Anthropic (Claude 3.5 Sonnet / Haiku) API key.
+- **🎨 Custom Themed Glass UI**:
+  - Full native dark mode (`color-scheme: dark`) with smooth animations and custom glass dropdowns.
+  - Fixed-height flex layout guaranteeing smooth vertical scrolling across all tabs.
+- **⌨️ Instant Global Keyboard Shortcuts**: Quick-capture active threads at any time with `Alt+H` (`Cmd+Shift+H` on macOS).
+- **💌 In-App Feedback Channel**: Direct feedback integration in Settings storing suggestions and bug reports securely into Supabase (`mssimran54321@gmail.com`).
+- **☁️ Optional Cloud Sync**: Optional Supabase authentication & storage for synchronizing saved handoffs across your workstations.
 
 ---
 
@@ -132,23 +140,26 @@ npm run dev
 ## 🔒 Privacy & Permissions
 
 AI Context Companion adheres to strict Chrome Web Store security guidelines:
-- **`storage` / `unlimitedStorage`**: To persist your saved handoffs locally on your machine.
-- **Host Permissions**: Restricted strictly to supported AI chat domains (`chatgpt.com`, `claude.ai`, `gemini.google.com`).
+- **`storage` / `unlimitedStorage`**: To persist your saved handoffs and preferences locally on your machine.
+- **`cookies`**: Read-only access to active session tokens (`lastActiveOrg`) to query real-time session limits without asking you to sign in to the extension.
+- **Host Permissions**: Restricted strictly to supported AI chat domains (`chatgpt.com`, `claude.ai`, `gemini.google.com`, `chat.deepseek.com`, etc.) and optional BYOK AI gateways.
 - **No Content Telemetry**: Your conversations, prompts, code snippets, and handoffs never leave your browser unless you explicitly provide your own LLM API key.
 
 ---
 
-## 🗺️ Roadmap to v1.0 Launch
+## 🗺️ Roadmap to v1.0 Launch (Completed ✅)
 
-- [x] WXT + React + Tailwind MV3 architecture
-- [x] Initial DOM scrapers for ChatGPT and Claude
-- [x] Automated CI/CD pipeline with GitHub Actions
-- [x] Root TypeScript exclusion & build stability
-- [ ] Comprehensive Gemini DOM scraper & DeepSeek support
-- [ ] Modular Context Capsule UI with selective toggles (Goal, Decisions, Code, Errors)
-- [ ] Client-side API key & token sanitization filter
-- [ ] Keyboard shortcut trigger (`Alt+H` / `Cmd+Shift+H`)
-- [ ] Multi-provider BYOK (OpenAI + Google Gemini API)
+- [x] **WXT + React + Tailwind MV3 architecture**: Modern production-grade extension foundation.
+- [x] **Resilient Multi-Provider DOM Scrapers**: Multi-layer fallbacks for ChatGPT, Claude 3.5/3.7, Gemini, and DeepSeek.
+- [x] **Automated CI/CD Pipeline**: GitHub Actions validating TypeScript, build artifacts, and packaging on every commit.
+- [x] **Modular Context Capsule UI**: Granular section toggles (Goal, Decisions, What Failed, Relevant Code, Next Actions).
+- [x] **Zero-Config Privacy & Secret Scrubbing**: Client-side regex engine stripping API keys and tokens before handoffs.
+- [x] **Global Keyboard Shortcuts**: `Alt+H` (`Cmd+Shift+H` on macOS) for instant thread capturing.
+- [x] **Multi-Model BYOK Engine**: Support for Groq (Llama 3.3 70B), Google Gemini, OpenAI, and Anthropic alongside offline local heuristics.
+- [x] **In-Chat Floating Quick-Handoff Pill**: Injected via Shadow DOM on Claude, ChatGPT, Gemini, and DeepSeek.
+- [x] **100% Accurate Real Quota & Limit Detection**: Rolling 5-hour Claude session integration, active thread message scanning, and live countdown radar.
+- [x] **Custom Glass Theme & Scroll Engine**: Full dark-mode compatibility (`color-scheme: dark`) and smooth vertical scrolling.
+- [x] **v1.0.0 Packaging**: Verified `.zip` artifact built and ready for Chrome Web Store distribution.
 
 ---
 
