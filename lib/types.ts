@@ -38,3 +38,23 @@ export interface Conversation {
   structured: boolean;
   limitWarning?: LimitWarning | null;
 }
+
+export interface CapsuleOptions {
+  includeProblem: boolean;
+  includeTried: boolean;
+  includeDecisions: boolean;
+  includeCode: boolean;
+  includeNext: boolean;
+  includeLatest: boolean;
+  includeTranscript: boolean;
+}
+
+export const DEFAULT_CAPSULE_OPTIONS: CapsuleOptions = {
+  includeProblem: true,
+  includeTried: true,
+  includeDecisions: true,
+  includeCode: true,
+  includeNext: true,
+  includeLatest: true,
+  includeTranscript: false,
+};

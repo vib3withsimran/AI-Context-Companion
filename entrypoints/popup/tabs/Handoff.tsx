@@ -2,15 +2,25 @@ import { useState } from 'react';
 import { Btn, Card, Muted, useFlash, useItem } from '../ui';
 import { askTab } from '@/lib/tab';
 import { getSettings, handoffsItem, pendingItem } from '@/lib/storage';
-import { buildHandoff } from '@/lib/handoff';
+import { buildHandoff, renderCapsule, type HandoffSections } from '@/lib/handoff';
 import { PROVIDERS, PROVIDER_IDS } from '@/lib/providers';
 import { browser } from '#imports';
 import { track } from '@/lib/analytics';
-import type { Conversation, Handoff as H, ProviderId } from '@/lib/types';
+import {
+  DEFAULT_CAPSULE_OPTIONS,
+  type CapsuleOptions,
+  type Conversation,
+  type Handoff as H,
+  type ProviderId,
+} from '@/lib/types';
 
 export default function Handoff() {
   const [text, setText] = useState('');
   const [conv, setConv] = useState<Conversation | null>(null);
+  const [sections, setSections] = useState<HandoffSections | null>(null);
+  const [options, setOptions] = useState<CapsuleOptions>(DEFAULT_CAPSULE_OPTIONS);
+  const [sanitizedCount, setSanitizedCount] = useState(0);
+  const [mode, setMode] = useState<'ai' | 'local'>('local');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [flash, setFlash] = useFlash();
@@ -22,16 +32,30 @@ export default function Handoff() {
     try {
       const c = await askTab<Conversation>('GET_CONVERSATION');
       if (!c || !c.messages.length)
-        throw new Error('No conversation found. Open a chat on Claude, ChatGPT, or Gemini (reload tab once after installing).');
+        throw new Error(
+          'No conversation found. Open a chat on Claude, ChatGPT, or Gemini (reload tab once after installing).',
+        );
       setConv(c);
-      const r = await buildHandoff(c, await getSettings());
+      const r = await buildHandoff(c, await getSettings(), options);
+      setSections(r.sections);
       setText(r.text);
+      setSanitizedCount(r.sanitizedCount);
+      setMode(r.mode);
       track('handoff_generated', { mode: r.mode, provider: c.provider });
     } catch (e: any) {
       setErr(e.message);
     } finally {
       setBusy(false);
     }
+  };
+
+  const toggleOption = (key: keyof CapsuleOptions) => {
+    if (!sections) return;
+    const nextOpts = { ...options, [key]: !options[key] };
+    setOptions(nextOpts);
+    const r = renderCapsule(sections, nextOpts);
+    setText(r.text);
+    setSanitizedCount(r.sanitizedCount);
   };
 
   const save = async () => {
@@ -74,6 +98,48 @@ export default function Handoff() {
           {conv.limitWarning.resetsIn && (
             <p className="mt-0.5 text-[11px] text-amber-300/80">{conv.limitWarning.resetsIn}</p>
           )}
+        </div>
+      )}
+
+      {sections && (
+        <div className="flex flex-col gap-1.5 rounded-xl border border-white/10 bg-white/5 p-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium tracking-wide uppercase text-white/50">
+              Capsule Modules ({mode.toUpperCase()})
+            </span>
+            {sanitizedCount > 0 && (
+              <span className="flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2 py-0.5 text-[10px] text-emerald-300">
+                🛡️ {sanitizedCount} secrets sanitized
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { key: 'includeProblem', label: 'Goal' },
+              { key: 'includeTried', label: 'What Failed' },
+              { key: 'includeDecisions', label: 'Decisions' },
+              { key: 'includeCode', label: 'Code' },
+              { key: 'includeNext', label: 'Next Steps' },
+              { key: 'includeTranscript', label: 'Transcript' },
+            ].map(({ key, label }) => {
+              const active = options[key as keyof CapsuleOptions];
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => toggleOption(key as keyof CapsuleOptions)}
+                  className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition ${
+                    active
+                      ? 'border border-sky-400/40 bg-sky-500/25 text-sky-200'
+                      : 'border border-white/10 bg-white/5 text-white/40 hover:text-white/60'
+                  }`}
+                >
+                  {active ? '✓ ' : '+ '}
+                  {label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -123,6 +189,7 @@ export default function Handoff() {
                 onClick={() => {
                   setText(h.content);
                   setConv(null);
+                  setSections(null);
                 }}
               >
                 <p className="truncate text-[13px] hover:text-white">{h.title}</p>
