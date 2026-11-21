@@ -29,19 +29,23 @@ function toast(text: string) {
 }
 
 async function fetchRealQuota(provider: ProviderId): Promise<LimitWarning | null> {
-  // ---- CLAUDE ----
-  // Content script runs IN the claude.ai page context. Same-origin fetch works
-  // with existing session cookies — same approach used by claude-meter, quota-tracker etc.
+  // ---- Strategy ----
+  // 1. Content script same-origin fetch (cookies auto-sent for same-origin)
+  // 2. If that fails, ask background worker (which uses chrome.cookies.getAll
+  //    to manually build Cookie headers — works for httpOnly cookies)
+  // 3. Final fallback: DOM text pattern matching
+
+  // ---- CLAUDE (content script same-origin) ----
   if (provider === 'claude') {
     try {
-      // Get org ID — try cookie first, then localStorage, then API
+      // Get org ID — try multiple sources
       let orgId: string | null = null;
 
-      // Cookie (non-httpOnly cookies accessible from JS)
+      // 1a. Non-httpOnly cookie
       const cookieMatch = document.cookie.match(/(?:^|;\s*)lastActiveOrg=([a-zA-Z0-9_-]+)/);
       if (cookieMatch) orgId = cookieMatch[1];
 
-      // localStorage fallback
+      // 1b. localStorage
       if (!orgId) {
         try {
           orgId =
@@ -51,7 +55,7 @@ async function fetchRealQuota(provider: ProviderId): Promise<LimitWarning | null
         } catch { /* sandboxed */ }
       }
 
-      // Pull from __NEXT_DATA__ or window state if injected
+      // 1c. __NEXT_DATA__
       if (!orgId) {
         try {
           const nextData = (window as any).__NEXT_DATA__;
@@ -59,13 +63,15 @@ async function fetchRealQuota(provider: ProviderId): Promise<LimitWarning | null
         } catch { /* ignore */ }
       }
 
-      // Last resort: fetch organizations list (same-origin, works with session)
+      // 1d. Same-origin fetch to /api/organizations (cookies auto-sent)
       if (!orgId) {
-        const r = await fetch('/api/organizations', { credentials: 'include', headers: { accept: 'application/json' } });
-        if (r.ok) {
-          const orgs = await r.json();
-          orgId = orgs?.[0]?.id || orgs?.[0]?.uuid || null;
-        }
+        try {
+          const r = await fetch('/api/organizations', { credentials: 'include', headers: { accept: 'application/json' } });
+          if (r.ok) {
+            const orgs = await r.json();
+            orgId = orgs?.[0]?.id || orgs?.[0]?.uuid || null;
+          }
+        } catch { /* ignore */ }
       }
 
       if (orgId) {
@@ -75,30 +81,25 @@ async function fetchRealQuota(provider: ProviderId): Promise<LimitWarning | null
         });
         if (r.ok) {
           const data = await r.json();
-          // The API returns: { five_hour: { utilization: 33, resets_at: "ISO string" }, seven_day: { ... } }
-          // utilization is 0–100 (percent), NOT 0–1
           const win = data?.five_hour || data?.session;
           const weekly = data?.seven_day;
 
           if (win?.utilization !== undefined && win.utilization !== null) {
             const pct = Math.round(win.utilization); // already 0–100
-            const resetsIn = buildResetString(win.resets_at);
             return {
               detected: true,
               message: pct >= 80 ? `Claude session at ${pct}% — approaching limit` : `Claude session: ${pct}% used`,
-              resetsIn,
+              resetsIn: buildResetString(win.resets_at),
               percentage: pct,
               isRealQuota: true,
             };
           }
-          // weekly fallback
           if (weekly?.utilization !== undefined && weekly.utilization !== null) {
             const pct = Math.round(weekly.utilization);
-            const resetsIn = buildResetString(weekly.resets_at);
             return {
               detected: true,
               message: `Claude weekly quota: ${pct}% used`,
-              resetsIn,
+              resetsIn: buildResetString(weekly.resets_at),
               percentage: pct,
               isRealQuota: true,
             };
@@ -108,35 +109,103 @@ async function fetchRealQuota(provider: ProviderId): Promise<LimitWarning | null
     } catch { /* ignore */ }
   }
 
-  // ---- CHATGPT ----
-  // /backend-api/wham/usage — polled by ChatGPT's own UI for rate limit UI
+  // ---- CHATGPT (content script same-origin) ----
   if (provider === 'chatgpt') {
-    try {
-      const r = await fetch('/backend-api/wham/usage', {
-        credentials: 'include',
-        headers: { accept: 'application/json' },
-      });
-      if (r.ok) {
-        const data = await r.json();
-        // Response shape varies: { used, cap } or { used, limit } or model-keyed object
-        // Try top-level first
-        const used = data?.used ?? data?.gpt4?.used ?? null;
-        const cap = data?.cap ?? data?.gpt4?.cap ?? data?.limit ?? null;
-        if (used !== null && cap !== null && cap > 0) {
-          const pct = Math.round((used / cap) * 100);
-          return {
-            detected: true,
-            message: `ChatGPT quota: ${pct}% used (${used}/${cap})`,
-            percentage: pct,
-            isRealQuota: true,
-          };
+    // Try multiple known endpoints — ChatGPT changes these frequently
+    for (const path of [
+      '/backend-api/conversation_limit',
+      '/backend-api/sentinel/chat-requirements',
+    ]) {
+      try {
+        const r = await fetch(path, {
+          credentials: 'include',
+          headers: { accept: 'application/json' },
+        });
+        if (r.ok) {
+          const data = await r.json();
+          const result = parseChatGPTLimitResponse(data);
+          if (result) return result;
         }
-      }
+      } catch { /* try next */ }
+    }
+  }
+
+  // ---- BACKGROUND WORKER FALLBACK ----
+  // Background has chrome.cookies access and can build manual Cookie headers
+  // for httpOnly cookies that content scripts can't read via document.cookie
+  if (provider === 'claude' || provider === 'chatgpt') {
+    try {
+      const bgRes: any = await browser.runtime.sendMessage({ type: 'GET_REAL_QUOTA', provider });
+      if (bgRes?.quota?.detected) return bgRes.quota;
     } catch { /* ignore */ }
   }
 
-  // Final fallback: DOM text pattern matching
+  // ---- Final fallback: DOM text pattern matching ----
   return detectLimitWarning(provider);
+}
+
+/** Parse the various ChatGPT rate limit response shapes into a LimitWarning */
+function parseChatGPTLimitResponse(data: any): LimitWarning | null {
+  if (!data) return null;
+
+  // Shape 1: { message_limit: { remaining, cap, reset_time } }
+  const ml = data?.message_limit;
+  if (ml && (ml.cap || ml.remaining !== undefined)) {
+    const cap = ml.cap ?? 80;
+    const remaining = ml.remaining ?? cap;
+    const used = cap - remaining;
+    const pct = Math.round((used / cap) * 100);
+    let resetsIn: string | null = null;
+    if (ml.reset_time) {
+      resetsIn = buildResetString(new Date(ml.reset_time * 1000).toISOString());
+    }
+    return {
+      detected: true,
+      message: `ChatGPT: ${remaining} messages left of ${cap}`,
+      resetsIn,
+      percentage: pct,
+      isRealQuota: true,
+    };
+  }
+
+  // Shape 2: { rate_limits: [{ message_window: { capacity, used } }] }
+  const rl = data?.rate_limits;
+  if (Array.isArray(rl) && rl.length > 0) {
+    const first = rl[0];
+    const mw = first?.message_window;
+    if (mw?.capacity) {
+      const used = mw.used ?? 0;
+      const cap = mw.capacity;
+      const pct = Math.round((used / cap) * 100);
+      let resetsIn: string | null = null;
+      if (first?.reset_after_seconds) {
+        resetsIn = buildResetString(new Date(Date.now() + first.reset_after_seconds * 1000).toISOString());
+      }
+      return {
+        detected: true,
+        message: `ChatGPT: ${used}/${cap} used (${first?.model_slug ?? 'gpt-4o'})`,
+        resetsIn,
+        percentage: pct,
+        isRealQuota: true,
+      };
+    }
+  }
+
+  // Shape 3: { remaining_message_count, message_cap }
+  if (data?.remaining_message_count !== undefined) {
+    const remaining = data.remaining_message_count;
+    const cap = data.message_cap ?? 80;
+    const used = cap - remaining;
+    const pct = Math.round((used / cap) * 100);
+    return {
+      detected: true,
+      message: `ChatGPT: ${remaining} messages left of ${cap}`,
+      percentage: pct,
+      isRealQuota: true,
+    };
+  }
+
+  return null;
 }
 
 function buildResetString(resetsAt: string | null | undefined): string | null {
