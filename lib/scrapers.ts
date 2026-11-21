@@ -58,20 +58,35 @@ const SCRAPE: Record<ProviderId, () => Message[]> = {
   },
 
   gemini: () => {
-    // Modern Gemini custom tags and containers
+    // 1. Modern Gemini custom tags and containers
     const primary = collect(
-      'user-query, model-response, .user-query-container, .model-response-container',
-      (el) =>
-        el.tagName.toLowerCase().includes('user') || el.classList.contains('user-query-container')
-          ? 'user'
-          : 'assistant',
+      'user-query, model-response, .user-query-container, .model-response-container, query-content, response-content, message-content, [data-test-id="user-query"], [data-test-id="model-response"]',
+      (el) => {
+        const tag = el.tagName.toLowerCase();
+        const isUser =
+          tag === 'user-query' ||
+          tag.includes('user') ||
+          el.classList.contains('user-query-container') ||
+          el.getAttribute('data-test-id') === 'user-query' ||
+          el.classList.contains('query-content');
+        return isUser ? 'user' : 'assistant';
+      },
     );
     if (primary.length) return primary;
 
-    // Fallback: message content blocks
-    return collect('div[data-test-id="user-query"], div[data-test-id="model-response"]', (el) =>
-      el.getAttribute('data-test-id') === 'user-query' ? 'user' : 'assistant',
-    );
+    // 2. Fallback: chat turns and conversation wrappers
+    const turns = all('.chat-turn, div[class*="chat-turn"], div[class*="conversation-container"] > div');
+    if (turns.length) {
+      const msgs: Message[] = [];
+      for (const turn of turns) {
+        const isUser = !!turn.querySelector('user-query, .query-content, [class*="user"]');
+        const text = toText(turn);
+        if (text) msgs.push({ role: isUser ? 'user' : 'assistant', text });
+      }
+      if (msgs.length) return msgs;
+    }
+
+    return [];
   },
 
   deepseek: () => {
@@ -125,7 +140,7 @@ export function userMessageCount(p: ProviderId): number {
 const MODEL_SEL: Partial<Record<ProviderId, string>> = {
   chatgpt: '[data-testid="model-switcher-dropdown-button"], button[aria-label*="Model selector"], [id^="radix-"] span',
   claude: '[data-testid="model-selector-dropdown"], button:has([data-testid="model-selector-dropdown"])',
-  gemini: 'bard-mode-switcher button, .current-mode-title, button[aria-label*="Gemini"]',
+  gemini: 'bard-mode-switcher button, .current-mode-title, button[aria-label*="Gemini"], [data-test-id="bard-mode-switcher"]',
   deepseek: '.model-select-btn, [class*="model_selector"]',
 };
 
@@ -137,13 +152,12 @@ export function detectModel(p: ProviderId): string | null {
   return t ? t.replace(/\s+/g, ' ').slice(0, 40) : null;
 }
 
-// ---------------- Limit & Quota Warning Detection ----------------
+// ---------------- Limit & Quota Warning Detection (DOM Fallback) ----------------
 export function detectLimitWarning(p: ProviderId): LimitWarning | null {
   try {
     const bodyText = document.body?.innerText || '';
 
     if (p === 'claude') {
-      // Claude warning patterns
       const remainingMatch = bodyText.match(
         /(?:you have|have)\s+(\d+)\s+messages?\s+remaining(?:\s+until\s+([0-9:]+\s*(?:am|pm)?))?/i,
       );
@@ -168,14 +182,13 @@ export function detectLimitWarning(p: ProviderId): LimitWarning | null {
     }
 
     if (p === 'chatgpt') {
-      // ChatGPT warning patterns
       const gptMatch = bodyText.match(
         /you(?:'ve| have) reached (?:your|the current) (?:usage )?limit(?:\s+for\s+[a-zA-Z0-9.-]+)?(?:\.|\s+)*(?:try again after\s+([0-9:]+\s*(?:am|pm)?))?/i,
       );
       if (gptMatch) {
         return {
           detected: true,
-          message: gptMatch[0].slice(0, 100),
+          message: gptMatch[0].slice(100),
           resetsIn: gptMatch[1] ? `Resets after ${gptMatch[1]}` : null,
         };
       }
@@ -192,7 +205,7 @@ export function detectLimitWarning(p: ProviderId): LimitWarning | null {
     }
 
     if (p === 'gemini') {
-      const alert = document.querySelector<HTMLElement>('div[role="alert"], snack-bar, .error-message');
+      const alert = document.querySelector<HTMLElement>('div[role="alert"], snack-bar, .error-message, [class*="alert"]');
       if (alert && (alert.textContent || '').match(/limit|try again/i)) {
         return {
           detected: true,

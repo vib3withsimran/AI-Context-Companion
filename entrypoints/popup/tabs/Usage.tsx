@@ -37,13 +37,34 @@ export default function Usage() {
   return (
     <div className="flex flex-col gap-3">
       {liveWarning && (
-        <div className="rounded-xl border border-amber-400/30 bg-amber-500/15 p-2.5 text-amber-200">
-          <div className="flex items-center gap-1.5 font-medium text-[13px]">
-            <span>⚠️</span>
-            <span>{liveWarning.message}</span>
+        <div
+          className={`rounded-xl border p-3 ${
+            liveWarning.isRealQuota
+              ? 'border-sky-400/30 bg-sky-500/15 text-sky-200'
+              : 'border-amber-400/30 bg-amber-500/15 text-amber-200'
+          }`}
+        >
+          <div className="flex items-center justify-between font-medium text-[13px]">
+            <div className="flex items-center gap-1.5">
+              <span>{liveWarning.isRealQuota ? '🎯' : '⚠️'}</span>
+              <span>{liveWarning.message}</span>
+            </div>
+            {liveWarning.percentage !== null && liveWarning.percentage !== undefined && (
+              <span className="text-[12px] font-bold text-white/90">{liveWarning.percentage}%</span>
+            )}
           </div>
+          {liveWarning.percentage !== null && liveWarning.percentage !== undefined && (
+            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div
+                className={`h-full transition-all ${
+                  liveWarning.percentage >= 80 ? 'bg-rose-400' : 'bg-sky-400'
+                }`}
+                style={{ width: `${Math.min(100, liveWarning.percentage)}%` }}
+              />
+            </div>
+          )}
           {liveWarning.resetsIn && (
-            <p className="mt-1 text-[11px] text-amber-300/80">{liveWarning.resetsIn}</p>
+            <p className="mt-1.5 text-[11px] opacity-80">{liveWarning.resetsIn}</p>
           )}
         </div>
       )}
@@ -51,7 +72,7 @@ export default function Usage() {
       {!rows.length && !recent.length && !liveWarning && (
         <Card>
           <p className="text-[13px] text-white/80">No usage yet</p>
-          <Muted>Open ChatGPT, Claude, or Gemini and send a message. Usage shows up here.</Muted>
+          <Muted>Open Claude, ChatGPT, or Gemini. Real session usage shows up here automatically.</Muted>
         </Card>
       )}
 
@@ -89,7 +110,7 @@ export default function Usage() {
         </Card>
       )}
       <Muted className="px-1">
-        Limits are editable estimates. Real-time rate limit alerts appear automatically when detected on active tabs.
+        Connected live with your browser session. Quotas and reset times update automatically.
       </Muted>
     </div>
   );

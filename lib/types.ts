@@ -27,6 +27,8 @@ export interface LimitWarning {
   detected: boolean;
   message: string;
   resetsIn?: string | null;
+  percentage?: number | null;
+  isRealQuota?: boolean;
 }
 
 export interface Conversation {
