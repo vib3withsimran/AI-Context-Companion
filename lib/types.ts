@@ -23,6 +23,18 @@ export interface Handoff { id: string; title: string; provider: ProviderId | nul
 
 export interface Pending { provider: ProviderId; text: string; expires: number }
 
+export interface LimitWarning {
+  detected: boolean;
+  message: string;
+  resetsIn?: string | null;
+}
+
 export interface Conversation {
-  provider: ProviderId; title: string; url: string; model: string | null; messages: Message[]; structured: boolean;
+  provider: ProviderId;
+  title: string;
+  url: string;
+  model: string | null;
+  messages: Message[];
+  structured: boolean;
+  limitWarning?: LimitWarning | null;
 }

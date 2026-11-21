@@ -1,14 +1,16 @@
-// DOM adapters for each AI site. These sites change markup often - selectors are best-effort
-// and isolated here so they are easy to update.
-import type { Message, ProviderId } from './types';
+// DOM adapters for each AI site with resilient multi-selector fallbacks
+// and real limit/quota banner detection.
+import type { LimitWarning, Message, ProviderId } from './types';
 
 const all = (s: string) => Array.from(document.querySelectorAll<HTMLElement>(s));
 
 function toText(el: HTMLElement): string {
   const clone = el.cloneNode(true) as HTMLElement;
   clone.querySelectorAll('pre').forEach((pre) => {
-    const code = pre.querySelector('code')?.textContent ?? pre.textContent ?? '';
-    pre.replaceWith(document.createTextNode('\n```\n' + code.trim() + '\n```\n'));
+    const codeEl = pre.querySelector('code');
+    const code = codeEl?.textContent ?? pre.textContent ?? '';
+    const lang = codeEl?.className?.match(/language-([a-z0-9_-]+)/i)?.[1] ?? '';
+    pre.replaceWith(document.createTextNode(`\n\`\`\`${lang}\n${code.trim()}\n\`\`\`\n`));
   });
   const holder = document.createElement('div');
   holder.style.cssText = 'position:fixed;left:-99999px;top:0;opacity:0;pointer-events:none;width:800px';
@@ -21,49 +23,203 @@ function toText(el: HTMLElement): string {
 
 type Role = Message['role'];
 const collect = (sel: string, role: (el: HTMLElement) => Role): Message[] =>
-  all(sel).map((el) => ({ role: role(el), text: toText(el) })).filter((m) => m.text);
+  all(sel)
+    .map((el) => ({ role: role(el), text: toText(el) }))
+    .filter((m) => m.text);
 
 const SCRAPE: Record<ProviderId, () => Message[]> = {
-  chatgpt: () => collect('[data-message-author-role]', (el) => (el.dataset.messageAuthorRole === 'user' ? 'user' : 'assistant')),
-  claude: () =>
-    collect('[data-testid="user-message"], .font-claude-response, [data-testid="assistant-message"]', (el) =>
-      el.matches('[data-testid="user-message"]') ? 'user' : 'assistant'),
-  gemini: () => collect('user-query, model-response', (el) => (el.tagName.toLowerCase() === 'user-query' ? 'user' : 'assistant')),
+  chatgpt: () => {
+    // 1. Direct role elements
+    const roleEls = collect('[data-message-author-role]', (el) =>
+      el.dataset.messageAuthorRole === 'user' ? 'user' : 'assistant',
+    );
+    if (roleEls.length) return roleEls;
+
+    // 2. Fallback: article conversation turns
+    return collect('article', (el) => {
+      const isUser = !!el.querySelector('[data-message-author-role="user"], [data-testid*="user"]');
+      return isUser ? 'user' : 'assistant';
+    });
+  },
+
+  claude: () => {
+    // Primary selectors for Claude 3.5 / 3.7 web UI
+    const sel =
+      '[data-testid="user-message"], .font-user-message, [data-testid="assistant-message"], .font-claude-response, .font-claude-message';
+    const items = collect(sel, (el) =>
+      el.matches('[data-testid="user-message"], .font-user-message') ? 'user' : 'assistant',
+    );
+    if (items.length) return items;
+
+    // Fallback: conversation turns container
+    return collect('div[data-is-streaming="false"]', (el) =>
+      el.querySelector('.font-user-message') ? 'user' : 'assistant',
+    );
+  },
+
+  gemini: () => {
+    // Modern Gemini custom tags and containers
+    const primary = collect(
+      'user-query, model-response, .user-query-container, .model-response-container',
+      (el) =>
+        el.tagName.toLowerCase().includes('user') || el.classList.contains('user-query-container')
+          ? 'user'
+          : 'assistant',
+    );
+    if (primary.length) return primary;
+
+    // Fallback: message content blocks
+    return collect('div[data-test-id="user-query"], div[data-test-id="model-response"]', (el) =>
+      el.getAttribute('data-test-id') === 'user-query' ? 'user' : 'assistant',
+    );
+  },
+
+  deepseek: () => {
+    // DeepSeek web chat (.ds-markdown for assistant, .ds-user-message for user)
+    const ds = collect('.ds-user-message, .ds-markdown, [class*="_user_message"], [class*="_assistant_message"]', (el) =>
+      el.classList.contains('ds-user-message') || el.className.includes('_user_message') ? 'user' : 'assistant',
+    );
+    return ds;
+  },
+
   perplexity: () =>
-    collect('[class*="group/query"], [id^="markdown-content"]', (el) => (el.id.startsWith('markdown-content') ? 'assistant' : 'user')),
-  grok: () => collect('div.message-bubble', (el) => (el.closest('.items-end') ? 'user' : 'assistant')),
-  deepseek: () => [],
-  copilot: () => collect('[data-content="user-message"], [data-content="ai-message"]', (el) => (el.dataset.content === 'user-message' ? 'user' : 'assistant')),
+    collect('[class*="group/query"], [id^="markdown-content"]', (el) =>
+      el.id.startsWith('markdown-content') ? 'assistant' : 'user',
+    ),
+
+  grok: () =>
+    collect('div.message-bubble, [data-testid="message-bubble"]', (el) =>
+      el.closest('.items-end') || el.classList.contains('user-bubble') ? 'user' : 'assistant',
+    ),
+
+  copilot: () =>
+    collect('[data-content="user-message"], [data-content="ai-message"]', (el) =>
+      el.dataset.content === 'user-message' ? 'user' : 'assistant',
+    ),
 };
 
 export function scrapeMessages(p: ProviderId): { messages: Message[]; structured: boolean } {
   let messages: Message[] = [];
-  try { messages = SCRAPE[p](); } catch { /* ignore */ }
+  try {
+    messages = SCRAPE[p]();
+  } catch {
+    /* ignore */
+  }
   if (messages.length) return { messages, structured: true };
-  // fallback: whole page text as one block so the user still gets something
+
+  // Fallback: capture readable content from main
   const main = document.querySelector<HTMLElement>('main') ?? document.body;
   const text = (main.innerText || '').trim().slice(-30000);
   return { messages: text ? [{ role: 'user', text }] : [], structured: false };
 }
 
 export function userMessageCount(p: ProviderId): number {
-  try { return SCRAPE[p]().filter((m) => m.role === 'user').length; } catch { return 0; }
+  try {
+    return SCRAPE[p]().filter((m) => m.role === 'user').length;
+  } catch {
+    return 0;
+  }
 }
 
+// ---------------- Model Detection ----------------
 const MODEL_SEL: Partial<Record<ProviderId, string>> = {
-  chatgpt: '[data-testid="model-switcher-dropdown-button"]',
-  claude: '[data-testid="model-selector-dropdown"]',
-  gemini: 'bard-mode-switcher button, .current-mode-title',
+  chatgpt: '[data-testid="model-switcher-dropdown-button"], button[aria-label*="Model selector"], [id^="radix-"] span',
+  claude: '[data-testid="model-selector-dropdown"], button:has([data-testid="model-selector-dropdown"])',
+  gemini: 'bard-mode-switcher button, .current-mode-title, button[aria-label*="Gemini"]',
+  deepseek: '.model-select-btn, [class*="model_selector"]',
 };
+
 export function detectModel(p: ProviderId): string | null {
   const sel = MODEL_SEL[p];
-  const t = sel ? document.querySelector<HTMLElement>(sel)?.innerText?.trim() : null;
+  if (!sel) return null;
+  const el = document.querySelector<HTMLElement>(sel);
+  const t = el?.innerText?.trim();
   return t ? t.replace(/\s+/g, ' ').slice(0, 40) : null;
 }
 
+// ---------------- Limit & Quota Warning Detection ----------------
+export function detectLimitWarning(p: ProviderId): LimitWarning | null {
+  try {
+    const bodyText = document.body?.innerText || '';
+
+    if (p === 'claude') {
+      // Claude warning patterns
+      const remainingMatch = bodyText.match(
+        /(?:you have|have)\s+(\d+)\s+messages?\s+remaining(?:\s+until\s+([0-9:]+\s*(?:am|pm)?))?/i,
+      );
+      if (remainingMatch) {
+        return {
+          detected: true,
+          message: remainingMatch[0],
+          resetsIn: remainingMatch[2] ? `Resets at ${remainingMatch[2]}` : null,
+        };
+      }
+
+      const limitReachedMatch = bodyText.match(
+        /(?:free plan|message)\s+limit reached(?:\s*[-–.]?\s*(?:resets|try again)?\s*(?:at|in)?\s*([0-9:]+\s*(?:am|pm)?))?/i,
+      );
+      if (limitReachedMatch) {
+        return {
+          detected: true,
+          message: 'Claude message limit reached',
+          resetsIn: limitReachedMatch[1] ? `Resets at ${limitReachedMatch[1]}` : null,
+        };
+      }
+    }
+
+    if (p === 'chatgpt') {
+      // ChatGPT warning patterns
+      const gptMatch = bodyText.match(
+        /you(?:'ve| have) reached (?:your|the current) (?:usage )?limit(?:\s+for\s+[a-zA-Z0-9.-]+)?(?:\.|\s+)*(?:try again after\s+([0-9:]+\s*(?:am|pm)?))?/i,
+      );
+      if (gptMatch) {
+        return {
+          detected: true,
+          message: gptMatch[0].slice(0, 100),
+          resetsIn: gptMatch[1] ? `Resets after ${gptMatch[1]}` : null,
+        };
+      }
+
+      const errorTurn = document.querySelector<HTMLElement>(
+        '[data-testid="conversation-turn-error"], div[class*="text-token-text-error"]',
+      );
+      if (errorTurn && (errorTurn.textContent || '').match(/limit/i)) {
+        return {
+          detected: true,
+          message: (errorTurn.textContent || 'ChatGPT limit reached').slice(0, 100).trim(),
+        };
+      }
+    }
+
+    if (p === 'gemini') {
+      const alert = document.querySelector<HTMLElement>('div[role="alert"], snack-bar, .error-message');
+      if (alert && (alert.textContent || '').match(/limit|try again/i)) {
+        return {
+          detected: true,
+          message: (alert.textContent || 'Gemini rate limit reached').slice(0, 100).trim(),
+        };
+      }
+    }
+
+    if (p === 'deepseek') {
+      if (bodyText.match(/server is busy|limit exceeded/i)) {
+        return {
+          detected: true,
+          message: 'DeepSeek server busy / limit reached',
+        };
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+
+  return null;
+}
+
+// ---------------- Input Field Manipulation ----------------
 export function findInput(): HTMLElement | null {
   return document.querySelector<HTMLElement>(
-    '#prompt-textarea, div.ProseMirror[contenteditable="true"], rich-textarea div[contenteditable="true"], .ql-editor, textarea, div[contenteditable="true"], [role="textbox"]',
+    '#prompt-textarea, textarea[data-id="root"], div.ProseMirror[contenteditable="true"], rich-textarea div[contenteditable="true"], #chat-input, .ql-editor, textarea, div[contenteditable="true"], [role="textbox"]',
   );
 }
 
@@ -77,15 +233,20 @@ export function setInputText(el: HTMLElement, text: string) {
     const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
     Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(el, text);
     el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
     return;
   }
+
+  // ContentEditable elements (Claude ProseMirror, Gemini rich-textarea, etc.)
   const sel = window.getSelection();
   const range = document.createRange();
   range.selectNodeContents(el);
   sel?.removeAllRanges();
   sel?.addRange(range);
+
   if (!document.execCommand('insertText', false, text)) {
     el.textContent = text;
     el.dispatchEvent(new InputEvent('input', { bubbles: true, data: text }));
+    el.dispatchEvent(new Event('input', { bubbles: true }));
   }
 }
