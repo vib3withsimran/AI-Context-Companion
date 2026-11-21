@@ -49,10 +49,10 @@ export default function Settings() {
       s.llmProvider === 'gemini'
         ? s.geminiKey
         : s.llmProvider === 'openai'
-        ? s.openaiKey
-        : s.llmProvider === 'anthropic'
-        ? s.anthropicKey
-        : '';
+          ? s.openaiKey
+          : s.llmProvider === 'anthropic'
+            ? s.anthropicKey
+            : '';
     const res = await testKeyConnection(s.llmProvider, key, s.model);
     setTestResult(res);
     setTesting(false);
@@ -76,10 +76,10 @@ export default function Settings() {
               p === 'gemini'
                 ? 'gemini-1.5-flash'
                 : p === 'openai'
-                ? 'gpt-4o-mini'
-                : p === 'anthropic'
-                ? 'claude-3-5-haiku-latest'
-                : '';
+                  ? 'gpt-4o-mini'
+                  : p === 'anthropic'
+                    ? 'claude-3-5-haiku-latest'
+                    : '';
             setS({ ...s, llmProvider: p, model: defModel || s.model });
             setTestResult(null);
           }}
@@ -163,11 +163,10 @@ export default function Settings() {
 
         {testResult && (
           <div
-            className={`rounded-lg p-2 text-[11px] ${
-              testResult.ok
+            className={`rounded-lg p-2 text-[11px] ${testResult.ok
                 ? 'border border-emerald-500/30 bg-emerald-500/15 text-emerald-200'
                 : 'border border-rose-500/30 bg-rose-500/15 text-rose-200'
-            }`}
+              }`}
           >
             {testResult.ok ? '✓ ' : '✕ '}
             {testResult.message}
