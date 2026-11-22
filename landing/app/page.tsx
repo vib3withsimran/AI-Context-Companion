@@ -1,50 +1,650 @@
-import PayButton from '@/components/PayButton';
+"use client";
 
-const features = [
-  ['Smart prompt improvement', 'Tighten a prompt without bloating it. Your intent, names and code stay untouched.'],
-  ['Usage awareness', 'See messages used per tool and get a warning on the page before you hit a limit.'],
-  ['Context handoff', 'One click turns a chat into a summary: problem, attempts, decisions, code, next steps.'],
-  ['Cross-model continuity', 'Send that summary to ChatGPT, Claude, Gemini and others. No starting over.'],
+import React, { useState } from "react";
+import Link from "next/link";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  ShieldCheck,
+  Zap,
+  Gauge,
+  Cpu,
+  Layers,
+  ChevronDown,
+  ArrowRight,
+  Sparkles,
+  Lock,
+  EyeOff,
+  CheckCircle2,
+  Terminal,
+  FileCode,
+  Laptop,
+  Check,
+  Copy,
+  ExternalLink,
+} from "lucide-react";
+
+import SplashCursor from "@/components/ui/SplashCursor";
+import IntroAnimation from "@/components/ui/scroll-morph-hero";
+import ScatteredAbout from "@/components/ui/scattered-about";
+import { BentoGrid, BentoCard } from "@/components/ui/bento-grid";
+import { Compare } from "@/components/ui/compare";
+import Testimonials3D from "@/components/ui/3d-testimonials";
+import Pricing from "@/components/ui/pricing";
+import TechText from "@/components/ui/TechText";
+
+// SVG Data URIs for the Compare component
+const rawMessySvg = `data:image/svg+xml;utf8,${encodeURIComponent(`
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600" fill="#18181b">
+  <rect width="800" height="600" rx="20" fill="#18181b"/>
+  <rect x="20" y="20" width="760" height="40" rx="8" fill="#27272a"/>
+  <circle cx="45" cy="40" r="6" fill="#ef4444"/>
+  <circle cx="65" cy="40" r="6" fill="#eab308"/>
+  <circle cx="85" cy="40" r="6" fill="#22c55e"/>
+  <text x="110" y="45" fill="#a1a1aa" font-family="monospace" font-size="13">Raw Chat Dump — 42 Messages (9,410 Tokens) ❌</text>
+  
+  <rect x="30" y="80" width="740" height="70" rx="8" fill="#27272a" opacity="0.6"/>
+  <text x="45" y="105" fill="#f87171" font-family="monospace" font-size="12">[LEAKED API KEY DETECTED] Authorization: Bearer sk-proj-9923849182394...</text>
+  <text x="45" y="130" fill="#71717a" font-family="monospace" font-size="11">User: "Hey try to run this curl command with the prod secret key..."</text>
+
+  <rect x="30" y="165" width="740" height="90" rx="8" fill="#27272a" opacity="0.6"/>
+  <text x="45" y="190" fill="#a1a1aa" font-family="monospace" font-size="12">Assistant: "I apologize, but that threw an unhandled TypeError in bundle.js:4192"</text>
+  <text x="45" y="215" fill="#71717a" font-family="monospace" font-size="11">&gt;&gt; Repeated stack trace (2,400 wasted tokens) &lt;&lt;</text>
+  <text x="45" y="235" fill="#71717a" font-family="monospace" font-size="11">Attempt 1: FAILED • Attempt 2: FAILED • Attempt 3: Out of context window</text>
+
+  <rect x="30" y="270" width="740" height="180" rx="8" fill="#27272a" opacity="0.4"/>
+  <text x="45" y="300" fill="#f87171" font-family="monospace" font-size="12">⚠️ 9,410 Tokens Consumed • Claude 5-Hour Limit Reached (4h 52m remaining)</text>
+  <text x="45" y="330" fill="#71717a" font-family="monospace" font-size="11">Pasting this whole dump into ChatGPT will confuse it with outdated failed fixes.</text>
+  <text x="45" y="360" fill="#71717a" font-family="monospace" font-size="11">Requires manual editing, re-reading, and scrubbing secrets...</text>
+  
+  <rect x="30" y="470" width="740" height="90" rx="8" fill="#3f1c1c"/>
+  <text x="45" y="505" fill="#fca5a5" font-family="monospace" font-size="13" font-weight="bold">❌ Hallucination Risk: HIGH • Secret Exposure: CRITICAL</text>
+  <text x="45" y="535" fill="#f87171" font-family="monospace" font-size="12">Token cost: ~\$0.14 per turn | Cluttered engineering context</text>
+</svg>
+`)}`;
+
+const cleanCapsuleSvg = `data:image/svg+xml;utf8,${encodeURIComponent(`
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600" fill="#fafaf8">
+  <rect width="800" height="600" rx="20" fill="#fafaf8"/>
+  <rect x="20" y="20" width="760" height="40" rx="8" fill="#f4f4f5"/>
+  <rect x="35" y="30" width="16" height="16" rx="4" fill="#18181b"/>
+  <text x="60" y="43" fill="#18181b" font-family="system-ui" font-size="13" font-weight="bold">⚡ AI Context Capsule (280 Tokens • 97% Compression) ✅</text>
+  <rect x="620" y="28" width="145" height="24" rx="12" fill="#dcfce7"/>
+  <text x="635" y="44" fill="#15803d" font-family="system-ui" font-size="11" font-weight="bold">100% SANITIZED</text>
+
+  <rect x="30" y="80" width="740" height="85" rx="10" fill="#ffffff" stroke="#e4e4e7" stroke-width="1.5"/>
+  <text x="50" y="110" fill="#18181b" font-family="system-ui" font-size="14" font-weight="bold">🎯 Primary Objective &amp; Architecture</text>
+  <text x="50" y="135" fill="#52525b" font-family="system-ui" font-size="12">Migrate authentication session handling from localStorage to HTTP-only cookies with Next.js 14 App Router.</text>
+
+  <rect x="30" y="180" width="740" height="95" rx="10" fill="#ffffff" stroke="#e4e4e7" stroke-width="1.5"/>
+  <text x="50" y="210" fill="#18181b" font-family="system-ui" font-size="14" font-weight="bold">🛠️ Attempted Fixes &amp; Outcomes</text>
+  <text x="50" y="235" fill="#52525b" font-family="system-ui" font-size="12">1. Custom middleware proxy: Failed with CORS redirect loop.</text>
+  <text x="50" y="255" fill="#15803d" font-family="system-ui" font-size="12">2. Route Handler with Server Action: SUCCESS — Session verified in &lt;12ms.</text>
+
+  <rect x="30" y="290" width="740" height="130" rx="10" fill="#ffffff" stroke="#e4e4e7" stroke-width="1.5"/>
+  <text x="50" y="320" fill="#18181b" font-family="system-ui" font-size="14" font-weight="bold">🔒 Redacted Secrets &amp; Current Code</text>
+  <text x="50" y="345" fill="#0284c7" font-family="monospace" font-size="12">Authorization: Bearer [REDACTED_API_KEY] (Local client scrubbed)</text>
+  <rect x="50" y="360" width="700" height="45" rx="6" fill="#f4f4f5"/>
+  <text x="65" y="388" fill="#18181b" font-family="monospace" font-size="12">export async function authSession() { return cookies().get('sb-auth') }</text>
+
+  <rect x="30" y="440" width="740" height="120" rx="10" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1.5"/>
+  <text x="50" y="475" fill="#166534" font-family="system-ui" font-size="14" font-weight="bold">🚀 Ready for 1-Click Injection</text>
+  <text x="50" y="505" fill="#15803d" font-family="system-ui" font-size="12">Compatible with: ChatGPT (o1/o3/4o) • Claude 3.7 • Gemini 2.0 Flash • DeepSeek-R1</text>
+  <text x="50" y="530" fill="#166534" font-family="system-ui" font-size="12" font-weight="bold">Instant handoff with zero hallucinations or duplicate tokens.</text>
+</svg>
+`)}`;
+
+const audienceImages = [
+  "https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=600&auto=format&fit=crop&q=80",
+  "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=600&auto=format&fit=crop&q=80",
+  "https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=600&auto=format&fit=crop&q=80",
+  "https://images.unsplash.com/photo-1531482615713-2afd69097998?w=600&auto=format&fit=crop&q=80",
+  "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=600&auto=format&fit=crop&q=80",
+  "https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&auto=format&fit=crop&q=80",
 ];
 
-export default function Home() {
+const supportedModels = [
+  { name: "Claude 3.7 Sonnet", provider: "Anthropic", tag: "Thinking" },
+  { name: "ChatGPT (GPT-4o)", provider: "OpenAI", tag: "Multimodal" },
+  { name: "OpenAI o1 & o3-mini", provider: "OpenAI", tag: "Reasoning" },
+  { name: "Gemini 2.0 Flash", provider: "Google", tag: "1M Context" },
+  { name: "DeepSeek-V3 & R1", provider: "DeepSeek", tag: "Open Weights" },
+  { name: "Perplexity Pro", provider: "Perplexity", tag: "Live Search" },
+  { name: "Grok 2", provider: "xAI", tag: "Real-time" },
+];
+
+const faqs = [
+  {
+    q: "Does AI Context Companion send my chat history to your servers?",
+    a: "No. All extraction, secret redaction, and local capsule formatting run 100% client-side in your Chrome browser sandbox. Telemetry is zero. When you use Cloud Sync (Pro), your capsules are end-to-end encrypted before reaching Supabase Row Level Security.",
+  },
+  {
+    q: "How does the usage radar accurately predict my Claude 5-hour limit?",
+    a: "We use a multi-tier detection architecture: when privileged cookies are accessible, it queries exact session remaining tokens; when DOM limits appear, real-time observers extract the exact reset countdown; and between turns, a calibrated exponentially weighted moving average (EWMA) tracks token velocity with confidence intervals.",
+  },
+  {
+    q: "What makes a Context Capsule better than copying the entire transcript?",
+    a: "A raw transcript contains 40+ messages, 8,000+ redundant tokens, failed experiments, and leaked API keys. Feeding that to another AI confuses it. A Context Capsule distills your conversation into ~280 tokens: Core Goal, Attempted Fixes, Architectural Decisions, and Sanitized Code Diffs.",
+  },
+  {
+    q: "Is AI Context Companion open-source?",
+    a: "No, AI Context Companion is developed as a secure, private proprietary product. Your purchase and licensing support ongoing feature development, security audits, and multi-model API maintenance.",
+  },
+];
+
+export default function LandingPage() {
+  const [openFaq, setOpenFaq] = useState<number | null>(null);
+  const [copiedSnippet, setCopiedSnippet] = useState(false);
+
+  const handleCopySnippet = () => {
+    navigator.clipboard.writeText("## AI Context Capsule\n🎯 Goal: Multi-model handoff\n⚡ Tokens: 280\n🔒 Secrets: Redacted");
+    setCopiedSnippet(true);
+    setTimeout(() => setCopiedSnippet(false), 2000);
+  };
+
   return (
-    <main className="mx-auto max-w-4xl px-6 py-20">
-      <nav className="mb-24 flex items-center justify-between">
-        <span className="flex items-center gap-2 text-sm font-semibold"><span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-indigo-300 to-pink-300" />Context Companion</span>
-        <a href={process.env.NEXT_PUBLIC_CHROME_STORE_URL ?? '#'} className="glass rounded-full px-4 py-1.5 text-sm hover:bg-white/10">Add to Chrome</a>
-      </nav>
+    <div className="relative min-h-screen bg-[#FAFAF8] text-zinc-900 selection:bg-amber-100 selection:text-amber-900 font-sans">
+      {/* 0. Interactive WebGL Fluid Splash Cursor */}
+      <SplashCursor theme="light" />
 
-      <section className="max-w-2xl">
-        <h1 className="text-5xl font-semibold leading-[1.05] tracking-tight sm:text-6xl">Never lose your AI workflow.</h1>
-        <p className="mt-6 text-lg text-white/60">A quiet companion for people who switch between AI tools. Pick up exactly where you left off, anywhere.</p>
-        <a href={process.env.NEXT_PUBLIC_CHROME_STORE_URL ?? '#'} className="mt-8 inline-block rounded-xl bg-white/90 px-5 py-3 text-sm font-medium text-slate-900 hover:bg-white">Add to Chrome, it's free</a>
-      </section>
+      {/* 1. Sticky Glass Navbar */}
+      <header className="sticky top-0 z-50 w-full glass-warm border-b border-stone-200/80 transition-all">
+        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
+          <Link href="/" className="flex items-center gap-2.5 group">
+            <div className="size-9 rounded-xl bg-zinc-900 text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
+              <Sparkles className="size-4 text-amber-400" />
+            </div>
+            <div className="flex flex-col">
+              <span className="font-bold text-sm tracking-tight text-zinc-900 flex items-center gap-1.5">
+                AI Context Companion
+                <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-stone-200/70 text-zinc-700">
+                  v1.0
+                </span>
+              </span>
+              <span className="text-[11px] text-zinc-500 font-medium">Cross-Model Workflow Engine</span>
+            </div>
+          </Link>
 
-      <section className="mt-24 grid gap-4 sm:grid-cols-2">
-        {features.map(([t, d]) => (
-          <div key={t} className="glass rounded-3xl p-6">
-            <h2 className="font-medium">{t}</h2>
-            <p className="mt-2 text-sm leading-relaxed text-white/55">{d}</p>
+          <nav className="hidden md:flex items-center gap-7 text-xs font-semibold text-zinc-600">
+            <a href="#features" className="hover:text-zinc-900 transition-colors">Features</a>
+            <a href="#who-its-for" className="hover:text-zinc-900 transition-colors">Who It’s For</a>
+            <a href="#compare" className="hover:text-zinc-900 transition-colors">Compare</a>
+            <a href="#security" className="hover:text-zinc-900 transition-colors">Local Privacy</a>
+            <a href="#pricing" className="hover:text-zinc-900 transition-colors">Pricing</a>
+            <a href="#faq" className="hover:text-zinc-900 transition-colors">FAQ</a>
+          </nav>
+
+          <div className="flex items-center gap-3">
+            <a
+              href="https://chromewebstore.google.com"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-zinc-800 transition-all"
+            >
+              Add to Chrome
+              <ExternalLink className="size-3 opacity-70" />
+            </a>
           </div>
-        ))}
+        </div>
+      </header>
+
+      {/* 2. Hero Section: ScrollMorphHero (3D Morphing Cards) */}
+      <section className="relative w-full h-[650px] md:h-[720px] overflow-hidden border-b border-stone-200/80">
+        <IntroAnimation />
       </section>
 
-      <section className="mt-24 grid gap-4 sm:grid-cols-2">
-        <div className="glass rounded-3xl p-6">
-          <h2 className="font-medium">Free</h2>
-          <p className="mt-1 text-3xl font-semibold">₹0</p>
-          <p className="mt-3 text-sm text-white/55">Local prompt cleanup, usage tracking, handoffs and transfers. Everything stays on your device.</p>
+      {/* 3. Supported AI Models Marquee */}
+      <section className="py-8 bg-stone-50/70 border-b border-stone-200/80 overflow-hidden">
+        <div className="max-w-6xl mx-auto px-4 mb-4 text-center">
+          <p className="text-xs font-semibold uppercase tracking-widest text-zinc-500">
+            Seamless 1-Click Handoffs Across Frontier Providers
+          </p>
         </div>
-        <div className="glass rounded-3xl p-6">
-          <h2 className="font-medium">Pro</h2>
-          <p className="mt-1 text-3xl font-semibold">₹499<span className="text-sm font-normal text-white/50"> / year</span></p>
-          <p className="mb-5 mt-3 text-sm text-white/55">Cloud sync of handoffs across devices and priority support.</p>
-          <PayButton />
+        <div className="flex w-full overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_15%,black_85%,transparent)]">
+          <div className="flex shrink-0 animate-marquee gap-8 py-2">
+            {supportedModels.concat(supportedModels).map((model, idx) => (
+              <div
+                key={idx}
+                className="flex items-center gap-2.5 px-4 py-2 rounded-xl bg-white border border-stone-200 shadow-sm shrink-0"
+              >
+                <div className="size-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="text-xs font-bold text-zinc-900">{model.name}</span>
+                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-stone-100 text-zinc-600 font-medium">
+                  {model.tag}
+                </span>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
-      <footer className="mt-24 text-xs text-white/35">Your chats are read only in your browser, only when you ask. Nothing is sent to our servers unless you sync.</footer>
-    </main>
+      {/* 4. "Who We Are For" Parallax Section */}
+      <section id="who-its-for" className="relative border-b border-stone-200/80">
+        <ScatteredAbout
+          title="Built for engineers pushing context limits."
+          body="When Claude locks you out with a 5-hour limit, or ChatGPT enters an unrecoverable hallucination loop, Context Companion extracts your decisions, code diffs, and stack traces into an ultra-clean capsule so you resume instantly in another frontier model."
+          cta={{ label: "View Architecture & Flow", href: "#compare" }}
+          images={audienceImages}
+        />
+      </section>
+
+      {/* 5. The Problem vs. Solution Breakdown */}
+      <section className="py-20 px-4 max-w-6xl mx-auto border-b border-stone-200/80">
+        <div className="text-center space-y-3 mb-14">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200 mb-1">
+            Why Raw Copy-Pasting Breaks
+          </div>
+          <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl text-zinc-900">
+            Raw Transcripts vs. Context Capsules
+          </h2>
+          <p className="text-zinc-600 text-sm max-w-xl mx-auto">
+            Passing 40 chat turns into another model consumes 9,000+ tokens and causes prompt drift. Context Capsules compress context by 97%.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+          {/* Problem */}
+          <div className="rounded-2xl border border-rose-200 bg-rose-50/30 p-7 shadow-sm flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <span className="text-xs font-bold uppercase tracking-wider text-rose-700 bg-rose-100 px-2.5 py-1 rounded-md">
+                  ❌ Raw Chat Copy
+                </span>
+                <span className="text-xs font-mono text-rose-600">~9,400 Tokens Consumed</span>
+              </div>
+              <h3 className="text-lg font-bold text-zinc-900 mb-3">Bloated, Leaky &amp; Confusing</h3>
+              <ul className="space-y-3 text-xs text-zinc-700">
+                <li className="flex items-start gap-2">
+                  <span className="text-rose-500 font-bold shrink-0">✕</span>
+                  <span><strong>Accidental Secret Leaks:</strong> API keys, bearer auth headers, and production tokens get copied verbatim.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-rose-500 font-bold shrink-0">✕</span>
+                  <span><strong>Hallucination Loops:</strong> Target model gets anchored to early failed attempts and repeats old mistakes.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-rose-500 font-bold shrink-0">✕</span>
+                  <span><strong>Heavy Token Tax:</strong> Wastes budget on conversational filler, pleasantries, and redundant stack traces.</span>
+                </li>
+              </ul>
+            </div>
+            <div className="mt-6 pt-4 border-t border-rose-200/60 font-mono text-[11px] text-rose-800 bg-rose-100/40 p-3 rounded-lg">
+              Result: 5-minute manual edit or broken handoff.
+            </div>
+          </div>
+
+          {/* Solution */}
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/30 p-7 shadow-sm flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between mb-4">
+                <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-md">
+                  ✅ Context Capsule
+                </span>
+                <span className="text-xs font-mono text-emerald-700 font-semibold">~280 Tokens (97% Saved)</span>
+              </div>
+              <h3 className="text-lg font-bold text-zinc-900 mb-3">Structured, Redacted &amp; Instant</h3>
+              <ul className="space-y-3 text-xs text-zinc-700">
+                <li className="flex items-start gap-2">
+                  <span className="text-emerald-600 font-bold shrink-0">✓</span>
+                  <span><strong>Client-Side Sanitizer:</strong> Automatically redacts OpenAI/Anthropic keys, GitHub tokens, and auth headers.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-emerald-600 font-bold shrink-0">✓</span>
+                  <span><strong>Distilled Mental Model:</strong> Extracts Primary Objective, Proven Fixes, and Current Working Implementation.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <span className="text-emerald-600 font-bold shrink-0">✓</span>
+                  <span><strong>1-Click Injection:</strong> Injects directly into ChatGPT, Gemini, or Claude without context bloat.</span>
+                </li>
+              </ul>
+            </div>
+            <div className="mt-6 pt-4 border-t border-emerald-200/60 font-mono text-[11px] text-emerald-900 bg-emerald-100/50 p-3 rounded-lg flex items-center justify-between">
+              <span>Result: Seamless continuation in &lt;1 second.</span>
+              <button
+                onClick={handleCopySnippet}
+                className="inline-flex items-center gap-1 text-[10px] font-bold bg-white px-2 py-0.5 rounded border border-emerald-300 text-emerald-800 hover:bg-emerald-50"
+              >
+                {copiedSnippet ? <Check className="size-3" /> : <Copy className="size-3" />}
+                {copiedSnippet ? "Copied" : "Copy Sample"}
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 6. Core Features Bento Grid */}
+      <section id="features" className="py-20 px-4 max-w-6xl mx-auto border-b border-stone-200/80">
+        <div className="text-center space-y-3 mb-14">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-stone-100 text-zinc-800 border border-stone-200 mb-1">
+            Engineered For Frictionless Handoffs
+          </div>
+          <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl text-zinc-900">
+            Core Features Bento Grid
+          </h2>
+          <p className="text-zinc-600 text-sm max-w-xl mx-auto">
+            Everything you need to orchestrate frontier models without tab clutter or token loss.
+          </p>
+        </div>
+
+        <BentoGrid>
+          {/* Card 1: Floating In-Chat Quick Handoff Pill */}
+          <BentoCard
+            name="In-Chat Floating Action Pill"
+            description="A non-intrusive floating pill mounted directly inside Claude & ChatGPT DOM. Detects message completion and enables 1-click capsule copying or target injection."
+            Icon={Zap}
+            className="md:col-span-2"
+            cta="Explore In-Chat Trigger"
+            href="#features"
+            background={
+              <div className="absolute inset-0 bg-gradient-to-tr from-amber-50/40 via-stone-50 to-white flex items-center justify-center p-6 opacity-80">
+                <div className="w-full max-w-sm rounded-xl border border-stone-200 bg-white p-3.5 shadow-md space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-mono text-zinc-500">Claude 3.7 Sonnet (Active)</span>
+                    <span className="text-[10px] bg-emerald-100 text-emerald-800 font-semibold px-2 py-0.5 rounded-full">
+                      Pill Mounted
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 p-2 rounded-lg bg-zinc-900 text-white text-xs font-semibold">
+                    <Zap className="size-3.5 text-amber-400 fill-amber-400" />
+                    <span>Quick Handoff → OpenAI o3-mini</span>
+                    <span className="ml-auto text-[10px] opacity-75 font-mono">⌘ + K</span>
+                  </div>
+                </div>
+              </div>
+            }
+          />
+
+          {/* Card 2: Anchored Multi-Tier Quota Radar */}
+          <BentoCard
+            name="Multi-Tier Quota Radar"
+            description="Tri-level telemetry engine that tracks rate limits using internal cookies, observed DOM banners, and EWMA turn decay with confidence bounds."
+            Icon={Gauge}
+            className="md:col-span-1"
+            cta="See Estimator Math"
+            href="#features"
+            background={
+              <div className="absolute inset-0 bg-stone-50 flex items-center justify-center p-4">
+                <div className="w-full rounded-xl border border-stone-200 bg-white p-3.5 shadow-sm space-y-2">
+                  <div className="flex justify-between items-center text-[10px] font-bold text-zinc-700">
+                    <span>Claude 5h Reset</span>
+                    <span className="text-amber-700 font-mono">1h 42m</span>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-stone-100 overflow-hidden">
+                    <div className="h-full bg-amber-500 rounded-full w-[72%]" />
+                  </div>
+                  <div className="text-[10px] text-zinc-500 font-mono flex items-center justify-between">
+                    <span>Confidence: 94%</span>
+                    <span>~14 turns left</span>
+                  </div>
+                </div>
+              </div>
+            }
+          />
+
+          {/* Card 3: Multi-Model BYOK Synthesis */}
+          <BentoCard
+            name="Multi-Model BYOK Synthesis"
+            description="Bring your own API keys for Groq, Gemini 2.0 Flash, Claude 3.7, or OpenAI. Generate ultra-fast capsule summaries via direct client dispatch in 300ms."
+            Icon={Cpu}
+            className="md:col-span-1"
+            cta="View BYOK Security"
+            href="#security"
+            background={
+              <div className="absolute inset-0 bg-stone-50 flex items-center justify-center p-4">
+                <div className="w-full rounded-xl border border-stone-200 bg-white p-3.5 shadow-sm space-y-2 text-center">
+                  <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-zinc-900">
+                    <Cpu className="size-4 text-indigo-600" />
+                    <span>Direct Client Dispatch</span>
+                  </div>
+                  <p className="text-[10px] text-zinc-500">Zero intermediate proxies. Keys never touch our backend.</p>
+                </div>
+              </div>
+            }
+          />
+
+          {/* Card 4: Modular Capsule Content Toggles */}
+          <BentoCard
+            name="Modular Capsule Toggles"
+            description="Fine-tune what gets preserved before sending: Goal, Tried Solutions, Decisions, Code Diffs, and Custom Instructions. Full granular control."
+            Icon={Layers}
+            className="md:col-span-2"
+            cta="Configure Modules"
+            href="#features"
+            background={
+              <div className="absolute inset-0 bg-gradient-to-tr from-stone-50 to-white flex items-center justify-center p-6 opacity-90">
+                <div className="grid grid-cols-2 gap-2 w-full max-w-sm">
+                  {[
+                    { label: "Core Goal", on: true },
+                    { label: "Attempted Fixes", on: true },
+                    { label: "Architectural Choices", on: true },
+                    { label: "Working Code Diff", on: true },
+                    { label: "Full Error Log", on: false },
+                    { label: "Environment Specs", on: true },
+                  ].map((item, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between p-2 rounded-lg bg-white border border-stone-200 shadow-2xs text-[11px]"
+                    >
+                      <span className="font-medium text-zinc-800">{item.label}</span>
+                      <span className={item.on ? "text-emerald-700 font-bold" : "text-stone-400"}>
+                        {item.on ? "ON" : "OFF"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            }
+          />
+        </BentoGrid>
+      </section>
+
+      {/* 7. Live Interactive Playground: Compare + Sparkles */}
+      <section id="compare" className="py-20 px-4 max-w-6xl mx-auto border-b border-stone-200/80">
+        <div className="text-center space-y-3 mb-12">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-800 border border-indigo-200 mb-1">
+            <Sparkles className="size-3.5 text-indigo-600" />
+            Interactive Live Comparison Slider
+          </div>
+          <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl text-zinc-900">
+            Slide Between Raw Dump &amp; Context Capsule
+          </h2>
+          <p className="text-zinc-600 text-sm max-w-xl mx-auto">
+            Hover or drag the slider handle below to see how our engine transforms bloated, risky chat dumps into clean, secret-redacted Context Capsules.
+          </p>
+        </div>
+
+        <div className="flex justify-center">
+          <div className="p-3 md:p-5 rounded-3xl bg-stone-100 border border-stone-300/80 shadow-lg">
+            <Compare
+              firstImage={rawMessySvg}
+              secondImage={cleanCapsuleSvg}
+              className="w-[320px] h-[240px] sm:w-[540px] sm:h-[400px] md:w-[760px] md:h-[520px] rounded-2xl shadow-inner border border-stone-200"
+              slideMode="hover"
+              initialSliderPercentage={50}
+            />
+          </div>
+        </div>
+
+        <div className="mt-6 flex items-center justify-center gap-6 text-xs text-zinc-500 font-medium">
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-rose-500" />
+            Left: Raw Bloated Dump (Leaked Secrets)
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="size-2 rounded-full bg-emerald-500" />
+            Right: Sanitized Context Capsule (280 Tokens)
+          </span>
+        </div>
+      </section>
+
+      {/* 8. Security & 100% Local Privacy Breakdown */}
+      <section id="security" className="py-20 px-4 max-w-6xl mx-auto border-b border-stone-200/80">
+        <div className="rounded-3xl border border-stone-200 bg-white p-8 md:p-12 shadow-sm">
+          <div className="max-w-2xl mx-auto text-center space-y-4 mb-12">
+            <div className="size-12 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center mx-auto shadow-xs">
+              <ShieldCheck className="size-6 text-emerald-700" />
+            </div>
+            <h2 className="text-3xl font-bold tracking-tight text-zinc-900">
+              100% Local Privacy. Zero Remote Telemetry.
+            </h2>
+            <p className="text-zinc-600 text-sm leading-relaxed">
+              We believe developer prompts and stack traces are trade secrets. AI Context Companion is architected from day one so your data never leaves your browser sandbox.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="p-6 rounded-2xl border border-stone-200 bg-stone-50/50 space-y-3">
+              <div className="size-8 rounded-lg bg-white border border-stone-200 flex items-center justify-center text-zinc-800">
+                <Lock className="size-4" />
+              </div>
+              <h3 className="text-base font-bold text-zinc-900">Local Sandbox Execution</h3>
+              <p className="text-xs text-zinc-600 leading-relaxed">
+                Context extraction, parsing, and markdown synthesis run entirely within the Chrome extension background service worker. Zero third-party analytics scripts.
+              </p>
+            </div>
+
+            <div className="p-6 rounded-2xl border border-stone-200 bg-stone-50/50 space-y-3">
+              <div className="size-8 rounded-lg bg-white border border-stone-200 flex items-center justify-center text-zinc-800">
+                <EyeOff className="size-4" />
+              </div>
+              <h3 className="text-base font-bold text-zinc-900">Automatic Secret Redaction</h3>
+              <p className="text-xs text-zinc-600 leading-relaxed">
+                Deterministic regex engines scrub OpenAI API keys, GitHub personal access tokens, AWS keys, and Bearer authorization tokens before capsules are generated.
+              </p>
+            </div>
+
+            <div className="p-6 rounded-2xl border border-stone-200 bg-stone-50/50 space-y-3">
+              <div className="size-8 rounded-lg bg-white border border-stone-200 flex items-center justify-center text-zinc-800">
+                <CheckCircle2 className="size-4" />
+              </div>
+              <h3 className="text-base font-bold text-zinc-900">No Account Required</h3>
+              <p className="text-xs text-zinc-600 leading-relaxed">
+                The Starter tier requires no login, no email, and no credit card. Install the extension and start preserving your context immediately.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 9. 3D Perspective Marquee Testimonials */}
+      <section className="py-20 px-4 max-w-6xl mx-auto border-b border-stone-200/80">
+        <div className="text-center space-y-3 mb-12">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-stone-100 text-zinc-800 border border-stone-200 mb-1">
+            Loved By Frontier Engineers
+          </div>
+          <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl text-zinc-900">
+            What Developers Are Saying
+          </h2>
+          <p className="text-zinc-600 text-sm max-w-xl mx-auto">
+            From solo founders to full-stack leads, see how AI Context Companion eliminates prompt friction.
+          </p>
+        </div>
+
+        <Testimonials3D />
+      </section>
+
+      {/* 10. Interactive Monthly Pricing (Pure Monthly: ₹0, ₹79, ₹199) */}
+      <section id="pricing" className="border-b border-stone-200/80 bg-stone-50/40">
+        <Pricing />
+      </section>
+
+      {/* 11. Pre-Footer Interactive Wordmark (TechText Physics Canvas) */}
+      <section className="py-16 px-4 max-w-6xl mx-auto border-b border-stone-200/80">
+        <div className="text-center mb-6">
+          <span className="text-[11px] font-mono uppercase tracking-widest text-zinc-400">
+            [ Interactive Physics Wordmark • Drag or Hover ]
+          </span>
+        </div>
+        <div className="h-44 md:h-56 w-full flex items-center justify-center rounded-2xl bg-white border border-stone-200/90 shadow-xs overflow-hidden">
+          <TechText
+            text="CONTEXT COMPANION"
+            color="#18181B"
+            accentColor="#D97706"
+            fontSize={90}
+            strokeWidth={1.2}
+          />
+        </div>
+      </section>
+
+      {/* 12. FAQs & Clean Minimal Footer */}
+      <section id="faq" className="py-20 px-4 max-w-4xl mx-auto">
+        <div className="text-center space-y-3 mb-12">
+          <h2 className="text-3xl font-extrabold tracking-tight text-zinc-900">
+            Frequently Asked Questions
+          </h2>
+          <p className="text-zinc-600 text-sm">
+            Everything you need to know about privacy, security, and multi-model handoffs.
+          </p>
+        </div>
+
+        <div className="space-y-4">
+          {faqs.map((faq, idx) => (
+            <div
+              key={idx}
+              className="rounded-2xl border border-stone-200 bg-white p-5 shadow-xs transition-all"
+            >
+              <button
+                onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
+                className="w-full flex items-center justify-between text-left gap-4"
+              >
+                <span className="font-bold text-sm text-zinc-900">{faq.q}</span>
+                <ChevronDown
+                  className={`size-4 text-zinc-500 shrink-0 transition-transform duration-200 ${
+                    openFaq === idx ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+              <AnimatePresence>
+                {openFaq === idx && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="overflow-hidden"
+                  >
+                    <p className="mt-3 text-xs leading-relaxed text-zinc-600 pt-2 border-t border-stone-100">
+                      {faq.a}
+                    </p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Minimalist Footer */}
+      <footer className="border-t border-stone-200 bg-white py-12 px-4">
+        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
+          <div className="flex items-center gap-2">
+            <div className="size-7 rounded-lg bg-zinc-900 text-white flex items-center justify-center">
+              <Sparkles className="size-3.5 text-amber-400" />
+            </div>
+            <span className="font-bold text-sm text-zinc-900">AI Context Companion</span>
+            <span className="text-xs text-zinc-500">© 2026. All rights reserved.</span>
+          </div>
+
+          <div className="flex items-center gap-6 text-xs text-zinc-500 font-medium">
+            <Link href="/privacy" className="hover:text-zinc-900 transition-colors">
+              Privacy Disclosure
+            </Link>
+            <Link href="/changelog" className="hover:text-zinc-900 transition-colors">
+              Changelog
+            </Link>
+            <a href="mailto:support@aicontextcompanion.com" className="hover:text-zinc-900 transition-colors">
+              Support
+            </a>
+            <a
+              href="https://chromewebstore.google.com"
+              target="_blank"
+              rel="noreferrer"
+              className="text-zinc-900 font-semibold hover:underline"
+            >
+              Chrome Web Store →
+            </a>
+          </div>
+        </div>
+      </footer>
+    </div>
   );
 }
