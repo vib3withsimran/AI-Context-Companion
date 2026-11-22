@@ -23,7 +23,6 @@ import {
   ExternalLink,
 } from "lucide-react";
 
-import SplashCursor from "@/components/ui/SplashCursor";
 import IntroAnimation from "@/components/ui/scroll-morph-hero";
 import ScatteredAbout from "@/components/ui/scattered-about";
 import { BentoGrid, BentoCard } from "@/components/ui/bento-grid";
@@ -143,9 +142,6 @@ export default function LandingPage() {
 
   return (
     <div className="relative min-h-screen bg-[#FAFAF8] text-zinc-900 selection:bg-amber-100 selection:text-amber-900 font-sans">
-      {/* 0. Interactive WebGL Fluid Splash Cursor */}
-      <SplashCursor theme="light" />
-
       {/* 1. Sticky Glass Navbar */}
       <header className="sticky top-0 z-50 w-full glass-warm border-b border-stone-200/80 transition-all">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
