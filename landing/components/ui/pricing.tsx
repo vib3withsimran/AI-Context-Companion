@@ -60,7 +60,7 @@ export const defaultPlans: PricingPlan[] = [
     period: "/ month",
     description: "Shared context architecture for teams and studios pushing AI boundaries.",
     buttonText: "Join Team Access",
-    href: "mailto:support@aicontextcompanion.com?subject=Team%20Access%20Inquiry",
+    href: "mailto:mssimran54321@gmail.com?subject=Team%20Access%20Inquiry",
     isPopular: false,
     features: [
       "Everything in Pro Sync, plus:",

@@ -601,7 +601,7 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Minimalist Footer */}
+      {/* Minimalist Footer with Razorpay Mandatory Compliance Links */}
       <footer className="border-t border-stone-200 bg-white py-12 px-4">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
           <div className="flex items-center gap-2">
@@ -612,15 +612,27 @@ export default function LandingPage() {
             <span className="text-xs text-zinc-500">© 2026. All rights reserved.</span>
           </div>
 
-          <div className="flex items-center gap-6 text-xs text-zinc-500 font-medium">
+          <div className="flex flex-wrap items-center justify-center gap-5 text-xs text-zinc-500 font-medium">
             <Link href="/privacy" className="hover:text-zinc-900 transition-colors">
-              Privacy Disclosure
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="hover:text-zinc-900 transition-colors">
+              Terms &amp; Conditions
+            </Link>
+            <Link href="/refund" className="hover:text-zinc-900 transition-colors">
+              Cancellation &amp; Refund
+            </Link>
+            <Link href="/contact" className="hover:text-zinc-900 transition-colors">
+              Contact Us
             </Link>
             <Link href="/changelog" className="hover:text-zinc-900 transition-colors">
               Changelog
             </Link>
-            <a href="mailto:support@aicontextcompanion.com" className="hover:text-zinc-900 transition-colors">
-              Support
+            <a
+              href="mailto:mssimran54321@gmail.com"
+              className="text-amber-700 font-semibold hover:underline"
+            >
+              mssimran54321@gmail.com
             </a>
             <a
               href="https://chromewebstore.google.com"
