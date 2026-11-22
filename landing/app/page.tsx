@@ -216,9 +216,9 @@ export default function LandingPage() {
       {/* 4. "Who We Are For" Parallax Section */}
       <section id="who-its-for" className="relative border-b border-stone-200/80">
         <ScatteredAbout
-          title="Built for engineers pushing context limits."
-          body="When Claude locks you out with a 5-hour limit, or ChatGPT enters an unrecoverable hallucination loop, Context Companion extracts your decisions, code diffs, and stack traces into an ultra-clean capsule so you resume instantly in another frontier model."
-          cta={{ label: "View Architecture & Flow", href: "#compare" }}
+          title="For builders, researchers, and everyday AI power users."
+          body="From founders and PMs defining strategy to engineers shipping code and researchers synthesizing data. If your daily workflow lives across multiple AI models, Context Companion keeps your context intact, private, and uninterrupted."
+          cta={{ label: "View Use Cases", href: "#compare" }}
           images={audienceImages}
         />
       </section>
@@ -475,7 +475,7 @@ export default function LandingPage() {
               100% Local Privacy. Zero Remote Telemetry.
             </h2>
             <p className="text-zinc-600 text-sm leading-relaxed">
-              We believe developer prompts and stack traces are trade secrets. AI Context Companion is architected from day one so your data never leaves your browser sandbox.
+              We believe your prompts, work, and data are trade secrets. AI Context Companion is architected from day one so your data never leaves your browser sandbox.
             </p>
           </div>
 
@@ -517,13 +517,13 @@ export default function LandingPage() {
       <section className="py-20 px-4 max-w-6xl mx-auto border-b border-stone-200/80">
         <div className="text-center space-y-3 mb-12">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-stone-100 text-zinc-800 border border-stone-200 mb-1">
-            Loved By Frontier Engineers
+            Loved By AI Power Users &amp; Builders
           </div>
           <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl text-zinc-900">
-            What Developers Are Saying
+            What People Are Saying
           </h2>
           <p className="text-zinc-600 text-sm max-w-xl mx-auto">
-            From solo founders to full-stack leads, see how AI Context Companion eliminates prompt friction.
+            From founders and researchers to product managers and engineers, see how AI Context Companion eliminates workflow friction.
           </p>
         </div>
 

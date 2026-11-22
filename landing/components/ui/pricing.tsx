@@ -58,7 +58,7 @@ export const defaultPlans: PricingPlan[] = [
     name: "Team / Studio",
     price: 199,
     period: "/ month",
-    description: "Shared context architecture for engineering squads pushing AI boundaries.",
+    description: "Shared context architecture for teams and studios pushing AI boundaries.",
     buttonText: "Join Team Access",
     href: "mailto:support@aicontextcompanion.com?subject=Team%20Access%20Inquiry",
     isPopular: false,
@@ -90,7 +90,7 @@ export function Pricing({
       <div className="text-center space-y-4 mb-14">
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-100/70 text-amber-900 border border-amber-200/80 mb-2">
           <Zap className="size-3.5 text-amber-600 fill-amber-600" />
-          Transparent Developer Pricing
+          Transparent Pricing
         </div>
         <h2 className="text-3xl font-bold tracking-tight sm:text-4xl text-zinc-900">
           {title}
