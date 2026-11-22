@@ -28,19 +28,15 @@ const collect = (sel: string, role: (el: HTMLElement) => Role): Message[] =>
     .filter((m) => m.text);
 
 const SCRAPE: Record<ProviderId, () => Message[]> = {
-  chatgpt: () => {
-    // 1. Direct role elements
-    const roleEls = collect('[data-message-author-role]', (el) =>
-      el.dataset.messageAuthorRole === 'user' ? 'user' : 'assistant',
-    );
-    if (roleEls.length) return roleEls;
-
-    // 2. Fallback: article conversation turns
-    return collect('article', (el) => {
-      const isUser = !!el.querySelector('[data-message-author-role="user"], [data-testid*="user"]');
-      return isUser ? 'user' : 'assistant';
-    });
-  },
+  chatgpt: () =>
+    Array.from(
+      document.querySelectorAll(
+        'main [class~="group/user-message"][class*="gap-2"]'
+      )
+    ).map((el) => ({
+      role: 'user' as const,
+      text: el.textContent?.trim() ?? '',
+    })),
 
   claude: () => {
     // Primary selectors for Claude 3.5 / 3.7 web UI

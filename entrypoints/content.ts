@@ -325,7 +325,7 @@ function mountFloatingPill(provider: ProviderId) {
       toast('No conversation found to copy.');
       return;
     }
-    await navigator.clipboard.writeText(text).catch(() => {});
+    await navigator.clipboard.writeText(text).catch(() => { });
     menu.classList.remove('open');
     toast('Context Capsule copied to clipboard!');
   });
@@ -342,9 +342,9 @@ function mountFloatingPill(provider: ProviderId) {
         return;
       }
       await pendingItem.setValue({ provider: to, text, expires: Date.now() + 120_000 });
-      await navigator.clipboard.writeText(text).catch(() => {});
+      await navigator.clipboard.writeText(text).catch(() => { });
       menu.classList.remove('open');
-      browser.runtime.sendMessage({ type: 'TRANSFER', to }).catch(() => {});
+      browser.runtime.sendMessage({ type: 'TRANSFER', to }).catch(() => { });
     });
     targetContainer.appendChild(btn);
   });
@@ -371,18 +371,25 @@ export default defineContentScript({
       const key = location.pathname;
       const n = userMessageCount(provider);
       const prev = counts.get(key);
+
       counts.set(key, n);
-      if (prev === undefined) return;
-      if (n - prev === 1) {
-        browser.runtime
-          .sendMessage({
-            type: 'MSG_SENT',
-            provider,
-            model: detectModel(provider),
-            sessionId: `${provider}:${key}`,
-            title: document.title,
-          })
-          .catch(() => {});
+
+      if (prev === undefined) {
+        return;
+      }
+
+      if (n > prev) {
+
+        browser.runtime.sendMessage({
+          type: 'MSG_SENT',
+          provider,
+          model: detectModel(provider),
+          sessionId: `${provider}:${key}`,
+          title: document.title,
+        })
+          .catch((error) => {
+            console.error('[AI-CC] Background message failed:', error);
+          });
       }
     };
     const schedule = () => {

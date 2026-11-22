@@ -128,6 +128,18 @@ const faqs = [
     q: "Is AI Context Companion open-source?",
     a: "No, AI Context Companion is developed as a secure, private proprietary product. Your purchase and licensing support ongoing feature development, security audits, and multi-model API maintenance.",
   },
+  {
+    q: "Do I need my own API keys to use AI Context Companion?",
+    a: "No. The core features—including in-browser context capture, 1-click clipboard handoffs, rate limit tracking, and secret sanitization—work completely free with zero API keys. Bring-Your-Own-Key (BYOK) is optional if you want ultra-fast background AI synthesis via Groq or Gemini 2.0 Flash.",
+  },
+  {
+    q: "How does the Team / Studio plan (₹199/mo) work?",
+    a: "The Team / Studio plan allows design studios, startup founders, and engineering squads to sync shared prompt libraries, team knowledge capsules, and centralized API quotas under one subscription. All data remains encrypted and isolated to your team organization.",
+  },
+  {
+    q: "Can I cancel my subscription anytime, and what happens to my saved data?",
+    a: "Yes, you can cancel your monthly subscription at any time with zero penalty. When canceled, your Pro or Team features remain active until the end of your current billing period with no further charges. All your locally saved capsules remain in your browser forever.",
+  },
 ];
 
 export default function LandingPage() {

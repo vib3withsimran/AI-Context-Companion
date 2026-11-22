@@ -60,8 +60,8 @@ export const defaultPlans: PricingPlan[] = [
     price: 199,
     period: "/ month",
     description: "Shared context architecture for teams and studios pushing AI boundaries.",
-    buttonText: "Join Team Access",
-    href: "mailto:mssimran54321@gmail.com?subject=Team%20Access%20Inquiry",
+    buttonText: "Get Team Access",
+    href: "#team-checkout",
     isPopular: false,
     features: [
       "Everything in Pro Sync, plus:",
@@ -108,7 +108,7 @@ export function Pricing({
   };
 
   const handlePlanClick = (plan: PricingPlan, e: React.MouseEvent) => {
-    if (plan.name === "Pro Sync") {
+    if (plan.name === "Pro Sync" || plan.name === "Team / Studio") {
       e.preventDefault();
       setSelectedPlan(plan);
       setShowCheckout(true);
@@ -116,6 +116,9 @@ export function Pricing({
       setSuccessMsg("");
     }
   };
+
+  const isTeam = selectedPlan?.name === "Team / Studio";
+  const planPrice = isTeam ? 199 : 79;
 
   const handleRazorpayPayment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -134,7 +137,7 @@ export function Pricing({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email,
-          plan: selectedPlan?.name === "Team / Studio" ? "team" : "pro",
+          plan: isTeam ? "team" : "pro",
         }),
       });
 
@@ -153,7 +156,7 @@ export function Pricing({
         amount: orderData.amount,
         currency: orderData.currency,
         name: "AI Context Companion",
-        description: orderData.planName || "Pro Sync Monthly Subscription",
+        description: orderData.planName || (isTeam ? "Team / Studio Subscription" : "Pro Sync Subscription"),
         order_id: orderData.id,
         prefill: { email },
         theme: { color: "#18181B" },
@@ -166,7 +169,7 @@ export function Pricing({
             });
             const verifyData = await verifyRes.json();
             if (verifyData.ok) {
-              setSuccessMsg(`Payment successful! Your Pro Sync license is now active for ${email}.`);
+              setSuccessMsg(`Payment successful! Your ${selectedPlan?.name || "Pro"} license is now active for ${email}.`);
             } else {
               setSuccessMsg("Payment received! We are confirming your account activation.");
             }
@@ -256,12 +259,17 @@ export function Pricing({
               </span>
             </div>
 
-            {plan.name === "Pro Sync" ? (
+            {plan.name === "Pro Sync" || plan.name === "Team / Studio" ? (
               <button
                 onClick={(e) => handlePlanClick(plan, e)}
                 className={cn(
-                  buttonVariants({ variant: "default" }),
-                  "w-full rounded-xl py-5 text-sm font-semibold transition-all cursor-pointer bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm"
+                  buttonVariants({
+                    variant: plan.isPopular ? "default" : "outline",
+                  }),
+                  "w-full rounded-xl py-5 text-sm font-semibold transition-all cursor-pointer",
+                  plan.isPopular
+                    ? "bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm"
+                    : "border-stone-300 hover:bg-stone-50 text-zinc-900 font-semibold"
                 )}
               >
                 {plan.buttonText}
@@ -330,10 +338,10 @@ export function Pricing({
                   </div>
                   <div>
                     <h3 className="font-bold text-base text-zinc-900">
-                      Upgrade to Pro Sync
+                      Upgrade to {selectedPlan?.name || "Pro Sync"}
                     </h3>
                     <p className="text-xs text-zinc-500">
-                      ₹79 / month • Renews monthly • Cancel anytime
+                      ₹{planPrice} / month • Renews monthly • Cancel anytime
                     </p>
                   </div>
                 </div>
@@ -386,7 +394,7 @@ export function Pricing({
                         <span>Creating Secure Razorpay Order...</span>
                       </>
                     ) : (
-                      <span>Proceed to Pay ₹79 via Razorpay →</span>
+                      <span>Proceed to Pay ₹{planPrice} via Razorpay →</span>
                     )}
                   </button>
                 </form>
