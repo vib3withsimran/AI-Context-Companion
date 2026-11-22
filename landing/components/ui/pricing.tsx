@@ -1,9 +1,10 @@
 "use client";
 
+import React, { useState } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { motion } from "framer-motion";
-import { Check, Star, Zap } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Check, Star, Zap, X, ShieldCheck, Loader2 } from "lucide-react";
 import Link from "next/link";
 import NumberFlow from "@number-flow/react";
 
@@ -42,7 +43,7 @@ export const defaultPlans: PricingPlan[] = [
     period: "/ month",
     description: "Multi-model orchestration, live telemetry radar, and encrypted cloud sync.",
     buttonText: "Get Pro Sync",
-    href: "#pricing",
+    href: "#pro-checkout",
     isPopular: true,
     features: [
       "Everything in Starter, plus:",
@@ -85,6 +86,114 @@ export function Pricing({
   title = "Simple, Honest Monthly Pricing",
   description = "No opaque credits. No forced annual commitments. Pure monthly pricing in Indian Rupees.",
 }: PricingProps) {
+  const [showCheckout, setShowCheckout] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState<PricingPlan | null>(null);
+  const [email, setEmail] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
+
+  const loadRazorpayScript = () => {
+    return new Promise((resolve) => {
+      if ((window as any).Razorpay) {
+        resolve(true);
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+  };
+
+  const handlePlanClick = (plan: PricingPlan, e: React.MouseEvent) => {
+    if (plan.name === "Pro Sync") {
+      e.preventDefault();
+      setSelectedPlan(plan);
+      setShowCheckout(true);
+      setErrorMsg("");
+      setSuccessMsg("");
+    }
+  };
+
+  const handleRazorpayPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email) {
+      setErrorMsg("Please enter a valid email address.");
+      return;
+    }
+
+    setLoading(true);
+    setErrorMsg("");
+    setSuccessMsg("");
+
+    try {
+      const res = await fetch("/api/razorpay/order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email,
+          plan: selectedPlan?.name === "Team / Studio" ? "team" : "pro",
+        }),
+      });
+
+      const orderData = await res.json();
+      if (!res.ok || orderData.error) {
+        throw new Error(orderData.error || "Failed to initiate Razorpay order.");
+      }
+
+      const scriptLoaded = await loadRazorpayScript();
+      if (!scriptLoaded) {
+        throw new Error("Razorpay SDK failed to load. Please check your internet connection.");
+      }
+
+      const options = {
+        key: orderData.key_id,
+        amount: orderData.amount,
+        currency: orderData.currency,
+        name: "AI Context Companion",
+        description: orderData.planName || "Pro Sync Monthly Subscription",
+        order_id: orderData.id,
+        prefill: { email },
+        theme: { color: "#18181B" },
+        handler: async function (response: any) {
+          try {
+            const verifyRes = await fetch("/api/razorpay/verify", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(response),
+            });
+            const verifyData = await verifyRes.json();
+            if (verifyData.ok) {
+              setSuccessMsg(`Payment successful! Your Pro Sync license is now active for ${email}.`);
+            } else {
+              setSuccessMsg("Payment received! We are confirming your account activation.");
+            }
+          } catch {
+            setSuccessMsg("Payment received! Your transaction is logged with Razorpay.");
+          }
+        },
+        modal: {
+          ondismiss: function () {
+            setLoading(false);
+          },
+        },
+      };
+
+      const rzp = new (window as any).Razorpay(options);
+      rzp.on("payment.failed", function (response: any) {
+        setErrorMsg(response.error.description || "Payment failed. Please try again.");
+        setLoading(false);
+      });
+      rzp.open();
+    } catch (err: any) {
+      setErrorMsg(err.message || "Something went wrong creating the order.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="container max-w-6xl mx-auto py-16 px-4">
       <div className="text-center space-y-4 mb-14">
@@ -147,20 +256,32 @@ export function Pricing({
               </span>
             </div>
 
-            <Link
-              href={plan.href}
-              className={cn(
-                buttonVariants({
-                  variant: plan.isPopular ? "default" : "outline",
-                }),
-                "w-full rounded-xl py-5 text-sm font-semibold transition-all",
-                plan.isPopular
-                  ? "bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm"
-                  : "border-stone-200 hover:bg-stone-50 text-zinc-800"
-              )}
-            >
-              {plan.buttonText}
-            </Link>
+            {plan.name === "Pro Sync" ? (
+              <button
+                onClick={(e) => handlePlanClick(plan, e)}
+                className={cn(
+                  buttonVariants({ variant: "default" }),
+                  "w-full rounded-xl py-5 text-sm font-semibold transition-all cursor-pointer bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm"
+                )}
+              >
+                {plan.buttonText}
+              </button>
+            ) : (
+              <Link
+                href={plan.href}
+                className={cn(
+                  buttonVariants({
+                    variant: plan.isPopular ? "default" : "outline",
+                  }),
+                  "w-full rounded-xl py-5 text-sm font-semibold transition-all text-center",
+                  plan.isPopular
+                    ? "bg-zinc-900 hover:bg-zinc-800 text-white shadow-sm"
+                    : "border-stone-200 hover:bg-stone-50 text-zinc-800"
+                )}
+              >
+                {plan.buttonText}
+              </Link>
+            )}
 
             <div className="mt-8 flex-1">
               <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500 mb-4">
@@ -182,8 +303,102 @@ export function Pricing({
       </div>
 
       <div className="mt-12 text-center text-xs text-zinc-500">
-        Prices shown in Indian Rupees (INR). Payments processed securely via Razorpay with UPI, NetBanking & Cards. Cancel anytime.
+        Prices shown in Indian Rupees (INR). Payments processed securely via Razorpay with UPI, NetBanking &amp; Cards. Cancel anytime.
       </div>
+
+      {/* Checkout Modal */}
+      <AnimatePresence>
+        {showCheckout && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-stone-200"
+            >
+              <button
+                onClick={() => setShowCheckout(false)}
+                className="absolute top-4 right-4 p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-stone-100 transition-colors"
+              >
+                <X className="size-4" />
+              </button>
+
+              <div className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <div className="size-8 rounded-lg bg-amber-100 text-amber-800 flex items-center justify-center">
+                    <Zap className="size-4 fill-amber-600 text-amber-600" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-base text-zinc-900">
+                      Upgrade to Pro Sync
+                    </h3>
+                    <p className="text-xs text-zinc-500">
+                      ₹79 / month • Renews monthly • Cancel anytime
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200/80 text-xs text-zinc-600 space-y-1">
+                  <div className="flex items-center gap-1.5 font-semibold text-zinc-800">
+                    <ShieldCheck className="size-4 text-emerald-600" />
+                    <span>Instant Pro Activation</span>
+                  </div>
+                  <p>
+                    Enter your account email. Your Pro license and encrypted Supabase cloud sync will be tied to this address.
+                  </p>
+                </div>
+
+                <form onSubmit={handleRazorpayPayment} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-zinc-700">
+                      Account Email Address
+                    </label>
+                    <input
+                      type="email"
+                      required
+                      placeholder="you@domain.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-hidden focus:ring-2 focus:ring-amber-500/20 focus:border-amber-600 transition-all"
+                    />
+                  </div>
+
+                  {errorMsg && (
+                    <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                      {errorMsg}
+                    </div>
+                  )}
+
+                  {successMsg && (
+                    <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">
+                      {successMsg}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full py-3 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
+                  >
+                    {loading ? (
+                      <>
+                        <Loader2 className="size-3.5 animate-spin" />
+                        <span>Creating Secure Razorpay Order...</span>
+                      </>
+                    ) : (
+                      <span>Proceed to Pay ₹79 via Razorpay →</span>
+                    )}
+                  </button>
+                </form>
+
+                <p className="text-[11px] text-center text-zinc-400">
+                  Secured with 256-bit encryption by Razorpay. UPI, Cards &amp; NetBanking accepted.
+                </p>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
