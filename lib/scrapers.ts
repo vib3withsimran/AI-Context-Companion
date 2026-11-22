@@ -28,15 +28,32 @@ const collect = (sel: string, role: (el: HTMLElement) => Role): Message[] =>
     .filter((m) => m.text);
 
 const SCRAPE: Record<ProviderId, () => Message[]> = {
-  chatgpt: () =>
-    Array.from(
-      document.querySelectorAll(
-        'main [class~="group/user-message"][class*="gap-2"]'
-      )
-    ).map((el) => ({
-      role: 'user' as const,
-      text: el.textContent?.trim() ?? '',
-    })),
+  chatgpt: () => {
+    // 1. Direct role elements or modern class-based turn elements
+    const roleEls = collect(
+      '[data-message-author-role], main [class~="group/user-message"], [data-testid*="user-message"], [data-testid*="assistant-message"]',
+      (el) => {
+        if (
+          el.dataset.messageAuthorRole === 'user' ||
+          el.classList.contains('group/user-message') ||
+          el.className.includes('user-message') ||
+          el.getAttribute('data-testid')?.includes('user')
+        ) {
+          return 'user';
+        }
+        return 'assistant';
+      }
+    );
+    if (roleEls.length) return roleEls;
+
+    // 2. Fallback: article conversation turns
+    return collect('article, [data-testid*="conversation-turn"]', (el) => {
+      const isUser = !!el.querySelector(
+        '[data-message-author-role="user"], [class*="group/user-message"], [data-testid*="user"]'
+      );
+      return isUser ? 'user' : 'assistant';
+    });
+  },
 
   claude: () => {
     // Primary selectors for Claude 3.5 / 3.7 web UI
