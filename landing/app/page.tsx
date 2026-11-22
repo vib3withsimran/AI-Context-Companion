@@ -331,19 +331,17 @@ export default function LandingPage() {
             cta="Explore In-Chat Trigger"
             href="#features"
             background={
-              <div className="absolute inset-0 bg-gradient-to-tr from-amber-50/40 via-stone-50 to-white flex items-center justify-center p-6 opacity-80">
-                <div className="w-full max-w-sm rounded-xl border border-stone-200 bg-white p-3.5 shadow-md space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-mono text-zinc-500">Claude 3.7 Sonnet (Active)</span>
-                    <span className="text-[10px] bg-emerald-100 text-emerald-800 font-semibold px-2 py-0.5 rounded-full">
-                      Pill Mounted
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 p-2 rounded-lg bg-zinc-900 text-white text-xs font-semibold">
-                    <Zap className="size-3.5 text-amber-400 fill-amber-400" />
-                    <span>Quick Handoff → OpenAI o3-mini</span>
-                    <span className="ml-auto text-[10px] opacity-75 font-mono">⌘ + K</span>
-                  </div>
+              <div className="w-full max-w-sm rounded-xl border border-stone-200/90 bg-stone-50/70 p-3.5 shadow-xs space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-mono text-zinc-500">Claude 3.7 Sonnet (Active)</span>
+                  <span className="text-[10px] bg-emerald-100 text-emerald-800 font-semibold px-2 py-0.5 rounded-full">
+                    Pill Mounted
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 p-2 rounded-lg bg-zinc-900 text-white text-xs font-semibold shadow-xs">
+                  <Zap className="size-3.5 text-amber-400 fill-amber-400" />
+                  <span>Quick Handoff → OpenAI o3-mini</span>
+                  <span className="ml-auto text-[10px] opacity-75 font-mono">⌘ + K</span>
                 </div>
               </div>
             }
@@ -358,19 +356,17 @@ export default function LandingPage() {
             cta="See Estimator Math"
             href="#features"
             background={
-              <div className="absolute inset-0 bg-stone-50 flex items-center justify-center p-4">
-                <div className="w-full rounded-xl border border-stone-200 bg-white p-3.5 shadow-sm space-y-2">
-                  <div className="flex justify-between items-center text-[10px] font-bold text-zinc-700">
-                    <span>Claude 5h Reset</span>
-                    <span className="text-amber-700 font-mono">1h 42m</span>
-                  </div>
-                  <div className="w-full h-2 rounded-full bg-stone-100 overflow-hidden">
-                    <div className="h-full bg-amber-500 rounded-full w-[72%]" />
-                  </div>
-                  <div className="text-[10px] text-zinc-500 font-mono flex items-center justify-between">
-                    <span>Confidence: 94%</span>
-                    <span>~14 turns left</span>
-                  </div>
+              <div className="w-full max-w-xs rounded-xl border border-stone-200/90 bg-stone-50/70 p-3.5 shadow-xs space-y-2.5">
+                <div className="flex justify-between items-center text-[11px] font-bold text-zinc-700">
+                  <span>Claude 5h Reset</span>
+                  <span className="text-amber-700 font-mono">1h 42m</span>
+                </div>
+                <div className="w-full h-2 rounded-full bg-stone-200/70 overflow-hidden">
+                  <div className="h-full bg-amber-500 rounded-full w-[72%]" />
+                </div>
+                <div className="text-[10px] text-zinc-500 font-mono flex items-center justify-between">
+                  <span>Confidence: 94%</span>
+                  <span>~14 turns left</span>
                 </div>
               </div>
             }
@@ -385,14 +381,12 @@ export default function LandingPage() {
             cta="View BYOK Security"
             href="#security"
             background={
-              <div className="absolute inset-0 bg-stone-50 flex items-center justify-center p-4">
-                <div className="w-full rounded-xl border border-stone-200 bg-white p-3.5 shadow-sm space-y-2 text-center">
-                  <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-zinc-900">
-                    <Cpu className="size-4 text-indigo-600" />
-                    <span>Direct Client Dispatch</span>
-                  </div>
-                  <p className="text-[10px] text-zinc-500">Zero intermediate proxies. Keys never touch our backend.</p>
+              <div className="w-full max-w-xs rounded-xl border border-stone-200/90 bg-stone-50/70 p-4 shadow-xs space-y-2 text-center">
+                <div className="flex items-center justify-center gap-2 text-xs font-bold text-zinc-900">
+                  <Cpu className="size-4 text-indigo-600" />
+                  <span>Direct Client Dispatch</span>
                 </div>
+                <p className="text-[10px] text-zinc-500 leading-normal">Zero intermediate proxies. Keys never touch our backend.</p>
               </div>
             }
           />
@@ -406,27 +400,25 @@ export default function LandingPage() {
             cta="Configure Modules"
             href="#features"
             background={
-              <div className="absolute inset-0 bg-gradient-to-tr from-stone-50 to-white flex items-center justify-center p-6 opacity-90">
-                <div className="grid grid-cols-2 gap-2 w-full max-w-sm">
-                  {[
-                    { label: "Core Goal", on: true },
-                    { label: "Attempted Fixes", on: true },
-                    { label: "Architectural Choices", on: true },
-                    { label: "Working Code Diff", on: true },
-                    { label: "Full Error Log", on: false },
-                    { label: "Environment Specs", on: true },
-                  ].map((item, idx) => (
-                    <div
-                      key={idx}
-                      className="flex items-center justify-between p-2 rounded-lg bg-white border border-stone-200 shadow-2xs text-[11px]"
-                    >
-                      <span className="font-medium text-zinc-800">{item.label}</span>
-                      <span className={item.on ? "text-emerald-700 font-bold" : "text-stone-400"}>
-                        {item.on ? "ON" : "OFF"}
-                      </span>
-                    </div>
-                  ))}
-                </div>
+              <div className="grid grid-cols-2 gap-2 w-full max-w-sm">
+                {[
+                  { label: "Core Goal", on: true },
+                  { label: "Attempted Fixes", on: true },
+                  { label: "Architectural Choices", on: true },
+                  { label: "Working Code Diff", on: true },
+                  { label: "Full Error Log", on: false },
+                  { label: "Environment Specs", on: true },
+                ].map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-center justify-between p-2 rounded-lg bg-stone-50/80 border border-stone-200/80 shadow-2xs text-[11px]"
+                  >
+                    <span className="font-medium text-zinc-800">{item.label}</span>
+                    <span className={item.on ? "text-emerald-700 font-bold" : "text-stone-400 font-medium"}>
+                      {item.on ? "ON" : "OFF"}
+                    </span>
+                  </div>
+                ))}
               </div>
             }
           />

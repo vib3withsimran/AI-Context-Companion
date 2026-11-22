@@ -272,28 +272,20 @@ export default function IntroAnimation() {
             {/* Container */}
             <div className="flex h-full w-full flex-col items-center justify-center perspective-1000">
 
-                {/* Intro Text (Fades out) */}
+                {/* Intro Text (Fades out cleanly when morphing) */}
                 <div className="absolute z-0 flex flex-col items-center justify-center text-center pointer-events-none top-1/2 -translate-y-1/2 px-4">
-                    <motion.div
-                        initial={{ opacity: 0, scale: 0.9 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        transition={{ duration: 0.8 }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-stone-100 text-stone-800 border border-stone-200/80 mb-4 shadow-sm"
-                    >
-                        ⚡ 1-Click Multi-Model Context Handoffs
-                    </motion.div>
                     <motion.h1
                         initial={{ opacity: 0, y: 20, filter: "blur(10px)" }}
-                        animate={introPhase === "circle" && morphValue < 0.5 ? { opacity: 1 - morphValue * 2, y: 0, filter: "blur(0px)" } : { opacity: 0, filter: "blur(10px)" }}
-                        transition={{ duration: 1 }}
+                        animate={introPhase === "circle" && morphValue < 0.3 ? { opacity: 1 - morphValue * 3.3, y: 0, filter: "blur(0px)" } : { opacity: 0, filter: "blur(10px)" }}
+                        transition={{ duration: 0.8 }}
                         className="text-3xl font-extrabold tracking-tight text-zinc-900 md:text-5xl max-w-2xl"
                     >
                         The future of AI workflows is multi-model.
                     </motion.h1>
                     <motion.p
                         initial={{ opacity: 0 }}
-                        animate={introPhase === "circle" && morphValue < 0.5 ? { opacity: 0.7 - morphValue } : { opacity: 0 }}
-                        transition={{ duration: 1, delay: 0.2 }}
+                        animate={introPhase === "circle" && morphValue < 0.3 ? { opacity: 0.7 - morphValue * 2.3 } : { opacity: 0 }}
+                        transition={{ duration: 0.8, delay: 0.2 }}
                         className="mt-4 text-xs font-bold tracking-[0.2em] text-zinc-500 uppercase"
                     >
                         Scroll or drag to morph
@@ -327,6 +319,14 @@ export default function IntroAnimation() {
                         >
                             Explore Features
                         </a>
+                    </div>
+
+                    {/* Positioned comfortably lower below the buttons */}
+                    <div className="mt-8 flex items-center justify-center pointer-events-auto">
+                        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium bg-stone-100/90 text-stone-700 border border-stone-200/90 shadow-2xs">
+                            <span className="text-amber-600 font-bold">⚡</span>
+                            <span>1-Click Multi-Model Context Handoffs</span>
+                        </div>
                     </div>
                 </motion.div>
 
