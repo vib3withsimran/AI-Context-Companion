@@ -84,25 +84,30 @@ async function fetchRealQuota(provider: ProviderId): Promise<LimitWarning | null
           const data = await r.json();
           const win = data?.five_hour || data?.session;
           const weekly = data?.seven_day;
+          const opus = data?.seven_day_opus;
+          const sonnet = data?.seven_day_sonnet;
 
-          if (win?.utilization !== undefined && win.utilization !== null) {
-            const pct = Math.round(win.utilization); // already 0–100
+          const target =
+            win?.utilization != null
+              ? win
+              : weekly?.utilization != null
+              ? weekly
+              : opus?.utilization != null
+              ? opus
+              : sonnet?.utilization != null
+              ? sonnet
+              : null;
+
+          if (target && typeof target.utilization === 'number') {
+            const pct = Math.min(100, Math.max(0, Math.round(target.utilization)));
             return {
               detected: true,
-              message: pct >= 80 ? `Claude session at ${pct}% — approaching limit` : `Claude session: ${pct}% used`,
-              resetsIn: buildResetString(win.resets_at),
+              message: pct >= 80 ? `Claude at ${pct}% — limit approaching` : `Claude session: ${pct}% used`,
+              resetsIn: buildResetString(target.resets_at),
               percentage: pct,
               isRealQuota: true,
-            };
-          }
-          if (weekly?.utilization !== undefined && weekly.utilization !== null) {
-            const pct = Math.round(weekly.utilization);
-            return {
-              detected: true,
-              message: `Claude weekly quota: ${pct}% used`,
-              resetsIn: buildResetString(weekly.resets_at),
-              percentage: pct,
-              isRealQuota: true,
+              confidence: 'exact',
+              source: 'api',
             };
           }
         }
@@ -367,6 +372,66 @@ export default defineContentScript({
     // ---- usage tracking: a +1 jump in user messages = a sent prompt. Bigger jumps = history loading. ----
     const counts = new Map<string, number>();
     let timer: number | undefined;
+    let lastSentTime = 0;
+
+    const notifySent = () => {
+      const now = Date.now();
+      if (now - lastSentTime < 1500) return; // debounce duplicate trigger
+      lastSentTime = now;
+      const key = location.pathname;
+      browser.runtime
+        .sendMessage({
+          type: 'MSG_SENT',
+          provider,
+          model: detectModel(provider),
+          sessionId: `${provider}:${key}`,
+          title: document.title,
+        })
+        .catch((error) => {
+          console.error('[AI-CC] Background message failed:', error);
+        });
+    };
+
+    // Fast-path: listen for Enter key submission and send button click
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+          const target = e.target as HTMLElement;
+          if (
+            target &&
+            (target.id === 'prompt-textarea' ||
+              target.matches('#prompt-textarea, [contenteditable="true"], textarea, rich-textarea'))
+          ) {
+            const val =
+              target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement
+                ? target.value
+                : target.textContent || '';
+            if (val.trim()) {
+              setTimeout(notifySent, 300);
+            }
+          }
+        }
+      },
+      true,
+    );
+
+    window.addEventListener(
+      'click',
+      (e) => {
+        const btn = (e.target as HTMLElement)?.closest('button');
+        if (
+          btn &&
+          (btn.getAttribute('data-testid')?.includes('send') ||
+            btn.getAttribute('aria-label')?.toLowerCase().includes('send') ||
+            btn.id === 'send-button')
+        ) {
+          setTimeout(notifySent, 300);
+        }
+      },
+      true,
+    );
+
     const check = () => {
       const key = location.pathname;
       const n = userMessageCount(provider);
@@ -379,17 +444,7 @@ export default defineContentScript({
       }
 
       if (n > prev) {
-
-        browser.runtime.sendMessage({
-          type: 'MSG_SENT',
-          provider,
-          model: detectModel(provider),
-          sessionId: `${provider}:${key}`,
-          title: document.title,
-        })
-          .catch((error) => {
-            console.error('[AI-CC] Background message failed:', error);
-          });
+        notifySent();
       }
     };
     const schedule = () => {

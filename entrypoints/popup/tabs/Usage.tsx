@@ -167,7 +167,18 @@ export default function Usage() {
 
       {recent.length > 0 && (
         <Card className="flex flex-col gap-2">
-          <span className="text-[12px] text-white/50 font-medium">Recent sessions</span>
+          <div className="flex items-center justify-between">
+            <span className="text-[12px] text-white/50 font-medium">Recent sessions</span>
+            <button
+              type="button"
+              onClick={async () => {
+                await sessionsItem.setValue({});
+              }}
+              className="text-[11px] font-medium text-rose-400 hover:text-rose-300 transition underline underline-offset-2"
+            >
+              Clear
+            </button>
+          </div>
           {recent.map((s) => (
             <div key={s.id} className="flex items-center justify-between gap-2">
               <div className="min-w-0">

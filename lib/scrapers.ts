@@ -143,6 +143,12 @@ export function scrapeMessages(p: ProviderId): { messages: Message[]; structured
 
 export function userMessageCount(p: ProviderId): number {
   try {
+    if (p === 'chatgpt') {
+      const userEls = document.querySelectorAll(
+        '[data-message-author-role="user"], [data-testid*="user-message"], [class*="group/user-message"], article:has([data-message-author-role="user"])'
+      );
+      if (userEls.length > 0) return userEls.length;
+    }
     return SCRAPE[p]().filter((m) => m.role === 'user').length;
   } catch {
     return 0;
