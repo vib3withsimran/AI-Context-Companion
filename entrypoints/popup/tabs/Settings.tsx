@@ -20,6 +20,7 @@ export default function Settings() {
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [user, setUser] = useState<string | null>(null);
+  const [userPlan, setUserPlan] = useState<'free' | 'pro'>('free');
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [testing, setTesting] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
@@ -31,7 +32,14 @@ export default function Settings() {
   const [flash, setFlash] = useFlash();
 
   useEffect(() => {
-    supabase?.auth.getUser().then(({ data }) => setUser(data.user?.email ?? null));
+    supabase?.auth.getUser().then(async ({ data }) => {
+      const u = data.user;
+      setUser(u?.email ?? null);
+      if (u) {
+        const { data: prof } = await supabase.from('profiles').select('plan').eq('id', u.id).single();
+        if (prof?.plan === 'pro') setUserPlan('pro');
+      }
+    });
   }, []);
 
   const limit = (p: keyof typeof s.limits) => ({ ...DEFAULT_SETTINGS.limits[p], ...s.limits?.[p] });
@@ -297,6 +305,37 @@ export default function Settings() {
           onChange={(e) => setS({ ...s, showFloatingPill: e.target.checked })}
         />
       </label>
+
+      {/* Subscription & Plan Status */}
+      <Card className="flex flex-col gap-2 border border-indigo-500/30 bg-gradient-to-br from-indigo-950/40 via-purple-950/20 to-[#0e101f]">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="text-[13px] font-semibold text-white">Your Plan</span>
+            <span
+              className={`text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full ${
+                userPlan === 'pro'
+                  ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30'
+                  : 'bg-white/10 text-white/70 border border-white/10'
+              }`}
+            >
+              {userPlan === 'pro' ? '⚡ Pro Member' : 'Free Tier'}
+            </span>
+          </div>
+          <a
+            href="https://ai-context-companion.vercel.app/#pricing"
+            target="_blank"
+            rel="noreferrer"
+            className="text-[11px] font-medium text-indigo-400 hover:text-indigo-300 underline underline-offset-2 flex items-center gap-1"
+          >
+            {userPlan === 'pro' ? 'Manage' : 'Upgrade (₹79/mo)'} ↗
+          </a>
+        </div>
+        <p className="text-[11px] text-white/60 leading-relaxed">
+          {userPlan === 'pro'
+            ? 'Active: Unlimited Cloud Capsules, real-time cross-device sync & priority models unlocked.'
+            : 'Unlock unlimited cross-device sync, encrypted cloud capsules, and priority handoffs on our website.'}
+        </p>
+      </Card>
 
       {/* Cloud Account & Cross-Device Sync */}
       <Card className="flex flex-col gap-2">
