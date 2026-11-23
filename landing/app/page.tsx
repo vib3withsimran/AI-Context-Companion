@@ -655,6 +655,10 @@ export default function LandingPage() {
               Chrome Web Store →
             </a>
           </div>
+
+          <div className="mt-8 pt-6 border-t border-stone-200/60 text-center text-[11px] text-zinc-400 max-w-3xl mx-auto leading-relaxed">
+            Disclaimer: AI Context Companion is an independent productivity tool and is not affiliated with, endorsed by, or sponsored by Anthropic (Claude), OpenAI (ChatGPT), Google (Gemini), DeepSeek, or xAI (Grok). All product names, logos, and brands are property of their respective owners.
+          </div>
         </div>
       </footer>
     </div>

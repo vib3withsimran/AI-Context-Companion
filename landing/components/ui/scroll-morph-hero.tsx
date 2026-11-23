@@ -298,7 +298,7 @@ export default function IntroAnimation() {
                     className="absolute top-[8%] z-10 flex flex-col items-center justify-center text-center pointer-events-none px-4"
                 >
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200/80 mb-3 shadow-sm">
-                        🛡️ Zero Telemetry • 100% Client-Side Redaction
+                        🛡️ Client-First Architecture • 100% Prompt Privacy
                     </div>
                     <h2 className="text-3xl md:text-6xl font-black text-zinc-900 tracking-tight mb-3">
                         Never lose your AI workflow.

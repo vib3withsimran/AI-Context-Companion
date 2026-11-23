@@ -33,7 +33,7 @@ export const defaultPlans: PricingPlan[] = [
       "Client-side Secret Sanitizer (Keys, Tokens, Auth)",
       "1-Click Structured Markdown Copy",
       "Full Support for Claude, ChatGPT, Gemini & DeepSeek",
-      "100% Local In-Browser Processing (Zero Telemetry)",
+      "100% Local In-Browser Processing (Client-First Privacy)",
       "Standard Community Support",
     ],
   },

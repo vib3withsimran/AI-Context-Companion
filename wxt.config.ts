@@ -6,7 +6,7 @@ export default defineConfig({
   manifest: {
     name: 'AI Context Companion',
     description: 'Never lose your AI workflow. Improve prompts, track usage, hand off context across AI tools.',
-    permissions: ['storage', 'unlimitedStorage', 'tabs', 'clipboardWrite', 'alarms', 'cookies'],
+    permissions: ['storage', 'unlimitedStorage', 'activeTab', 'clipboardWrite', 'alarms', 'cookies'],
     host_permissions: [
       ...MATCHES,
       'https://api.groq.com/*',
