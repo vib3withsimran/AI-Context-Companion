@@ -32,11 +32,13 @@ export default function Settings() {
   const [flash, setFlash] = useFlash();
 
   useEffect(() => {
-    supabase?.auth.getUser().then(async ({ data }) => {
+    const client = supabase;
+    if (!client) return;
+    client.auth.getUser().then(async ({ data }) => {
       const u = data.user;
       setUser(u?.email ?? null);
       if (u) {
-        const { data: prof } = await supabase.from('profiles').select('plan').eq('id', u.id).single();
+        const { data: prof } = await client.from('profiles').select('plan').eq('id', u.id).single();
         if (prof?.plan === 'pro') setUserPlan('pro');
       }
     });
