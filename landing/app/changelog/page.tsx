@@ -30,16 +30,35 @@ export default function ChangelogPage() {
         </div>
 
         <div className="space-y-8">
-          {/* Release v1.0.0 */}
+          {/* Release v1.0.1 */}
           <div className="border border-stone-200 bg-white rounded-2xl p-6 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <span className="font-bold text-base text-zinc-900 flex items-center gap-2">
-                Version 1.0.0 — Launch Release
+                Version 1.0.1 — Store Approval &amp; Security Release
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                   Latest
                 </span>
               </span>
-              <span className="text-xs text-zinc-500 font-mono">November 2026</span>
+              <span className="text-xs text-zinc-500 font-mono">November 24, 2026</span>
+            </div>
+            <ul className="list-disc pl-5 space-y-1.5 text-xs text-zinc-700 leading-relaxed">
+              <li>Official Google Chrome Web Store approval and direct listing integration.</li>
+              <li>Dual-layer pre-call LLM transcript sanitization ensuring sensitive secrets never leave browser unredacted.</li>
+              <li>Expanded regex sanitizer covering Gemini (`AIza…`), Groq, GitLab, Slack, Stripe, JWTs, and database URLs.</li>
+              <li>Switched Gemini API authentication to secure `x-goog-api-key` HTTP request header.</li>
+              <li>Upgraded default BYOK model IDs to Gemini 2.0 Flash and Claude 3.5 Haiku.</li>
+              <li>Strict privacy opt-in: Sentry and PostHog are completely dormant when diagnostics are toggled off.</li>
+              <li>Timing-safe cryptographic verification for Razorpay payment webhooks with Team waitlist integration.</li>
+            </ul>
+          </div>
+
+          {/* Release v1.0.0 */}
+          <div className="border border-stone-200 bg-white/70 rounded-2xl p-6 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-base text-zinc-900 flex items-center gap-2">
+                Version 1.0.0 — Launch Release
+              </span>
+              <span className="text-xs text-zinc-500 font-mono">November 21, 2026</span>
             </div>
             <ul className="list-disc pl-5 space-y-1.5 text-xs text-zinc-700 leading-relaxed">
               <li>Full support for Claude 3.7 Sonnet, ChatGPT (GPT-4o, o1, o3-mini), Gemini 2.0 Flash, DeepSeek-V3/R1.</li>

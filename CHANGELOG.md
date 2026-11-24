@@ -7,6 +7,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.0.1] - 2026-11-24
+
+### Added
+- **Official Chrome Web Store Approval**: Approved and published live on the Chrome Web Store.
+- **Dual-Layer Secret Redaction**: Pre-call sanitization scrubbing raw transcripts client-side *before* dispatching to LLMs, followed by post-generation output scrubbing.
+- **Expanded Secret Coverage**: Added pattern matching for Google Gemini API keys (`AIza…`), Groq keys (`gsk_…`), GitLab tokens (`glpat-…`), Slack tokens (`xox…`), Stripe keys (`sk_live_…`), JWTs, and database URLs.
+- **Floating Pill All Targets**: Enabled all supported transfer targets in the in-chat floating action pill.
+- **Timing-Safe Payments**: Implemented `crypto.timingSafeEqual` in Razorpay verification with graceful waitlist flow for Team tier.
+- **Website Multi-Size Icons**: Added custom 16x16, 32x32, 48x48 `.ico` and Apple touch icon metadata.
+
+### Changed
+- **Gemini Key Header Security**: Transitioned API key transmission from URL query string parameter to secure `x-goog-api-key` HTTP header.
+- **Model ID Defaults**: Upgraded default BYOK model identifiers to `gemini-2.0-flash` and `claude-3-5-haiku-20241022`.
+- **Strict Diagnostics Opt-In**: PostHog and Sentry initialization are strictly gated behind the user diagnostics toggle; zero telemetry network calls are made if disabled.
+- **Clean Support Channel**: Consolidated support channels under official `support@aicontextcompanion.com` alias.
+
+### Fixed
+- Fixed Claude DOM input listener by using `.closest()` target detection for ProseMirror contenteditable elements.
+- Fixed `activeTab` permission resolution ensuring reliable provider detection on initial popup opening.
+- Fixed TypeScript property resolution in Handoff tab secret sanitization (`.cleanText`).
+
+---
+
 ## [1.0.0] - 2026-11-21
 
 ### Added
