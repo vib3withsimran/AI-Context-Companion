@@ -8,10 +8,10 @@ import type { Handoff, LLMProvider } from '@/lib/types';
 
 const LLM_OPTIONS: { id: LLMProvider; name: string; tag: string; defaultModel: string }[] = [
   { id: 'local', name: 'Local Heuristics', tag: '₹0 / Zero Key', defaultModel: '' },
-  { id: 'gemini', name: 'Google Gemini', tag: 'Free Tier', defaultModel: 'gemini-1.5-flash' },
+  { id: 'gemini', name: 'Google Gemini', tag: 'Free Tier', defaultModel: 'gemini-2.0-flash' },
   { id: 'groq', name: 'Groq (Llama 3.3 70B)', tag: 'Ultra-Fast', defaultModel: 'llama-3.3-70b-versatile' },
   { id: 'openai', name: 'OpenAI (GPT-4o mini)', tag: 'BYOK', defaultModel: 'gpt-4o-mini' },
-  { id: 'anthropic', name: 'Anthropic (Claude 3.5)', tag: 'BYOK', defaultModel: 'claude-3-5-haiku-latest' },
+  { id: 'anthropic', name: 'Anthropic (Claude 3.5)', tag: 'BYOK', defaultModel: 'claude-3-5-haiku-20241022' },
 ];
 
 export default function Settings() {
@@ -334,8 +334,8 @@ export default function Settings() {
         </div>
         <p className="text-[11px] text-white/60 leading-relaxed">
           {userPlan === 'pro'
-            ? 'Active: Unlimited Cloud Capsules, real-time cross-device sync & priority models unlocked.'
-            : 'Unlock unlimited cross-device sync, encrypted cloud capsules, and priority handoffs on our website.'}
+            ? 'Active: Cloud capsule backup and multi-device sync unlocked.'
+            : 'Unlock multi-device cloud backup and cross-browser handoff sync on our website.'}
         </p>
       </Card>
 
@@ -449,6 +449,27 @@ export default function Settings() {
             </p>
           </div>
         )}
+      </div>
+
+      {/* Official Legal & Privacy Links */}
+      <div className="flex items-center justify-center gap-3 pt-1 pb-1 text-[11px] text-white/40">
+        <a
+          href="https://ai-context-companion.vercel.app/privacy"
+          target="_blank"
+          rel="noreferrer"
+          className="hover:text-white/70 underline underline-offset-2"
+        >
+          Privacy Policy
+        </a>
+        <span>·</span>
+        <a
+          href="https://ai-context-companion.vercel.app/terms"
+          target="_blank"
+          rel="noreferrer"
+          className="hover:text-white/70 underline underline-offset-2"
+        >
+          Terms of Service
+        </a>
       </div>
     </div>
   );

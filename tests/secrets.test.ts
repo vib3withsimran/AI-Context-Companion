@@ -45,4 +45,20 @@ describe('Secret Sanitizer', () => {
     expect(cleanText).not.toContain('sk-ant-');
     expect(cleanText).not.toContain('ghp_');
   });
+
+  it('redacts Google API keys and Stripe secret keys', () => {
+    const input = 'Google: AIzaSyA1234567890abcdef1234567890abcdef and Stripe: sk_live_51A1234567890abcdef1234567890abcdef';
+    const { cleanText, count } = sanitizeSecrets(input);
+    expect(count).toBe(2);
+    expect(cleanText).toContain('[REDACTED_GOOGLE_KEY]');
+    expect(cleanText).toContain('[REDACTED_STRIPE_KEY]');
+  });
+
+  it('redacts email addresses', () => {
+    const input = 'Contact user at secret.dev@company.org for access credentials';
+    const { cleanText, count } = sanitizeSecrets(input);
+    expect(count).toBe(1);
+    expect(cleanText).toContain('[REDACTED_EMAIL]');
+    expect(cleanText).not.toContain('secret.dev@company.org');
+  });
 });

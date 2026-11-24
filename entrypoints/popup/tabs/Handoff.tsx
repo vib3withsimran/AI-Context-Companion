@@ -34,7 +34,7 @@ export default function Handoff() {
       const c = await askTab<Conversation>('GET_CONVERSATION');
       if (!c || !c.messages.length)
         throw new Error(
-          'No conversation found. Open a chat on Claude, ChatGPT, Gemini, or DeepSeek (reload tab once after installing).',
+          'No conversation found. Open a chat on ChatGPT, Claude, or Gemini (reload tab once after installing).',
         );
       setConv(c);
       const r = await buildHandoff(c, await getSettings(), options);
@@ -42,6 +42,9 @@ export default function Handoff() {
       setText(r.text);
       setSanitizedCount(r.sanitizedCount);
       setEngineUsed(r.providerUsed);
+      if (r.error) {
+        setFlash(`AI API key issue (${r.error.slice(0, 35)}). Switched to Local Mode.`);
+      }
       track('handoff_generated', { mode: r.mode, provider: c.provider });
     } catch (e: any) {
       setErr(e.message);

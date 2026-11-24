@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ShieldCheck,
@@ -158,9 +159,13 @@ export default function LandingPage() {
       <header className="sticky top-0 z-50 w-full glass-warm border-b border-stone-200/80 transition-all">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="size-9 rounded-xl bg-zinc-900 text-white flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
-              <Sparkles className="size-4 text-amber-400" />
-            </div>
+            <Image
+              src="/logo.png"
+              alt="AI Context Companion"
+              width={36}
+              height={36}
+              className="size-9 rounded-xl object-contain shadow-sm group-hover:scale-105 transition-transform"
+            />
             <div className="flex flex-col">
               <span className="font-bold text-sm tracking-tight text-zinc-900 flex items-center gap-1.5">
                 AI Context Companion
@@ -613,51 +618,112 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Minimalist Footer with Razorpay Mandatory Compliance Links */}
-      <footer className="border-t border-stone-200 bg-white py-12 px-4">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="flex items-center gap-2">
-            <div className="size-7 rounded-lg bg-zinc-900 text-white flex items-center justify-center">
-              <Sparkles className="size-3.5 text-amber-400" />
+      {/* Modern High-End SaaS Footer */}
+      <footer className="border-t border-stone-200/80 bg-stone-50/50 py-16 px-6 md:px-12 text-zinc-600">
+        <div className="max-w-6xl mx-auto">
+          {/* Main Footer Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-10 lg:gap-16 pb-12">
+            {/* Brand & Mission Column (5 cols) */}
+            <div className="md:col-span-5 flex flex-col items-start gap-4">
+              <Link href="/" className="flex items-center gap-3 group">
+                <Image
+                  src="/logo.png"
+                  alt="AI Context Companion"
+                  width={34}
+                  height={34}
+                  className="size-8.5 rounded-xl object-contain shadow-sm group-hover:scale-105 transition-transform"
+                />
+                <span className="font-bold text-base tracking-tight text-zinc-900">
+                  AI Context Companion
+                </span>
+              </Link>
+              <p className="text-xs leading-relaxed text-zinc-500 max-w-sm">
+                Carry context, token limits, and code diffs seamlessly across ChatGPT, Claude, and Gemini in 1 click without repetitive prompt reconstruction.
+              </p>
+              <div className="flex items-center gap-2 pt-1 text-[11px] text-zinc-500 font-medium">
+                <span className="inline-block size-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span>Client-Side Local Architecture · Verified</span>
+              </div>
             </div>
-            <span className="font-bold text-sm text-zinc-900">AI Context Companion</span>
-            <span className="text-xs text-zinc-500">© 2026. All rights reserved.</span>
+
+            {/* Links Columns (7 cols) */}
+            <div className="md:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-8">
+              {/* Column 1: Navigation */}
+              <div className="flex flex-col gap-3">
+                <span className="text-xs font-bold uppercase tracking-wider text-zinc-900">
+                  Product
+                </span>
+                <nav className="flex flex-col gap-2.5 text-xs text-zinc-500">
+                  <a href="#features" className="hover:text-zinc-900 transition-colors">
+                    Core Features
+                  </a>
+                  <a href="#compare" className="hover:text-zinc-900 transition-colors">
+                    Before &amp; After
+                  </a>
+                  <a href="#pricing" className="hover:text-zinc-900 transition-colors">
+                    Plans &amp; Pricing
+                  </a>
+                  <Link href="/changelog" className="hover:text-zinc-900 transition-colors">
+                    Release Notes
+                  </Link>
+                  <a
+                    href="https://chromewebstore.google.com"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="hover:text-zinc-900 font-medium text-amber-700 transition-colors flex items-center gap-1"
+                  >
+                    Web Store ↗
+                  </a>
+                </nav>
+              </div>
+
+              {/* Column 2: Legal & Compliance */}
+              <div className="flex flex-col gap-3">
+                <span className="text-xs font-bold uppercase tracking-wider text-zinc-900">
+                  Legal
+                </span>
+                <nav className="flex flex-col gap-2.5 text-xs text-zinc-500">
+                  <Link href="/privacy" className="hover:text-zinc-900 transition-colors">
+                    Privacy Policy
+                  </Link>
+                  <Link href="/terms" className="hover:text-zinc-900 transition-colors">
+                    Terms &amp; Conditions
+                  </Link>
+                  <Link href="/refund" className="hover:text-zinc-900 transition-colors">
+                    Refund Policy
+                  </Link>
+                </nav>
+              </div>
+
+              {/* Column 3: Contact & Support */}
+              <div className="flex flex-col gap-3">
+                <span className="text-xs font-bold uppercase tracking-wider text-zinc-900">
+                  Support
+                </span>
+                <nav className="flex flex-col gap-2.5 text-xs text-zinc-500">
+                  <Link href="/contact" className="hover:text-zinc-900 transition-colors">
+                    Contact Us
+                  </Link>
+                  <a
+                    href="mailto:mssimran54321@gmail.com"
+                    className="hover:text-zinc-900 transition-colors break-all"
+                  >
+                    mssimran54321@gmail.com
+                  </a>
+                  <span className="text-[11px] text-zinc-400 leading-normal pt-1">
+                    Grievance Officer: Simran Gupta
+                  </span>
+                </nav>
+              </div>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-5 text-xs text-zinc-500 font-medium">
-            <Link href="/privacy" className="hover:text-zinc-900 transition-colors">
-              Privacy Policy
-            </Link>
-            <Link href="/terms" className="hover:text-zinc-900 transition-colors">
-              Terms &amp; Conditions
-            </Link>
-            <Link href="/refund" className="hover:text-zinc-900 transition-colors">
-              Cancellation &amp; Refund
-            </Link>
-            <Link href="/contact" className="hover:text-zinc-900 transition-colors">
-              Contact Us
-            </Link>
-            <Link href="/changelog" className="hover:text-zinc-900 transition-colors">
-              Changelog
-            </Link>
-            <a
-              href="mailto:mssimran54321@gmail.com"
-              className="text-amber-700 font-semibold hover:underline"
-            >
-              mssimran54321@gmail.com
-            </a>
-            <a
-              href="https://chromewebstore.google.com"
-              target="_blank"
-              rel="noreferrer"
-              className="text-zinc-900 font-semibold hover:underline"
-            >
-              Chrome Web Store →
-            </a>
-          </div>
-
-          <div className="mt-8 pt-6 border-t border-stone-200/60 text-center text-[11px] text-zinc-400 max-w-3xl mx-auto leading-relaxed">
-            Disclaimer: AI Context Companion is an independent productivity tool and is not affiliated with, endorsed by, or sponsored by Anthropic (Claude), OpenAI (ChatGPT), Google (Gemini), DeepSeek, or xAI (Grok). All product names, logos, and brands are property of their respective owners.
+          {/* Bottom Divider & Disclaimer */}
+          <div className="border-t border-stone-200/80 pt-8 flex flex-col md:flex-row items-center justify-between gap-4 text-xs text-zinc-400">
+            <p>© 2026 AI Context Companion. All rights reserved.</p>
+            <p className="text-[11px] text-center md:text-right max-w-xl text-zinc-400/90 leading-relaxed">
+              Disclaimer: AI Context Companion is an independent tool and is not affiliated with, endorsed by, or sponsored by Anthropic, OpenAI, Google, DeepSeek, or any other mentioned provider.
+            </p>
           </div>
         </div>
       </footer>

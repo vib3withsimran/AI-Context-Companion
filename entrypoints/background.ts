@@ -229,7 +229,12 @@ export default defineBackground(() => {
   });
 
   browser.runtime.onStartup.addListener(updateBadge);
-  browser.runtime.onInstalled.addListener(updateBadge);
+  browser.runtime.onInstalled.addListener((details) => {
+    updateBadge();
+    if (details?.reason === 'install') {
+      browser.tabs.create({ url: 'https://ai-context-companion.vercel.app/' });
+    }
+  });
   browser.alarms?.create?.('badge', { periodInMinutes: 5 });
   browser.alarms?.onAlarm.addListener(updateBadge);
 });

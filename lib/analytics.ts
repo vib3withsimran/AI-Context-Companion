@@ -4,7 +4,9 @@ import { distinctIdItem, getSettings } from './storage';
 
 const KEY = import.meta.env.VITE_POSTHOG_KEY;
 
-export function initMonitoring() {
+export async function initMonitoring() {
+  const s = await getSettings();
+  if (!s.analytics) return;
   const dsn = import.meta.env.VITE_SENTRY_DSN;
   if (dsn) Sentry.init({ dsn, sendDefaultPii: false, tracesSampleRate: 0 });
 }

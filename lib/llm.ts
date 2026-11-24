@@ -3,17 +3,20 @@ import type { LLMProvider, Settings } from './types';
 // ---------------- Google Gemini API ----------------
 export async function completeGemini(
   apiKey: string,
-  model = 'gemini-1.5-flash',
+  model = 'gemini-2.0-flash',
   system: string,
   user: string,
   maxTokens = 1500,
 ): Promise<string> {
-  const targetModel = model || 'gemini-1.5-flash';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${apiKey}`;
+  const targetModel = model || 'gemini-2.0-flash';
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent`;
 
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: {
+      'content-type': 'application/json',
+      'x-goog-api-key': apiKey,
+    },
     body: JSON.stringify({
       system_instruction: {
         parts: [{ text: system }],
@@ -119,12 +122,12 @@ export async function completeGroq(
 // ---------------- Anthropic API ----------------
 export async function completeAnthropic(
   apiKey: string,
-  model = 'claude-3-5-haiku-latest',
+  model = 'claude-3-5-haiku-20241022',
   system: string,
   user: string,
   maxTokens = 1500,
 ): Promise<string> {
-  const targetModel = model || 'claude-3-5-haiku-latest';
+  const targetModel = model || 'claude-3-5-haiku-20241022';
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -164,7 +167,7 @@ export async function completeWithSettings(
   const provider = settings.llmProvider;
 
   if (provider === 'gemini' && settings.geminiKey) {
-    const text = await completeGemini(settings.geminiKey, settings.model || 'gemini-1.5-flash', system, user, maxTokens);
+    const text = await completeGemini(settings.geminiKey, settings.model || 'gemini-2.0-flash', system, user, maxTokens);
     return { text, mode: 'ai', providerUsed: 'Gemini' };
   }
 
@@ -179,7 +182,7 @@ export async function completeWithSettings(
   }
 
   if (provider === 'anthropic' && settings.anthropicKey) {
-    const text = await completeAnthropic(settings.anthropicKey, settings.model || 'claude-3-5-haiku-latest', system, user, maxTokens);
+    const text = await completeAnthropic(settings.anthropicKey, settings.model || 'claude-3-5-haiku-20241022', system, user, maxTokens);
     return { text, mode: 'ai', providerUsed: 'Anthropic' };
   }
 
@@ -195,7 +198,7 @@ export async function testKeyConnection(
   if (!key) return { ok: false, message: 'Please enter an API key.' };
   try {
     if (provider === 'gemini') {
-      const res = await completeGemini(key, model || 'gemini-1.5-flash', 'Respond with OK', 'Test connection', 20);
+      const res = await completeGemini(key, model || 'gemini-2.0-flash', 'Respond with OK', 'Test connection', 20);
       return { ok: true, message: `Connected to Gemini (${res.slice(0, 20)})` };
     }
     if (provider === 'openai') {
@@ -207,7 +210,7 @@ export async function testKeyConnection(
       return { ok: true, message: `Connected to Groq (${res.slice(0, 20)})` };
     }
     if (provider === 'anthropic') {
-      const res = await completeAnthropic(key, model || 'claude-3-5-haiku-latest', 'Respond with OK', 'Test connection', 20);
+      const res = await completeAnthropic(key, model || 'claude-3-5-haiku-20241022', 'Respond with OK', 'Test connection', 20);
       return { ok: true, message: `Connected to Anthropic (${res.slice(0, 20)})` };
     }
   } catch (e: any) {

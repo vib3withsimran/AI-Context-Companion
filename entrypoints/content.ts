@@ -335,7 +335,11 @@ function mountFloatingPill(provider: ProviderId) {
     toast('Context Capsule copied to clipboard!');
   });
 
-  const targets = PROVIDER_IDS.filter((p) => p !== provider).slice(0, 4);
+  const primary: ProviderId[] = ['chatgpt', 'claude', 'gemini'];
+  const targets = [
+    ...primary.filter((p) => p !== provider),
+    ...PROVIDER_IDS.filter((p) => p !== provider && !primary.includes(p)),
+  ].slice(0, 4);
   targets.forEach((to) => {
     const btn = document.createElement('button');
     btn.className = 'target-btn';
@@ -398,15 +402,14 @@ export default defineContentScript({
       (e) => {
         if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
           const target = e.target as HTMLElement;
-          if (
-            target &&
-            (target.id === 'prompt-textarea' ||
-              target.matches('#prompt-textarea, [contenteditable="true"], textarea, rich-textarea'))
-          ) {
+          const input = target?.closest(
+            '#prompt-textarea, [contenteditable="true"], textarea, rich-textarea, .ProseMirror',
+          );
+          if (input) {
             const val =
-              target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement
-                ? target.value
-                : target.textContent || '';
+              input instanceof HTMLTextAreaElement || input instanceof HTMLInputElement
+                ? input.value
+                : input.textContent || '';
             if (val.trim()) {
               setTimeout(notifySent, 300);
             }
@@ -424,7 +427,8 @@ export default defineContentScript({
           btn &&
           (btn.getAttribute('data-testid')?.includes('send') ||
             btn.getAttribute('aria-label')?.toLowerCase().includes('send') ||
-            btn.id === 'send-button')
+            btn.id === 'send-button' ||
+            btn.closest('[class*="input"], fieldset, form'))
         ) {
           setTimeout(notifySent, 300);
         }

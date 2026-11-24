@@ -149,6 +149,12 @@ export function userMessageCount(p: ProviderId): number {
       );
       if (userEls.length > 0) return userEls.length;
     }
+    if (p === 'claude') {
+      const userEls = document.querySelectorAll(
+        '[data-testid="user-message"], .font-user-message, [class*="user-message"], [data-testid*="user"]'
+      );
+      if (userEls.length > 0) return userEls.length;
+    }
     return SCRAPE[p]().filter((m) => m.role === 'user').length;
   } catch {
     return 0;
@@ -191,6 +197,8 @@ export function detectLimitWarning(p: ProviderId): LimitWarning | null {
           resetsIn: resetAt ? `Resets at ${resetAt}` : null,
           percentage: pct,
           isRealQuota: true,
+          confidence: 'observed',
+          source: 'banner',
         };
       }
 
@@ -204,6 +212,8 @@ export function detectLimitWarning(p: ProviderId): LimitWarning | null {
           resetsIn: limitReachedMatch[1] ? `Resets at ${limitReachedMatch[1].trim()}` : null,
           percentage: 100,
           isRealQuota: true,
+          confidence: 'observed',
+          source: 'banner',
         };
       }
 
@@ -217,6 +227,8 @@ export function detectLimitWarning(p: ProviderId): LimitWarning | null {
           resetsIn: outOfMessagesMatch[1] ? `Resets at ${outOfMessagesMatch[1].trim()}` : null,
           percentage: 100,
           isRealQuota: true,
+          confidence: 'observed',
+          source: 'banner',
         };
       }
 
@@ -230,6 +242,8 @@ export function detectLimitWarning(p: ProviderId): LimitWarning | null {
           message: (banner.textContent || 'Claude limit warning').slice(0, 100).trim(),
           percentage: 90,
           isRealQuota: true,
+          confidence: 'observed',
+          source: 'banner',
         };
       }
     }
@@ -245,6 +259,8 @@ export function detectLimitWarning(p: ProviderId): LimitWarning | null {
           resetsIn: gptMatch[2] ? `Resets after ${gptMatch[2].trim()}` : null,
           percentage: 100,
           isRealQuota: true,
+          confidence: 'observed',
+          source: 'banner',
         };
       }
 
@@ -258,6 +274,8 @@ export function detectLimitWarning(p: ProviderId): LimitWarning | null {
           resetsIn: `Resets at ${gptFallback[1].trim()}`,
           percentage: 100,
           isRealQuota: true,
+          confidence: 'observed',
+          source: 'banner',
         };
       }
 
@@ -270,6 +288,8 @@ export function detectLimitWarning(p: ProviderId): LimitWarning | null {
           message: (errorTurn.textContent || 'ChatGPT limit reached').slice(0, 100).trim(),
           percentage: 100,
           isRealQuota: true,
+          confidence: 'observed',
+          source: 'banner',
         };
       }
 
@@ -281,6 +301,8 @@ export function detectLimitWarning(p: ProviderId): LimitWarning | null {
           message: gptTextarea.placeholder.slice(0, 100).trim(),
           percentage: 100,
           isRealQuota: true,
+          confidence: 'observed',
+          source: 'banner',
         };
       }
     }
@@ -293,12 +315,16 @@ export function detectLimitWarning(p: ProviderId): LimitWarning | null {
         return {
           detected: true,
           message: (alert.textContent || 'Gemini rate limit reached').slice(0, 100).trim(),
+          confidence: 'observed',
+          source: 'banner',
         };
       }
       if (bodyText.match(/(?:you've|you have)\s+reached (?:your|the) (?:limit|rate limit)/i)) {
         return {
           detected: true,
           message: 'Gemini rate limit reached',
+          confidence: 'observed',
+          source: 'banner',
         };
       }
     }
@@ -308,6 +334,8 @@ export function detectLimitWarning(p: ProviderId): LimitWarning | null {
         return {
           detected: true,
           message: 'DeepSeek server busy / limit reached',
+          confidence: 'observed',
+          source: 'banner',
         };
       }
     }

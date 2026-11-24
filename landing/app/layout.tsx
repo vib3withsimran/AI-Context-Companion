@@ -6,6 +6,16 @@ import { Analytics } from '@vercel/analytics/react';
 export const metadata: Metadata = {
   title: 'AI Context Companion: never lose your AI workflow',
   description: 'Improve prompts, track usage limits, and carry your context between ChatGPT, Claude, Gemini and more.',
+  icons: {
+    icon: [
+      { url: '/icon.png', type: 'image/png' },
+      { url: '/favicon.ico', sizes: 'any' },
+    ],
+    apple: [
+      { url: '/apple-icon.png', sizes: '180x180', type: 'image/png' },
+    ],
+    shortcut: '/favicon.ico',
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

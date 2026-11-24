@@ -46,10 +46,16 @@ export function sanitizeSecrets(text: string): { cleanText: string; count: numbe
     [/-----BEGIN [A-Z ]+ PRIVATE KEY-----[\s\S]*?-----END [A-Z ]+ PRIVATE KEY-----/g, '[REDACTED_PRIVATE_KEY]'],
     [/sk-ant-[a-zA-Z0-9_-]{20,}/g, '[REDACTED_ANTHROPIC_KEY]'],
     [/sk-(?:proj-)?[a-zA-Z0-9_-]{20,}/g, '[REDACTED_OPENAI_KEY]'],
+    [/AIza[0-9A-Za-z-_]{35}/g, '[REDACTED_GOOGLE_KEY]'],
     [/gh[pousr]_[a-zA-Z0-9]{36,}/g, '[REDACTED_GITHUB_TOKEN]'],
     [/AKIA[0-9A-Z]{16}/g, '[REDACTED_AWS_KEY]'],
+    [/xox[baprs]-[0-9a-zA-Z]{10,48}/g, '[REDACTED_SLACK_TOKEN]'],
+    [/(?:sk|rk)_(?:live|test)_[0-9a-zA-Z]{24,}/g, '[REDACTED_STRIPE_KEY]'],
+    [/ey[A-Za-z0-9-_=]+\.[A-Za-z0-9-_=]+\.?[A-Za-z0-9-_.+/=]*/g, '[REDACTED_JWT]'],
     [/Bearer\s+[a-zA-Z0-9_.-]{24,}/gi, 'Bearer [REDACTED_TOKEN]'],
     [/(postgres(?:ql)?|mysql|mongodb(?:\+srv)?):\/\/([^:\s]+):([^@\s]+)@/gi, '$1://$2:[REDACTED_PASSWORD]@'],
+    [/(?<=(?:password|passwd|secret|api_key|access_token|private_key)\s*[:=]\s*['"]?)(?!\[REDACTED_)[^\s'"]{6,}(?=['"]?)/gi, '[REDACTED_SECRET]'],
+    [/[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+/g, '[REDACTED_EMAIL]'],
   ];
 
   for (const [re, rep] of patterns) {
@@ -162,30 +168,49 @@ export async function buildHandoff(
   c: Conversation,
   settings: Settings,
   opts: CapsuleOptions = DEFAULT_CAPSULE_OPTIONS,
-): Promise<{ text: string; mode: 'ai' | 'local'; sanitizedCount: number; sections: HandoffSections; providerUsed: string }> {
+): Promise<{ text: string; mode: 'ai' | 'local'; sanitizedCount: number; sections: HandoffSections; providerUsed: string; error?: string }> {
   const sections = extractHandoffSections(c);
+  let apiError: string | undefined;
 
   if (settings.llmProvider !== 'local') {
-    const transcript = c.messages
+    const rawTranscript = c.messages
       .map((m) => `${m.role.toUpperCase()}:\n${m.text}`)
       .join('\n\n---\n\n')
       .slice(-60000);
+
+    // CRITICAL: Sanitize secrets from input transcript BEFORE sending to external LLM
+    const { cleanText: sanitizedTranscript, count: inputSanitizedCount } = sanitizeSecrets(rawTranscript);
+
     try {
       const res = await completeWithSettings(
         settings,
         SYSTEM,
-        `Source: ${PROVIDERS[c.provider].name}\n\n${transcript}`,
+        `Source: ${PROVIDERS[c.provider].name}\n\n${sanitizedTranscript}`,
         2500,
       );
       if (res.text) {
-        const { cleanText, count } = sanitizeSecrets(res.text);
-        return { text: cleanText, mode: 'ai', sanitizedCount: count, sections, providerUsed: res.providerUsed };
+        // Double-layer defense: sanitize model output as well
+        const { cleanText, count: outputSanitizedCount } = sanitizeSecrets(res.text);
+        return {
+          text: cleanText,
+          mode: 'ai',
+          sanitizedCount: inputSanitizedCount + outputSanitizedCount,
+          sections,
+          providerUsed: res.providerUsed,
+        };
       }
-    } catch {
-      /* fallback to local heuristics if API fails */
+    } catch (e: any) {
+      apiError = e.message || 'API request failed';
     }
   }
 
   const { text, sanitizedCount } = renderCapsule(sections, opts);
-  return { text, mode: 'local', sanitizedCount, sections, providerUsed: 'Local Heuristics' };
+  return {
+    text,
+    mode: 'local',
+    sanitizedCount,
+    sections,
+    providerUsed: apiError ? `Local Heuristics (API Fallback)` : 'Local Heuristics',
+    error: apiError,
+  };
 }

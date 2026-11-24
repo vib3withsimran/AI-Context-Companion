@@ -9,7 +9,7 @@ export const DEFAULT_SETTINGS: Settings = {
   openaiKey: '',
   anthropicKey: '',
   groqKey: '',
-  model: 'gemini-1.5-flash',
+  model: 'gemini-2.0-flash',
   analytics: true,
   showFloatingPill: true,
   limits: {

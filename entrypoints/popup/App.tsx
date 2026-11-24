@@ -19,7 +19,7 @@ export default function App() {
     <div className="flex h-[580px] w-[380px] max-h-[580px] flex-col p-3.5 gap-2.5 overflow-hidden box-border">
       <header className="flex items-center justify-between shrink-0">
         <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-full bg-gradient-to-br from-amber-400 to-indigo-400" />
+          <img src="/icon/32.png" alt="Logo" className="size-5 rounded-md object-contain" />
           <h1 className="text-[14px] font-semibold tracking-tight">Context Companion</h1>
         </div>
         <button
