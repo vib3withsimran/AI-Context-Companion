@@ -307,12 +307,26 @@ export default function IntroAnimation() {
                         Built for developers, engineers, and power users who jump between Claude, ChatGPT, Gemini, and DeepSeek without losing context or hitting blind rate limits.
                     </p>
                     <div className="pointer-events-auto flex items-center gap-3">
-                        <a
-                            href="https://chromewebstore.google.com"
-                            className="inline-flex items-center justify-center rounded-xl bg-zinc-900 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800 transition-all"
-                        >
-                            Add to Chrome — Free
-                        </a>
+                        {process.env.NEXT_PUBLIC_CHROME_STORE_URL ? (
+                            <a
+                                href={process.env.NEXT_PUBLIC_CHROME_STORE_URL}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center justify-center rounded-xl bg-zinc-900 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800 transition-all"
+                            >
+                                Add to Chrome — Free
+                            </a>
+                        ) : (
+                            <a
+                                href="#pricing"
+                                className="inline-flex items-center justify-center gap-2 rounded-xl bg-zinc-900 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800 transition-all cursor-pointer"
+                            >
+                                <span>Add to Chrome</span>
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-400 text-zinc-950">
+                                    Coming Soon
+                                </span>
+                            </a>
+                        )}
                         <a
                             href="#features"
                             className="inline-flex items-center justify-center rounded-xl border border-stone-300 bg-white/80 backdrop-blur-sm px-6 py-3 text-sm font-semibold text-zinc-800 shadow-sm hover:bg-stone-50 transition-all"

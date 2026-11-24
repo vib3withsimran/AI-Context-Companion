@@ -25,8 +25,8 @@ export const defaultPlans: PricingPlan[] = [
     price: 0,
     period: "forever",
     description: "100% local, privacy-first context handoff & prompt engine. Zero setup required.",
-    buttonText: "Add to Chrome — Free",
-    href: "https://chromewebstore.google.com",
+    buttonText: "Coming Soon (Under Review)",
+    href: "#pricing",
     isPopular: false,
     features: [
       "Unlimited 1-Click Context Capsules across all models",
@@ -111,6 +111,17 @@ export function Pricing({
   };
 
   const handlePlanClick = (plan: PricingPlan, e: React.MouseEvent) => {
+    if (plan.name === "Starter") {
+      e.preventDefault();
+      const storeUrl = process.env.NEXT_PUBLIC_CHROME_STORE_URL;
+      if (storeUrl) {
+        window.open(storeUrl, "_blank");
+      } else {
+        const el = document.getElementById("review-banner") || document.getElementById("features");
+        el?.scrollIntoView({ behavior: "smooth" });
+      }
+      return;
+    }
     if (plan.name === "Team / Studio") {
       e.preventDefault();
       setSelectedPlan(plan);

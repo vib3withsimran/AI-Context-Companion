@@ -153,8 +153,20 @@ export default function LandingPage() {
     setTimeout(() => setCopiedSnippet(false), 2000);
   };
 
+  const storeUrl = process.env.NEXT_PUBLIC_CHROME_STORE_URL;
+
   return (
     <div className="relative min-h-screen bg-[#FAFAF8] text-zinc-900 selection:bg-amber-100 selection:text-amber-900 font-sans">
+      {/* Notice Banner: Chrome Web Store Review in Progress */}
+      {!storeUrl && (
+        <div id="review-banner" className="bg-amber-500/10 border-b border-amber-500/20 text-amber-950 text-xs py-2 px-4 text-center font-medium flex items-center justify-center gap-2">
+          <span className="size-2 rounded-full bg-amber-500 animate-pulse" />
+          <span>
+            <strong>Chrome Web Store Review in Progress:</strong> v1.0.0 is currently under review by Google. Direct 1-click install will be active here immediately upon approval.
+          </span>
+        </div>
+      )}
+
       {/* 1. Sticky Glass Navbar */}
       <header className="sticky top-0 z-50 w-full glass-warm border-b border-stone-200/80 transition-all">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
@@ -187,15 +199,27 @@ export default function LandingPage() {
           </nav>
 
           <div className="flex items-center gap-3">
-            <a
-              href="https://chromewebstore.google.com"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-zinc-800 transition-all"
-            >
-              Add to Chrome
-              <ExternalLink className="size-3 opacity-70" />
-            </a>
+            {storeUrl ? (
+              <a
+                href={storeUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-zinc-800 transition-all"
+              >
+                Add to Chrome
+                <ExternalLink className="size-3 opacity-70" />
+              </a>
+            ) : (
+              <a
+                href="#review-banner"
+                className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-zinc-800 transition-all"
+              >
+                <span>Add to Chrome</span>
+                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-amber-400 text-zinc-950">
+                  Coming Soon
+                </span>
+              </a>
+            )}
           </div>
         </div>
       </header>
@@ -666,14 +690,23 @@ export default function LandingPage() {
                   <Link href="/changelog" className="hover:text-zinc-900 transition-colors">
                     Release Notes
                   </Link>
-                  <a
-                    href="https://chromewebstore.google.com"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="hover:text-zinc-900 font-medium text-amber-700 transition-colors flex items-center gap-1"
-                  >
-                    Web Store ↗
-                  </a>
+                  {storeUrl ? (
+                    <a
+                      href={storeUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="hover:text-zinc-900 font-medium text-amber-700 transition-colors flex items-center gap-1"
+                    >
+                      Web Store ↗
+                    </a>
+                  ) : (
+                    <span className="text-zinc-500 font-medium flex items-center gap-1.5">
+                      Chrome Web Store
+                      <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-200 font-bold">
+                        Coming Soon
+                      </span>
+                    </span>
+                  )}
                 </nav>
               </div>
 
