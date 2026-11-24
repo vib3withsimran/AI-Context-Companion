@@ -1,11 +1,13 @@
 import React from "react";
 import Link from "next/link";
-import { ArrowLeft, ShieldCheck, Database, KeyRound, Cpu, EyeOff, FileText } from "lucide-react";
+import { ArrowLeft, ShieldCheck, Database, KeyRound, Cpu, EyeOff, FileText, Lock } from "lucide-react";
 
 export const metadata = {
   title: "Privacy Policy & Data Disclosure — AI Context Companion",
-  description: "Complete, transparent data flow and privacy disclosure for AI Context Companion.",
+  description: "Complete, transparent data flow and privacy disclosure for AI Context Companion in compliance with Chrome Web Store policies.",
 };
+
+const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@aicontextcompanion.com";
 
 export default function PrivacyPage() {
   return (
@@ -26,7 +28,7 @@ export default function PrivacyPage() {
           <h1 className="text-3xl font-extrabold tracking-tight text-zinc-900">
             Privacy Policy &amp; Data Disclosure
           </h1>
-          <p className="text-xs text-zinc-500">Last updated: November 2026</p>
+          <p className="text-xs text-zinc-500">Last updated: November 24, 2026</p>
         </div>
 
         <div className="space-y-6 text-sm text-zinc-700 leading-relaxed">
@@ -51,7 +53,10 @@ export default function PrivacyPage() {
               2. Client-Side Secret Sanitization
             </h2>
             <p>
-              Before any Context Capsule is saved or copied, our local regex sanitization engine inspects the text for API keys, personal access tokens, and bearer credentials (including OpenAI, Anthropic, GitHub, AWS, and generic JWTs) and replaces them with redacted placeholders. Your unredacted secret keys are never copied or synchronized.
+              Before any Context Capsule is saved, copied, or transferred, our local regex sanitization engine inspects the text for API keys, personal access tokens, and bearer credentials (including Google Gemini, OpenAI, Anthropic, Groq, GitHub, GitLab, Slack, Stripe, AWS, JWTs, and database URLs) and replaces them with redacted placeholders.
+            </p>
+            <p className="text-xs text-zinc-600">
+              When Bring-Your-Own-Key (BYOK) AI mode is used, the raw transcript is scrubbed on your device <em>prior to dispatching</em> to third-party model APIs, and the generated response is scrubbed a second time before display.
             </p>
           </section>
 
@@ -68,28 +73,35 @@ export default function PrivacyPage() {
               <div className="p-3.5 rounded-xl bg-white border border-stone-200 text-xs space-y-1">
                 <strong className="text-zinc-900 block font-semibold">A. Bring-Your-Own-Key (BYOK) AI Synthesis (Optional)</strong>
                 <p className="text-zinc-600">
-                  If you choose to use background AI capsule synthesis, your browser dispatches your prompt directly to the provider you configured (Groq, Google Gemini, Anthropic Claude, or OpenAI). Your API keys are stored solely in your local browser sandbox and are never transmitted to our backend.
+                  If you configure your own API key (Groq, Google Gemini, Anthropic Claude, or OpenAI), requests are dispatched directly from your browser to the official provider endpoint over encrypted HTTPS. Keys are stored solely in your local browser profile and never sent to our backend.
                 </p>
               </div>
 
               <div className="p-3.5 rounded-xl bg-white border border-stone-200 text-xs space-y-1">
-                <strong className="text-zinc-900 block font-semibold">B. Cloud Sync (Optional Pro / Team Feature)</strong>
+                <strong className="text-zinc-900 block font-semibold">B. Cloud Backup &amp; Sync (Optional Supabase Account)</strong>
                 <p className="text-zinc-600">
-                  If you explicitly opt into Cloud Sync by logging into a Pro or Team account, your Context Capsules are synchronized to our cloud database (Supabase). This database is strictly guarded by Row Level Security (RLS) policies where only your authenticated UID (`auth.uid() = user_id`) can query or modify your capsules.
+                  If you voluntarily authenticate with Supabase, your capsules are saved in private PostgreSQL tables protected by Row Level Security (RLS) where only your authenticated user ID (`auth.uid() = user_id`) can query or modify your records.
                 </p>
               </div>
 
               <div className="p-3.5 rounded-xl bg-white border border-stone-200 text-xs space-y-1">
-                <strong className="text-zinc-900 block font-semibold">C. Anonymous Feature Events &amp; Crash Diagnostics</strong>
+                <strong className="text-zinc-900 block font-semibold">C. Anonymous Diagnostics (Strictly Opt-In)</strong>
                 <p className="text-zinc-600">
-                  To understand which features users find most valuable (e.g., in-chat pill clicks vs. radar views) and to fix browser runtime bugs, the extension can record anonymous, content-free event counts (via PostHog) and error traces (via Sentry). No chat text, prompt content, or user identities are ever attached to these diagnostics. You can disable this at any time in the extension Settings tab.
+                  To understand aggregate feature adoption and fix browser runtime errors, the extension supports anonymous event counts (via PostHog) and crash traces (via Sentry). This is strictly gated behind the <em>&quot;Share anonymous usage diagnostics (never chats)&quot;</em> toggle in Settings. If turned off, zero diagnostic network requests are made. No chat text, prompts, or user identities are ever collected.
                 </p>
               </div>
 
               <div className="p-3.5 rounded-xl bg-white border border-stone-200 text-xs space-y-1">
                 <strong className="text-zinc-900 block font-semibold">D. Rate Limit &amp; Quota Telemetry</strong>
                 <p className="text-zinc-600">
-                  For Claude.ai, the extension reads the session organization identifier to query remaining 5-hour quota statistics directly from Claude&apos;s own endpoint. For ChatGPT and Gemini, turn counts are estimated using local DOM observers and exponential moving average calculations without remote calls.
+                  For Claude.ai, the extension reads your session organization identifier to query remaining 5-hour quota statistics directly from Claude&apos;s own endpoint. For ChatGPT and Gemini, turn counts are estimated using local DOM observers and exponential moving average calculations without remote calls.
+                </p>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-white border border-stone-200 text-xs space-y-1">
+                <strong className="text-zinc-900 block font-semibold">E. Website Services (Payments &amp; Contact)</strong>
+                <p className="text-zinc-600">
+                  On our marketing website, Razorpay handles payment processing for optional pass upgrades, Web3Forms processes support inquiries submitted via the contact form, and Vercel Analytics records privacy-friendly traffic metrics.
                 </p>
               </div>
             </div>
@@ -102,8 +114,8 @@ export default function PrivacyPage() {
               4. Browser Permissions &amp; Why We Need Them
             </h2>
             <ul className="list-disc pl-5 space-y-1 text-xs text-zinc-600">
-              <li><strong>storage &amp; unlimitedStorage:</strong> Storing local user preferences, custom instructions, and offline capsules on your machine.</li>
-              <li><strong>activeTab:</strong> Enabling the in-chat floating action pill and shortcut (`Alt+H`) to extract context from your currently active tab only upon user action.</li>
+              <li><strong>activeTab:</strong> Enabling the in-chat floating action pill and shortcut (`Alt+H`) to extract context from your currently active tab only upon user action. We do not request broad browsing history (`tabs`).</li>
+              <li><strong>storage:</strong> Storing local user preferences, custom instructions, and offline capsules on your machine (`chrome.storage.local`).</li>
               <li><strong>clipboardWrite:</strong> Allowing 1-click copying of sanitized Context Capsules to your system clipboard.</li>
               <li><strong>alarms:</strong> Refreshing quota countdown indicators and session timers in the background.</li>
               <li><strong>cookies:</strong> Reading your active organization ID on `claude.ai` to query remaining 5-hour quota reset times.</li>
@@ -113,24 +125,38 @@ export default function PrivacyPage() {
           {/* Section 5 */}
           <section className="space-y-2">
             <h2 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
+              <Lock className="size-4 text-zinc-800" />
+              5. Chrome Web Store Compliance Warranties
+            </h2>
+            <ul className="list-disc pl-5 space-y-1 text-xs text-zinc-600">
+              <li>We do not sell, rent, monetize, or trade user data to third parties, data brokers, or advertising exchanges.</li>
+              <li>We do not use or transfer user data for serving personalized, contextual, or behavioral advertisements.</li>
+              <li>We do not use or transfer user data for determining creditworthiness, lending eligibility, or financial profiling.</li>
+            </ul>
+          </section>
+
+          {/* Section 6 */}
+          <section className="space-y-2">
+            <h2 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
               <FileText className="size-4 text-zinc-800" />
-              5. Third-Party Platform Trademarks
+              6. Third-Party Platform Trademarks
             </h2>
             <p className="text-xs text-zinc-600">
               AI Context Companion is an independent productivity extension. We are not affiliated with, endorsed by, or sponsored by Anthropic (Claude), OpenAI (ChatGPT), Google (Gemini), DeepSeek, or any other frontier model provider. All brand names and trademarks belong to their respective holders.
             </p>
           </section>
 
-          {/* Section 6 */}
+          {/* Section 7 */}
           <section className="space-y-2 border-t border-stone-200 pt-4">
-            <h2 className="text-lg font-bold text-zinc-900">6. Privacy Inquiries &amp; Contact</h2>
+            <h2 className="text-lg font-bold text-zinc-900">7. Privacy Inquiries &amp; Grievance Officer</h2>
             <p className="text-xs text-zinc-600">
               If you have any questions or concerns regarding our privacy practices or your data, please contact our designated Grievance Officer:
             </p>
             <div className="p-4 rounded-xl bg-stone-100 border border-stone-200 text-xs font-mono text-zinc-800 space-y-1">
               <div>Developer: <span className="font-semibold text-zinc-900">Simran Gupta (AI Context Companion)</span></div>
-              <div>Privacy &amp; Support Email: <a href="mailto:mssimran54321@gmail.com" className="text-amber-700 font-semibold underline">mssimran54321@gmail.com</a></div>
+              <div>Privacy &amp; Support Email: <a href={`mailto:${SUPPORT_EMAIL}`} className="text-amber-700 font-semibold underline">{SUPPORT_EMAIL}</a></div>
               <div>Location: <span className="text-zinc-600">India</span></div>
+              <div>Response SLA: <span className="text-zinc-600">Within 24–48 business hours</span></div>
             </div>
           </section>
         </div>

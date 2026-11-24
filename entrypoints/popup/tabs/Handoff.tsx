@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Btn, Card, Muted, useFlash, useItem } from '../ui';
 import { askTab } from '@/lib/tab';
 import { getSettings, handoffsItem, pendingItem } from '@/lib/storage';
-import { buildHandoff, renderCapsule, type HandoffSections } from '@/lib/handoff';
+import { buildHandoff, renderCapsule, sanitizeSecrets, type HandoffSections } from '@/lib/handoff';
 import { PROVIDERS, PROVIDER_IDS } from '@/lib/providers';
 import { formatTokenCount, estimateConversationTokens } from '@/lib/tokens';
 import { browser } from '#imports';
@@ -34,7 +34,7 @@ export default function Handoff() {
       const c = await askTab<Conversation>('GET_CONVERSATION');
       if (!c || !c.messages.length)
         throw new Error(
-          'No conversation found. Open a chat on ChatGPT, Claude, or Gemini (reload tab once after installing).',
+          'No conversation found. Open a chat on ChatGPT, Claude, Gemini, DeepSeek, Perplexity, or Grok (reload tab once after installing).',
         );
       setConv(c);
       const r = await buildHandoff(c, await getSettings(), options);
@@ -60,17 +60,19 @@ export default function Handoff() {
     const r = renderCapsule(sections, nextOpts);
     setText(r.text);
     setSanitizedCount(r.sanitizedCount);
+    setEngineUsed((prev) => (prev.includes('AI') ? `${prev} (Modules Reconfigured)` : 'Local Heuristics'));
   };
 
   const save = async () => {
-    const title = text.split('\n')[0].replace(/^#\s*(Context handoff:)?\s*/i, '') || 'Handoff';
+    const clean = sanitizeSecrets(text).text;
+    const title = clean.split('\n')[0].replace(/^#\s*(Context handoff:)?\s*/i, '') || 'Handoff';
     await setHistory(
       [
         {
           id: crypto.randomUUID(),
           title,
           provider: conv?.provider ?? null,
-          content: text,
+          content: clean,
           createdAt: Date.now(),
         },
         ...history,
@@ -80,9 +82,10 @@ export default function Handoff() {
   };
 
   const downloadMarkdown = () => {
-    const title = text.split('\n')[0].replace(/^#\s*(Context handoff:)?\s*/i, '') || 'handoff';
+    const clean = sanitizeSecrets(text).text;
+    const title = clean.split('\n')[0].replace(/^#\s*(Context handoff:)?\s*/i, '') || 'handoff';
     const filename = `${title.toLowerCase().replace(/[^a-z0-9_-]+/g, '-')}.md`;
-    const blob = new Blob([text], { type: 'text/markdown;charset=utf-8' });
+    const blob = new Blob([clean], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -93,8 +96,9 @@ export default function Handoff() {
   };
 
   const transfer = async (to: ProviderId) => {
-    await pendingItem.setValue({ provider: to, text, expires: Date.now() + 120_000 });
-    await navigator.clipboard.writeText(text).catch(() => {});
+    const clean = sanitizeSecrets(text).text;
+    await pendingItem.setValue({ provider: to, text: clean, expires: Date.now() + 120_000 });
+    await navigator.clipboard.writeText(clean).catch(() => {});
     await browser.tabs.create({ url: PROVIDERS[to].newUrl });
     track('handoff_transferred', { to });
   };
@@ -178,7 +182,8 @@ export default function Handoff() {
             <Btn
               className="flex-1"
               onClick={async () => {
-                await navigator.clipboard.writeText(text);
+                const clean = sanitizeSecrets(text).text;
+                await navigator.clipboard.writeText(clean).catch(() => {});
                 setFlash('Copied to clipboard');
               }}
             >

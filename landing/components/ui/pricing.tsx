@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, Star, Zap, X, ShieldCheck, Loader2 } from "lucide-react";
+import { Check, Star, Zap, X, ShieldCheck, Loader2, Sparkles } from "lucide-react";
 import Link from "next/link";
 import NumberFlow from "@number-flow/react";
 
@@ -24,44 +24,44 @@ export const defaultPlans: PricingPlan[] = [
     name: "Starter",
     price: 0,
     period: "forever",
-    description: "Complete local context extraction & privacy sanitizer. Zero setup required.",
+    description: "100% local, privacy-first context handoff & prompt engine. Zero setup required.",
     buttonText: "Add to Chrome — Free",
     href: "https://chromewebstore.google.com",
     isPopular: false,
     features: [
-      "Unlimited Local Context Extraction",
-      "Client-side Secret Sanitizer (Keys, Tokens, Auth)",
-      "1-Click Structured Markdown Copy",
-      "Full Support for Claude, ChatGPT, Gemini & DeepSeek",
+      "Unlimited 1-Click Context Capsules across all models",
+      "In-Chat Floating Quick Action Pill + Alt+H shortcut",
+      "Client-Side Secret Sanitizer (12+ credential scrubbers)",
+      "Live Usage Radar & Quota Reset Timers",
+      "Prompt Improver & Structuring Engine",
+      "Bring-Your-Own-Key (BYOK) AI Summaries (Gemini, Groq, OpenAI, Claude)",
       "100% Local In-Browser Processing (Client-First Privacy)",
-      "Standard Community Support",
     ],
   },
   {
     name: "Pro Sync",
     price: 79,
     period: "/ month",
-    description: "Multi-model orchestration, live telemetry radar, and encrypted cloud sync.",
+    description: "Multi-device cloud backup & sync for power users working across multiple setups.",
     buttonText: "Get Pro Sync",
     href: "#pro-checkout",
     isPopular: true,
     features: [
       "Everything in Starter, plus:",
-      "Anchored Multi-Tier Quota Radar & Countdowns",
-      "Floating In-Chat Quick Handoff Action Pill",
-      "Encrypted Multi-Device Capsule Sync (Supabase RLS)",
-      "Multi-Model BYOK AI Synthesis (Gemini, Groq, Claude)",
-      "Custom Capsule Structure & Token Budgets",
-      "Priority Developer Support & Early Beta Features",
+      "Multi-Device Cloud Capsule Sync (Supabase PostgreSQL)",
+      "Persistent Cloud Capsule Backup (Restore on any machine)",
+      "Cloud Capsule Library with Private Row-Level Security (RLS)",
+      "Pro Member Badge in Extension Settings",
+      "Priority Developer Support & Direct Engineering Channel",
     ],
   },
   {
     name: "Team / Studio",
     price: 199,
     period: "/ month",
-    description: "Shared context architecture for teams and studios pushing AI boundaries.",
-    buttonText: "Get Team Access",
-    href: "#team-checkout",
+    description: "Shared context repository and centralized workflows for teams pushing AI boundaries.",
+    buttonText: "Join Waitlist",
+    href: "#waitlist",
     isPopular: false,
     features: [
       "Everything in Pro Sync, plus:",
@@ -70,7 +70,7 @@ export const defaultPlans: PricingPlan[] = [
       "Custom Enterprise Secret Redaction Regex Patterns",
       "Role-Based Access Control (Admin / Member)",
       "Dedicated Slack / Discord Engineering Channel",
-      "Custom Invoice & GST Billing for India / Global",
+      "Custom Invoice & GST Billing for Teams",
     ],
   },
 ];
@@ -87,6 +87,9 @@ export function Pricing({
   description = "No opaque credits. No forced annual commitments. Pure monthly pricing in Indian Rupees.",
 }: PricingProps) {
   const [showCheckout, setShowCheckout] = useState(false);
+  const [showWaitlist, setShowWaitlist] = useState(false);
+  const [waitlistEmail, setWaitlistEmail] = useState("");
+  const [waitlistSuccess, setWaitlistSuccess] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<PricingPlan | null>(null);
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
@@ -108,7 +111,14 @@ export function Pricing({
   };
 
   const handlePlanClick = (plan: PricingPlan, e: React.MouseEvent) => {
-    if (plan.name === "Pro Sync" || plan.name === "Team / Studio") {
+    if (plan.name === "Team / Studio") {
+      e.preventDefault();
+      setSelectedPlan(plan);
+      setShowWaitlist(true);
+      setWaitlistSuccess(false);
+      return;
+    }
+    if (plan.name === "Pro Sync") {
       e.preventDefault();
       setSelectedPlan(plan);
       setShowCheckout(true);
@@ -401,6 +411,94 @@ export function Pricing({
 
                 <p className="text-[11px] text-center text-zinc-400">
                   Secured with 256-bit encryption by Razorpay. UPI, Cards &amp; NetBanking accepted.
+                </p>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Team Waitlist Modal */}
+      <AnimatePresence>
+        {showWaitlist && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 10 }}
+              className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-stone-200"
+            >
+              <button
+                onClick={() => setShowWaitlist(false)}
+                className="absolute top-4 right-4 p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-stone-100 transition-colors cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+
+              <div className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <div className="size-8 rounded-lg bg-indigo-100 text-indigo-800 flex items-center justify-center">
+                    <Sparkles className="size-4 text-indigo-600" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-base text-zinc-900">
+                      Join Team / Studio Waitlist
+                    </h3>
+                    <p className="text-xs text-zinc-500">
+                      Multi-seat shared repositories • Centralized team context
+                    </p>
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-xl bg-stone-50 border border-stone-200/80 text-xs text-zinc-600 space-y-1">
+                  <p>
+                    We are actively building team capsule libraries and centralized quota sharing for engineering teams. Join the priority waitlist for early invitation — <strong>no payment required</strong>.
+                  </p>
+                </div>
+
+                {waitlistSuccess ? (
+                  <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 space-y-1">
+                    <div className="font-bold text-emerald-900 flex items-center gap-1.5">
+                      <Check className="size-4 text-emerald-600" />
+                      <span>You&apos;re on the priority waitlist!</span>
+                    </div>
+                    <p>
+                      We&apos;ll notify <strong>{waitlistEmail}</strong> as soon as Team workspaces and shared repositories launch.
+                    </p>
+                  </div>
+                ) : (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (waitlistEmail) setWaitlistSuccess(true);
+                    }}
+                    className="space-y-4"
+                  >
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-semibold text-zinc-700">
+                        Work Email Address
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        placeholder="alex@company.com"
+                        value={waitlistEmail}
+                        onChange={(e) => setWaitlistEmail(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-stone-200 text-xs text-zinc-900 placeholder:text-zinc-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 transition-all"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      className="w-full py-3 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <span>Join Priority Waitlist (Free) →</span>
+                    </button>
+                  </form>
+                )}
+
+                <p className="text-[11px] text-center text-zinc-400">
+                  Zero spam. We will only contact you regarding Team tier early access.
                 </p>
               </div>
             </motion.div>

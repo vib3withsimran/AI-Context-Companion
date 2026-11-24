@@ -51,7 +51,7 @@ export default function RefundPage() {
             </p>
             <ul className="list-disc pl-5 space-y-1 text-xs text-zinc-600">
               <li>
-                <strong>Direct Email Cancellation:</strong> Email our team at <a href="mailto:mssimran54321@gmail.com" className="text-amber-700 font-semibold underline">mssimran54321@gmail.com</a> with your registered email and Razorpay payment details, and we will cancel your renewal within 24 business hours.
+                <strong>Direct Email Cancellation:</strong> Email our team at <a href="mailto:support@aicontextcompanion.com" className="text-amber-700 font-semibold underline">support@aicontextcompanion.com</a> with your registered email and Razorpay payment details, and we will cancel your renewal within 24 business hours.
               </li>
               <li>
                 <strong>Account Settings:</strong> You can manage and disable automatic renewal directly through your subscriber dashboard.
@@ -86,7 +86,7 @@ export default function RefundPage() {
             </p>
             <div className="p-4 rounded-xl bg-stone-100 border border-stone-200 text-xs font-mono text-zinc-800 space-y-1">
               <div>Developer: <span className="font-semibold text-zinc-900">Simran Gupta (AI Context Companion)</span></div>
-              <div>Support Email: <a href="mailto:mssimran54321@gmail.com" className="text-amber-700 font-semibold underline">mssimran54321@gmail.com</a></div>
+              <div>Support Email: <a href="mailto:support@aicontextcompanion.com" className="text-amber-700 font-semibold underline">support@aicontextcompanion.com</a></div>
               <div>Response Window: <span className="font-semibold text-zinc-900">Within 24–48 business hours</span></div>
             </div>
           </section>

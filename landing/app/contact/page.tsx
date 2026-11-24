@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Mail, Clock, MapPin, ShieldAlert, Send, CheckCircle2, AlertCircle } from "lucide-react";
 
+const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@aicontextcompanion.com";
+
 export default function ContactPage() {
   const [formData, setFormData] = useState({
     name: "",
@@ -20,9 +22,18 @@ export default function ContactPage() {
     setErrorMessage("");
 
     try {
-      const accessKey =
-        process.env.NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY ||
-        "YOUR_ACCESS_KEY_HERE"; // User can put key here or in .env.local
+      const accessKey = process.env.NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY;
+
+      // If Web3Forms access key is not set, seamlessly fallback to opening the user's mail client
+      if (!accessKey || accessKey === "YOUR_ACCESS_KEY_HERE") {
+        window.location.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
+          formData.subject || "Support Inquiry: AI Context Companion"
+        )}&body=${encodeURIComponent(
+          `Name: ${formData.name}\nEmail: ${formData.email}\n\nMessage:\n${formData.message}`
+        )}`;
+        setStatus("success");
+        return;
+      }
 
       const res = await fetch("https://api.web3forms.com/submit", {
         method: "POST",
@@ -42,13 +53,12 @@ export default function ContactPage() {
         setStatus("success");
         setFormData({ name: "", email: "", subject: "", message: "" });
       } else {
-        // If placeholder access key, show clean fallback instructions
         setStatus("error");
-        setErrorMessage(data.message || "Failed to submit form. Please email us directly at mssimran54321@gmail.com");
+        setErrorMessage(data.message || `Failed to submit form. Please email us directly at ${SUPPORT_EMAIL}`);
       }
     } catch {
       setStatus("error");
-      setErrorMessage("Network error. Please email us directly at mssimran54321@gmail.com");
+      setErrorMessage(`Network error. Please email us directly at ${SUPPORT_EMAIL}`);
     }
   };
 
@@ -103,8 +113,8 @@ export default function ContactPage() {
                 <strong>Officer Name:</strong> Simran Gupta<br />
                 <strong>Designation:</strong> Grievance Redressal Officer<br />
                 <strong>Email:</strong>{" "}
-                <a href="mailto:mssimran54321@gmail.com" className="text-amber-700 underline font-semibold">
-                  mssimran54321@gmail.com
+                <a href={`mailto:${SUPPORT_EMAIL}`} className="text-amber-700 underline font-semibold">
+                  {SUPPORT_EMAIL}
                 </a>
               </p>
               <div className="pt-2 border-t border-stone-100 text-[11px] text-zinc-500 space-y-0.5">
@@ -119,7 +129,7 @@ export default function ContactPage() {
         <div className="p-4 rounded-xl bg-stone-100 border border-stone-200 text-xs text-zinc-700 flex items-start gap-3">
           <Clock className="size-4 text-zinc-600 shrink-0 mt-0.5" />
           <div>
-            <strong className="text-zinc-900">General Support Response Window:</strong> All regular technical, license, and billing inquiries sent to <a href="mailto:mssimran54321@gmail.com" className="text-amber-700 underline font-semibold">mssimran54321@gmail.com</a> are acknowledged and addressed within <strong>24 to 48 business hours</strong>.
+            <strong className="text-zinc-900">General Support Response Window:</strong> All regular technical, license, and billing inquiries sent to <a href={`mailto:${SUPPORT_EMAIL}`} className="text-amber-700 underline font-semibold">{SUPPORT_EMAIL}</a> are acknowledged and addressed within <strong>24 to 48 business hours</strong>.
           </div>
         </div>
 
@@ -200,8 +210,8 @@ export default function ContactPage() {
             <div className="flex items-center justify-between pt-2">
               <p className="text-[11px] text-zinc-500">
                 Powered by Web3Forms • or email directly to{" "}
-                <a href="mailto:mssimran54321@gmail.com" className="text-amber-700 underline font-medium">
-                  mssimran54321@gmail.com
+                <a href={`mailto:${SUPPORT_EMAIL}`} className="text-amber-700 underline font-medium">
+                  {SUPPORT_EMAIL}
                 </a>
               </p>
               <button

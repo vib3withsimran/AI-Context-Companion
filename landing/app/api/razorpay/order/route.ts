@@ -13,8 +13,8 @@ export async function POST(req: Request) {
 
     if (!key_id || !key_secret) {
       return NextResponse.json(
-        { error: 'Razorpay keys not configured. Please add RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET in .env.local' },
-        { status: 500 }
+        { error: 'Payment gateway temporarily unavailable. Please contact support or try again later.' },
+        { status: 503 }
       );
     }
 

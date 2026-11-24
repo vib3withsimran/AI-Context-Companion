@@ -134,8 +134,8 @@ const faqs = [
     a: "No. The core features—including in-browser context capture, 1-click clipboard handoffs, rate limit tracking, and secret sanitization—work completely free with zero API keys. Bring-Your-Own-Key (BYOK) is optional if you want ultra-fast background AI synthesis via Groq or Gemini 2.0 Flash.",
   },
   {
-    q: "How does the Team / Studio plan (₹199/mo) work?",
-    a: "The Team / Studio plan allows design studios, startup founders, and engineering squads to sync shared prompt libraries, team knowledge capsules, and centralized API quotas under one subscription. All data remains encrypted and isolated to your team organization.",
+    q: "How does the Team / Studio plan work?",
+    a: "The Team / Studio plan is designed for engineering squads and studios to sync shared prompt libraries and team knowledge capsules. It is currently in priority waitlist mode—you can join for free with zero upfront payment to get early access.",
   },
   {
     q: "Can I cancel my subscription anytime, and what happens to my saved data?",
@@ -233,8 +233,8 @@ export default function LandingPage() {
       {/* 4. "Who We Are For" Parallax Section */}
       <section id="who-its-for" className="relative border-b border-stone-200/80">
         <ScatteredAbout
-          title="For builders, researchers, and everyday AI power users."
-          body="From founders and PMs defining strategy to engineers shipping code and researchers synthesizing data. If your daily workflow lives across multiple AI models, Context Companion keeps your context intact, private, and uninterrupted."
+          title="Built for developers, engineers, and everyday AI power users."
+          body="Built for developers, engineers, and power users who jump between Claude, ChatGPT, Gemini, and DeepSeek without losing context or hitting blind rate limits. If your daily workflow lives across multiple AI models, Context Companion keeps your context intact, private, and uninterrupted."
           cta={{ label: "View Use Cases", href: "#compare" }}
           images={audienceImages}
         />
@@ -540,7 +540,7 @@ export default function LandingPage() {
             What People Are Saying
           </h2>
           <p className="text-zinc-600 text-sm max-w-xl mx-auto">
-            From founders and researchers to product managers and engineers, see how AI Context Companion eliminates workflow friction.
+            From developers debugging complex systems to engineers orchestrating multi-model architectures, see how AI Context Companion eliminates workflow friction.
           </p>
         </div>
 
@@ -705,10 +705,10 @@ export default function LandingPage() {
                     Contact Us
                   </Link>
                   <a
-                    href="mailto:mssimran54321@gmail.com"
+                    href="mailto:support@aicontextcompanion.com"
                     className="hover:text-zinc-900 transition-colors break-all"
                   >
-                    mssimran54321@gmail.com
+                    support@aicontextcompanion.com
                   </a>
                   <span className="text-[11px] text-zinc-400 leading-normal pt-1">
                     Grievance Officer: Simran Gupta

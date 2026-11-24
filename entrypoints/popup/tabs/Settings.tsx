@@ -441,10 +441,10 @@ export default function Settings() {
             <p className="pt-1 text-[10px] text-white/40">
               For direct queries:{' '}
               <a
-                href="mailto:mssimran54321@gmail.com?subject=AI%20Context%20Companion%20Query"
+                href="mailto:support@aicontextcompanion.com?subject=AI%20Context%20Companion%20Query"
                 className="text-sky-300/80 hover:underline"
               >
-                mssimran54321@gmail.com
+                support@aicontextcompanion.com
               </a>
             </p>
           </div>

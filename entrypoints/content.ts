@@ -339,7 +339,7 @@ function mountFloatingPill(provider: ProviderId) {
   const targets = [
     ...primary.filter((p) => p !== provider),
     ...PROVIDER_IDS.filter((p) => p !== provider && !primary.includes(p)),
-  ].slice(0, 4);
+  ];
   targets.forEach((to) => {
     const btn = document.createElement('button');
     btn.className = 'target-btn';

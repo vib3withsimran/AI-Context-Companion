@@ -304,7 +304,7 @@ export default function IntroAnimation() {
                         Never lose your AI workflow.
                     </h2>
                     <p className="text-sm md:text-base text-zinc-600 max-w-xl leading-relaxed mb-6">
-                        Preserve context, code diffs, and architectural decisions across Claude, ChatGPT, and Gemini in 1 click.
+                        Built for developers, engineers, and power users who jump between Claude, ChatGPT, Gemini, and DeepSeek without losing context or hitting blind rate limits.
                     </p>
                     <div className="pointer-events-auto flex items-center gap-3">
                         <a

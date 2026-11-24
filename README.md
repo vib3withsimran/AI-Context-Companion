@@ -54,18 +54,23 @@ ai-context-companion/
 │       ├── App.tsx         # Tab navigation (Handoff, Usage, Improve, Settings)
 │       └── tabs/           # Feature view controllers
 ├── lib/
+│   ├── analytics.ts        # Opt-in PostHog & Sentry telemetry controller
 │   ├── estimator.ts        # Anchored usage projection & EWMA calibration engine
-│   ├── tokens.ts           # Character & code block token estimation heuristics
 │   ├── handoff.ts          # Context Capsule builder & secret sanitizer
 │   ├── improve.ts          # Prompt enhancement & structuring engine
 │   ├── llm.ts              # Multi-provider BYOK client (Anthropic / OpenAI / Gemini / Groq)
 │   ├── providers.ts        # Target provider definitions & URL match patterns
 │   ├── scrapers.ts         # Resilient DOM scrapers & banner detectors
-│   ├── storage.ts          # chrome.storage.local wrapper (unlimitedStorage)
+│   ├── storage.ts          # chrome.storage.local wrapper & reactive settings
+│   ├── supabase.ts         # Supabase client & session persistence
+│   ├── tab.ts              # activeTab communication bridge
+│   ├── tokens.ts           # Token estimation heuristics
+│   ├── types.ts            # Shared domain types & model configurations
 │   └── usage.ts            # Sliding window usage calculator
+├── tests/                  # Comprehensive Vitest test suite
 ├── landing/                # Next.js 14 marketing & Razorpay checkout application
 └── supabase/
-    └── schema.sql          # Postgres schema for authenticated multi-device sync
+    └── schema.sql          # Postgres schema with Row Level Security (RLS)
 ```
 
 ---
@@ -73,7 +78,7 @@ ai-context-companion/
 ## 🛠️ Getting Started
 
 ### Prerequisites
-- **Node.js**: v18.0.0 or higher
+- **Node.js**: v20.19.0 or higher
 - **pnpm**: v9.0.0 or higher (or npm)
 - Google Chrome, Brave, Edge, or any Chromium-based browser
 
