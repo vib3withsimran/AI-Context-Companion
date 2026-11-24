@@ -182,7 +182,7 @@ export default function LandingPage() {
               <span className="font-bold text-sm tracking-tight text-zinc-900 flex items-center gap-1.5">
                 AI Context Companion
                 <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-stone-200/70 text-zinc-700">
-                  v1.0
+                  v1.0.1
                 </span>
               </span>
               <span className="text-[11px] text-zinc-500 font-medium">Cross-Model Workflow Engine</span>

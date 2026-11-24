@@ -64,7 +64,7 @@ export default function Handoff() {
   };
 
   const save = async () => {
-    const clean = sanitizeSecrets(text).text;
+    const clean = sanitizeSecrets(text).cleanText;
     const title = clean.split('\n')[0].replace(/^#\s*(Context handoff:)?\s*/i, '') || 'Handoff';
     await setHistory(
       [
@@ -82,7 +82,7 @@ export default function Handoff() {
   };
 
   const downloadMarkdown = () => {
-    const clean = sanitizeSecrets(text).text;
+    const clean = sanitizeSecrets(text).cleanText;
     const title = clean.split('\n')[0].replace(/^#\s*(Context handoff:)?\s*/i, '') || 'handoff';
     const filename = `${title.toLowerCase().replace(/[^a-z0-9_-]+/g, '-')}.md`;
     const blob = new Blob([clean], { type: 'text/markdown;charset=utf-8' });
@@ -96,7 +96,7 @@ export default function Handoff() {
   };
 
   const transfer = async (to: ProviderId) => {
-    const clean = sanitizeSecrets(text).text;
+    const clean = sanitizeSecrets(text).cleanText;
     await pendingItem.setValue({ provider: to, text: clean, expires: Date.now() + 120_000 });
     await navigator.clipboard.writeText(clean).catch(() => {});
     await browser.tabs.create({ url: PROVIDERS[to].newUrl });
@@ -182,7 +182,7 @@ export default function Handoff() {
             <Btn
               className="flex-1"
               onClick={async () => {
-                const clean = sanitizeSecrets(text).text;
+                const clean = sanitizeSecrets(text).cleanText;
                 await navigator.clipboard.writeText(clean).catch(() => {});
                 setFlash('Copied to clipboard');
               }}
