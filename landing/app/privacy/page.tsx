@@ -7,7 +7,7 @@ export const metadata = {
   description: "Complete, transparent data flow and privacy disclosure for AI Context Companion in compliance with Chrome Web Store policies.",
 };
 
-const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "support@aicontextcompanion.com";
+const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL || "mssimran54321@gmail.com";
 
 export default function PrivacyPage() {
   return (

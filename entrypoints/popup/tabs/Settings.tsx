@@ -73,12 +73,12 @@ export default function Settings() {
       s.llmProvider === 'gemini'
         ? s.geminiKey
         : s.llmProvider === 'openai'
-        ? s.openaiKey
-        : s.llmProvider === 'groq'
-        ? s.groqKey
-        : s.llmProvider === 'anthropic'
-        ? s.anthropicKey
-        : '';
+          ? s.openaiKey
+          : s.llmProvider === 'groq'
+            ? s.groqKey
+            : s.llmProvider === 'anthropic'
+              ? s.anthropicKey
+              : '';
     const res = await testKeyConnection(s.llmProvider, key, s.model);
     setTestResult(res);
     setTesting(false);
@@ -131,17 +131,15 @@ export default function Settings() {
                     setTestResult(null);
                     setDropdownOpen(false);
                   }}
-                  className={`w-full flex items-center justify-between px-3 py-2.5 text-left text-[12px] transition border-b border-white/5 last:border-b-0 ${
-                    s.llmProvider === opt.id
+                  className={`w-full flex items-center justify-between px-3 py-2.5 text-left text-[12px] transition border-b border-white/5 last:border-b-0 ${s.llmProvider === opt.id
                       ? 'bg-indigo-600/30 text-white font-semibold'
                       : 'text-slate-200 hover:bg-white/10 hover:text-white'
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center gap-2">
                     <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        s.llmProvider === opt.id ? 'bg-indigo-400' : 'bg-transparent'
-                      }`}
+                      className={`h-1.5 w-1.5 rounded-full ${s.llmProvider === opt.id ? 'bg-indigo-400' : 'bg-transparent'
+                        }`}
                     />
                     <span>{opt.name}</span>
                   </div>
@@ -244,11 +242,10 @@ export default function Settings() {
 
         {testResult && (
           <div
-            className={`rounded-lg p-2 text-[11px] ${
-              testResult.ok
+            className={`rounded-lg p-2 text-[11px] ${testResult.ok
                 ? 'border border-emerald-500/30 bg-emerald-500/15 text-emerald-200'
                 : 'border border-rose-500/30 bg-rose-500/15 text-rose-200'
-            }`}
+              }`}
           >
             {testResult.ok ? '✓ ' : '✕ '}
             {testResult.message}
@@ -314,11 +311,10 @@ export default function Settings() {
           <div className="flex items-center gap-2">
             <span className="text-[13px] font-semibold text-white">Your Plan</span>
             <span
-              className={`text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full ${
-                userPlan === 'pro'
+              className={`text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full ${userPlan === 'pro'
                   ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30'
                   : 'bg-white/10 text-white/70 border border-white/10'
-              }`}
+                }`}
             >
               {userPlan === 'pro' ? '⚡ Pro Member' : 'Free Tier'}
             </span>
@@ -441,10 +437,10 @@ export default function Settings() {
             <p className="pt-1 text-[10px] text-white/40">
               For direct queries:{' '}
               <a
-                href="mailto:support@aicontextcompanion.com?subject=AI%20Context%20Companion%20Query"
+                href="mailto:mssimran54321@gmail.com?subject=AI%20Context%20Companion%20Query"
                 className="text-sky-300/80 hover:underline"
               >
-                support@aicontextcompanion.com
+                mssimran54321@gmail.com
               </a>
             </p>
           </div>

@@ -613,9 +613,8 @@ export default function LandingPage() {
               >
                 <span className="font-bold text-sm text-zinc-900">{faq.q}</span>
                 <ChevronDown
-                  className={`size-4 text-zinc-500 shrink-0 transition-transform duration-200 ${
-                    openFaq === idx ? "rotate-180" : ""
-                  }`}
+                  className={`size-4 text-zinc-500 shrink-0 transition-transform duration-200 ${openFaq === idx ? "rotate-180" : ""
+                    }`}
                 />
               </button>
               <AnimatePresence>
@@ -725,10 +724,10 @@ export default function LandingPage() {
                     Contact Us
                   </Link>
                   <a
-                    href="mailto:support@aicontextcompanion.com"
+                    href="mailto:mssimran54321@gmail.com"
                     className="hover:text-zinc-900 transition-colors break-all"
                   >
-                    support@aicontextcompanion.com
+                    mssimran54321@gmail.com
                   </a>
                   <span className="text-[11px] text-zinc-400 leading-normal pt-1">
                     Grievance Officer: Simran Gupta

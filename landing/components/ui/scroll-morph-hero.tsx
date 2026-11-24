@@ -92,7 +92,7 @@ function FlipCard({
 
 // --- Main Hero Component ---
 const TOTAL_IMAGES = 20;
-const MAX_SCROLL = 400; // Virtual scroll range
+const MAX_SCROLL = 700;//Virtual scroll range
 
 // Unsplash Images
 const IMAGES = [
@@ -277,7 +277,7 @@ export default function IntroAnimation() {
                     <motion.h1
                         initial={{ opacity: 0, y: 20, filter: "blur(10px)" }}
                         animate={introPhase === "circle" && morphValue < 0.3 ? { opacity: 1 - morphValue * 3.3, y: 0, filter: "blur(0px)" } : { opacity: 0, filter: "blur(10px)" }}
-                        transition={{ duration: 0.8 }}
+                        transition={{ duration: 0.5 }}
                         className="text-3xl font-extrabold tracking-tight text-zinc-900 md:text-5xl max-w-2xl"
                     >
                         The future of AI workflows is multi-model.
@@ -285,7 +285,7 @@ export default function IntroAnimation() {
                     <motion.p
                         initial={{ opacity: 0 }}
                         animate={introPhase === "circle" && morphValue < 0.3 ? { opacity: 0.7 - morphValue * 2.3 } : { opacity: 0 }}
-                        transition={{ duration: 0.8, delay: 0.2 }}
+                        transition={{ duration: 0.5, delay: 0.1 }}
                         className="mt-4 text-xs font-bold tracking-[0.2em] text-zinc-500 uppercase"
                     >
                         Scroll or drag to morph

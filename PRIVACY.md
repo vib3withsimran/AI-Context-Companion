@@ -82,7 +82,7 @@ In accordance with the Google Chrome Web Store Developer Program Policies:
 For any inquiries, feedback, or data privacy requests regarding this Privacy Policy, please contact our designated Grievance Officer:
 
 - **Developer / Grievance Officer:** Simran Gupta (AI Context Companion)
-- **Official Privacy Email:** [support@aicontextcompanion.com](mailto:support@aicontextcompanion.com)
+- **Official Privacy Email:** [mssimran54321@gmail.com](mailto:mssimran54321@gmail.com)
 - **Repository Issues:** [https://github.com/vib3withsimran/AI-Context-Companion](https://github.com/vib3withsimran/AI-Context-Companion)
 - **Website:** [https://ai-context-companion.vercel.app](https://ai-context-companion.vercel.app)
 - **Response Window:** Inquiries are acknowledged within 48 business hours.
