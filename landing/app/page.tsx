@@ -30,6 +30,15 @@ import { BentoGrid, BentoCard } from "@/components/ui/bento-grid";
 import { Compare } from "@/components/ui/compare";
 import Testimonials3D from "@/components/ui/3d-testimonials";
 import Pricing from "@/components/ui/pricing";
+import DotMatrixFeatureAccordion from "@/components/ui/dot-matrix-feature-accordion";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import TechText from "@/components/ui/TechText";
 
 // SVG Data URIs for the Compare component
@@ -197,10 +206,10 @@ export default function LandingPage() {
             </div>
           </Link>
 
-          <nav className="hidden md:flex items-center gap-7 text-xs font-semibold text-zinc-600">
+          <nav className="hidden md:flex items-center gap-6 text-xs font-semibold text-zinc-600">
             <a href="#features" className="hover:text-zinc-900 transition-colors">Features</a>
-            <a href="#who-its-for" className="hover:text-zinc-900 transition-colors">Who It’s For</a>
             <a href="#compare" className="hover:text-zinc-900 transition-colors">Compare</a>
+            <a href="#how-we-are-different" className="hover:text-zinc-900 transition-colors">How We Are Different</a>
             <a href="#security" className="hover:text-zinc-900 transition-colors">Local Privacy</a>
             <a href="#pricing" className="hover:text-zinc-900 transition-colors">Pricing</a>
             <a href="#faq" className="hover:text-zinc-900 transition-colors">FAQ</a>
@@ -567,7 +576,126 @@ export default function LandingPage() {
         <Testimonials3D />
       </section>
 
-      {/* 10. Interactive Monthly Pricing (Pure Monthly: ₹0, ₹79, ₹199) */}
+      {/* 10. How We Are Different (Transparent & Honest Comparison) */}
+      <section id="how-we-are-different" className="py-20 px-4 max-w-6xl mx-auto border-b border-stone-200/80">
+        <div className="text-center space-y-3 mb-10">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-stone-100 text-zinc-800 border border-stone-200 mb-1">
+            <Sparkles className="size-3.5 text-amber-700" />
+            Transparent Comparison
+          </div>
+          <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl text-zinc-900">
+            How We Are Different
+          </h2>
+          <p className="text-zinc-600 text-sm md:text-base max-w-2xl mx-auto leading-relaxed">
+            Other tools move your chat, track your limit, or hide your keys. <br className="hidden sm:inline" />
+            <strong className="text-zinc-900">Context Companion does all three, in one click.</strong>
+          </p>
+        </div>
+
+        {/* Interactive Dot-Matrix Feature Accordion */}
+        <div className="mb-14">
+          <DotMatrixFeatureAccordion
+            className="px-0 py-4 bg-transparent"
+            heading={
+              <>
+                Three critical jobs.
+                <br />
+                <span className="text-zinc-400">One seamless companion.</span>
+              </>
+            }
+          />
+        </div>
+
+        {/* Honest Disclosure Callout */}
+        <div className="mb-10 p-5 rounded-2xl bg-amber-500/10 border border-amber-300/40 text-amber-950 flex flex-col sm:flex-row items-start gap-3.5">
+          <div className="p-2 rounded-xl bg-amber-500/20 text-amber-800 shrink-0 mt-0.5">
+            <ShieldCheck className="size-5" />
+          </div>
+          <div className="space-y-1">
+            <h4 className="font-bold text-xs uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
+              <span>What we&apos;re honest about</span>
+            </h4>
+            <p className="text-xs text-amber-900/90 leading-relaxed">
+              Usage numbers are estimates (exact for Claude where available). Dedicated Claude trackers go deeper on Claude-only limits, and dedicated secret guards cover more credential types. We built Context Companion for people who switch between AI tools and want one tool that covers the whole switch.
+            </p>
+          </div>
+        </div>
+
+        {/* Responsive Comparison Table (shadcn Table) */}
+        <div className="rounded-2xl border border-stone-200 bg-white overflow-hidden shadow-2xs">
+          <div className="p-4 sm:p-6 border-b border-stone-200 bg-stone-50/50">
+            <h3 className="font-bold text-base text-zinc-900">Feature-by-Feature Comparison</h3>
+            <p className="text-xs text-zinc-500 mt-0.5">
+              How Context Companion compares against single-purpose extensions.
+            </p>
+          </div>
+          <Table>
+            <TableHeader className="bg-stone-50/70">
+              <TableRow className="border-b border-stone-200">
+                <TableHead className="py-3.5 px-4 font-semibold text-zinc-700 text-xs sm:text-sm">Capability</TableHead>
+                <TableHead className="py-3.5 px-4 text-center font-medium text-zinc-500 text-xs sm:text-sm">Transfer tools</TableHead>
+                <TableHead className="py-3.5 px-4 text-center font-medium text-zinc-500 text-xs sm:text-sm">Usage trackers</TableHead>
+                <TableHead className="py-3.5 px-4 text-center font-medium text-zinc-500 text-xs sm:text-sm">Secret guards</TableHead>
+                <TableHead className="py-3.5 px-4 text-center font-bold text-zinc-900 bg-amber-500/10 border-l border-r border-amber-300/40 text-xs sm:text-sm">
+                  Context Companion
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody className="text-zinc-700 divide-y divide-stone-100">
+              <TableRow className="hover:bg-stone-50/50 transition-colors">
+                <TableCell className="py-3.5 px-4 font-medium text-zinc-900">Moves context between AIs</TableCell>
+                <TableCell className="py-3.5 px-4 text-center text-emerald-600 font-bold">✓</TableCell>
+                <TableCell className="py-3.5 px-4 text-center text-zinc-400">–</TableCell>
+                <TableCell className="py-3.5 px-4 text-center text-zinc-400">–</TableCell>
+                <TableCell className="py-3.5 px-4 text-center text-emerald-700 font-extrabold bg-amber-500/5 border-l border-r border-amber-300/40">
+                  ✓
+                </TableCell>
+              </TableRow>
+              <TableRow className="hover:bg-stone-50/50 transition-colors">
+                <TableCell className="py-3.5 px-4 font-medium text-zinc-900">Pick what goes in the summary</TableCell>
+                <TableCell className="py-3.5 px-4 text-center text-zinc-600">Some</TableCell>
+                <TableCell className="py-3.5 px-4 text-center text-zinc-400">–</TableCell>
+                <TableCell className="py-3.5 px-4 text-center text-zinc-400">–</TableCell>
+                <TableCell className="py-3.5 px-4 text-center text-emerald-700 font-extrabold bg-amber-500/5 border-l border-r border-amber-300/40">
+                  ✓
+                </TableCell>
+              </TableRow>
+              <TableRow className="hover:bg-stone-50/50 transition-colors">
+                <TableCell className="py-3.5 px-4 font-medium text-zinc-900">Scrubs secrets in the handoff</TableCell>
+                <TableCell className="py-3.5 px-4 text-center text-zinc-400">–</TableCell>
+                <TableCell className="py-3.5 px-4 text-center text-zinc-400">–</TableCell>
+                <TableCell className="py-3.5 px-4 text-center text-zinc-600">✓ <span className="text-[10px] text-zinc-400">(on typing)</span></TableCell>
+                <TableCell className="py-3.5 px-4 text-center text-emerald-700 font-extrabold bg-amber-500/5 border-l border-r border-amber-300/40">
+                  ✓
+                </TableCell>
+              </TableRow>
+              <TableRow className="hover:bg-stone-50/50 transition-colors">
+                <TableCell className="py-3.5 px-4 font-medium text-zinc-900">Usage across several assistants</TableCell>
+                <TableCell className="py-3.5 px-4 text-center text-zinc-400">–</TableCell>
+                <TableCell className="py-3.5 px-4 text-center text-zinc-600">Mostly Claude-only</TableCell>
+                <TableCell className="py-3.5 px-4 text-center text-zinc-400">–</TableCell>
+                <TableCell className="py-3.5 px-4 text-center text-emerald-700 font-extrabold bg-amber-500/5 border-l border-r border-amber-300/40">
+                  ✓ <span className="text-[10px] text-zinc-500 font-normal">(estimated)</span>
+                </TableCell>
+              </TableRow>
+              <TableRow className="hover:bg-stone-50/50 transition-colors">
+                <TableCell className="py-3.5 px-4 font-medium text-zinc-900">Works without an account</TableCell>
+                <TableCell className="py-3.5 px-4 text-center text-zinc-500">Varies</TableCell>
+                <TableCell className="py-3.5 px-4 text-center text-zinc-500">Varies</TableCell>
+                <TableCell className="py-3.5 px-4 text-center text-zinc-500">Varies</TableCell>
+                <TableCell className="py-3.5 px-4 text-center text-emerald-700 font-extrabold bg-amber-500/5 border-l border-r border-amber-300/40">
+                  ✓
+                </TableCell>
+              </TableRow>
+            </TableBody>
+          </Table>
+          <div className="p-3.5 bg-stone-50 text-[11px] text-zinc-500 border-t border-stone-200 text-center sm:text-left">
+            *Based on public listings reviewed in November 2026. Features change, so check each tool.
+          </div>
+        </div>
+      </section>
+
+      {/* 11. Interactive Monthly Pricing (Pure Monthly: ₹0, ₹79, ₹199) */}
       <section id="pricing" className="border-b border-stone-200/80 bg-stone-50/40">
         <Pricing />
       </section>
