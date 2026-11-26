@@ -6,6 +6,9 @@ import { Analytics } from '@vercel/analytics/react';
 export const metadata: Metadata = {
   title: 'AI Context Companion: never lose your AI workflow',
   description: 'Improve prompts, track usage limits, and carry your context between ChatGPT, Claude, Gemini and more.',
+  verification: {
+    google: 'UZTSlFiW8XVJ4OpeZvEUTp0DAeUF3PsPqRqkHVVTbWM',
+  },
   icons: {
     icon: [
       { url: '/icon.png', type: 'image/png' },
