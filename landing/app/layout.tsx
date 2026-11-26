@@ -4,8 +4,35 @@ import Script from 'next/script';
 import { Analytics } from '@vercel/analytics/react';
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://ai-context-companion.vercel.app'),
   title: 'AI Context Companion: never lose your AI workflow',
   description: 'Improve prompts, track usage limits, and carry your context between ChatGPT, Claude, Gemini and more.',
+  alternates: {
+    canonical: '/',
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-video-preview': -1,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+    },
+  },
+  openGraph: {
+    title: 'AI Context Companion: never lose your AI workflow',
+    description: 'Improve prompts, track usage limits, and carry your context between ChatGPT, Claude, Gemini and more.',
+    url: 'https://ai-context-companion.vercel.app',
+    siteName: 'AI Context Companion',
+    type: 'website',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'AI Context Companion: never lose your AI workflow',
+    description: 'Improve prompts, track usage limits, and carry your context between ChatGPT, Claude, Gemini and more.',
+  },
   verification: {
     google: '-J7LVktg0AHC5iUVVBmrO4duGbuP2q5CNo0Cnk33fu8',
   },
