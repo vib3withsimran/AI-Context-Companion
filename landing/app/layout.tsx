@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   title: 'AI Context Companion: never lose your AI workflow',
   description: 'Improve prompts, track usage limits, and carry your context between ChatGPT, Claude, Gemini and more.',
   verification: {
-    google: 'UZTSlFiW8XVJ4OpeZvEUTp0DAeUF3PsPqRqkHVVTbWM',
+    google: '-J7LVktg0AHC5iUVVBmrO4duGbuP2q5CNo0Cnk33fu8',
   },
   icons: {
     icon: [
