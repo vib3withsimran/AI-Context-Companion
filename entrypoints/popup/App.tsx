@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Improve from './tabs/Improve';
 import Usage from './tabs/Usage';
 import Handoff from './tabs/Handoff';
 import Settings from './tabs/Settings';
+import { useItem } from './ui';
+import { userPlanItem } from '@/lib/storage';
+import { supabase } from '@/lib/supabase';
 import { browser } from '#imports';
 
 const TABS = ['Improve', 'Usage', 'Handoff', 'Settings'] as const;
@@ -10,6 +13,36 @@ type Tab = (typeof TABS)[number];
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('Improve');
+  const [userPlan, setUserPlan] = useItem<'free' | 'pro' | 'team'>(userPlanItem, 'free');
+
+  useEffect(() => {
+    if (!supabase) return;
+    const client = supabase;
+
+    const refreshPlan = async (userId: string | undefined) => {
+      const current = await userPlanItem.getValue();
+      if (!userId) {
+        if (current !== 'free') await setUserPlan('free');
+        return;
+      }
+      const { data: prof, error } = await client.from('profiles').select('plan').eq('id', userId).single();
+      if (error) return; // Keep cached plan on transient network/offline error
+      const plan = (prof?.plan === 'pro' || prof?.plan === 'team') ? prof.plan : 'free';
+      if (plan !== current) await setUserPlan(plan);
+    };
+
+    client.auth.getUser().then(({ data, error }) => {
+      if (!error) refreshPlan(data.user?.id);
+    });
+
+    const { data: sub } = client.auth.onAuthStateChange((_event, session) => {
+      refreshPlan(session?.user?.id);
+    });
+
+    return () => {
+      sub.subscription.unsubscribe();
+    };
+  }, []);
 
   const openPricing = () => {
     browser.tabs.create({ url: 'https://ai-context-companion.vercel.app/#pricing' });
@@ -22,13 +55,15 @@ export default function App() {
           <img src="/icon/32.png" alt="Logo" className="size-5 rounded-md object-contain" />
           <h1 className="text-[14px] font-semibold tracking-tight">Context Companion</h1>
         </div>
-        <button
-          type="button"
-          onClick={openPricing}
-          className="flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 font-semibold px-2 py-0.5 text-[10.5px] hover:bg-amber-500/25 transition cursor-pointer"
-        >
-          <span>⚡ Upgrade Pro</span>
-        </button>
+        {userPlan === 'free' && (
+          <button
+            type="button"
+            onClick={openPricing}
+            className="flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 font-semibold px-2 py-0.5 text-[10.5px] hover:bg-amber-500/25 transition cursor-pointer"
+          >
+            <span>⚡ Upgrade Pro</span>
+          </button>
+        )}
       </header>
 
       <nav className="glass flex rounded-2xl p-1 shrink-0" role="tablist">

@@ -8,7 +8,7 @@ export default defineConfig({
     description: 'Never lose your AI workflow. Improve prompts, track usage, hand off context across AI tools.',
     homepage_url: 'https://ai-context-companion.vercel.app',
     minimum_chrome_version: '127',
-    permissions: ['storage', 'activeTab', 'clipboardWrite', 'alarms', 'cookies'],
+    permissions: ['storage', 'activeTab', 'clipboardWrite', 'alarms'],
     host_permissions: [
       ...MATCHES,
       'https://api.groq.com/*',

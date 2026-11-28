@@ -46,15 +46,17 @@ export function sanitizeSecrets(text: string): { cleanText: string; count: numbe
     [/-----BEGIN [A-Z ]+ PRIVATE KEY-----[\s\S]*?-----END [A-Z ]+ PRIVATE KEY-----/g, '[REDACTED_PRIVATE_KEY]'],
     [/sk-ant-[a-zA-Z0-9_-]{20,}/g, '[REDACTED_ANTHROPIC_KEY]'],
     [/sk-(?:proj-)?[a-zA-Z0-9_-]{20,}/g, '[REDACTED_OPENAI_KEY]'],
+    [/gsk_[a-zA-Z0-9]{20,}/g, '[REDACTED_GROQ_KEY]'],
     [/AIza[0-9A-Za-z-_]{35}/g, '[REDACTED_GOOGLE_KEY]'],
     [/gh[pousr]_[a-zA-Z0-9]{36,}/g, '[REDACTED_GITHUB_TOKEN]'],
+    [/glpat-[a-zA-Z0-9_-]{20,}/g, '[REDACTED_GITLAB_TOKEN]'],
     [/AKIA[0-9A-Z]{16}/g, '[REDACTED_AWS_KEY]'],
     [/xox[baprs]-[0-9a-zA-Z]{10,48}/g, '[REDACTED_SLACK_TOKEN]'],
     [/(?:sk|rk)_(?:live|test)_[0-9a-zA-Z]{24,}/g, '[REDACTED_STRIPE_KEY]'],
     [/ey[A-Za-z0-9-_=]+\.[A-Za-z0-9-_=]+\.?[A-Za-z0-9-_.+/=]*/g, '[REDACTED_JWT]'],
     [/Bearer\s+[a-zA-Z0-9_.-]{24,}/gi, 'Bearer [REDACTED_TOKEN]'],
     [/(postgres(?:ql)?|mysql|mongodb(?:\+srv)?):\/\/([^:\s]+):([^@\s]+)@/gi, '$1://$2:[REDACTED_PASSWORD]@'],
-    [/(?<=(?:password|passwd|secret|api_key|access_token|private_key)\s*[:=]\s*['"]?)(?!\[REDACTED_)[^\s'"]{6,}(?=['"]?)/gi, '[REDACTED_SECRET]'],
+    [/(?<=(?:[A-Z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD)|password|passwd|secret|api_key|access_token|private_key)\s*[:=]\s*['"]?)(?!\[REDACTED_)[^\s'"]{6,}(?=['"]?)/gi, '[REDACTED_SECRET]'],
     [/[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+/g, '[REDACTED_EMAIL]'],
   ];
 

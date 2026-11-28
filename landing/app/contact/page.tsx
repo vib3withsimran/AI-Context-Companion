@@ -24,14 +24,10 @@ export default function ContactPage() {
     try {
       const accessKey = process.env.NEXT_PUBLIC_WEB3FORMS_ACCESS_KEY;
 
-      // If Web3Forms access key is not set, seamlessly fallback to opening the user's mail client
-      if (!accessKey || accessKey === "YOUR_ACCESS_KEY_HERE") {
-        window.location.href = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(
-          formData.subject || "Support Inquiry: AI Context Companion"
-        )}&body=${encodeURIComponent(
-          `Name: ${formData.name}\nEmail: ${formData.email}\n\nMessage:\n${formData.message}`
-        )}`;
-        setStatus("success");
+      // Fail closed when Web3Forms key is not configured
+      if (!accessKey) {
+        setStatus("error");
+        setErrorMessage(`Contact form is not configured. Please email us directly at ${SUPPORT_EMAIL}`);
         return;
       }
 

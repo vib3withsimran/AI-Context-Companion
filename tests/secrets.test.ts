@@ -61,4 +61,19 @@ describe('Secret Sanitizer', () => {
     expect(cleanText).toContain('[REDACTED_EMAIL]');
     expect(cleanText).not.toContain('secret.dev@company.org');
   });
+
+  it('redacts Groq keys, GitLab tokens, and .env KEY/PASSWORD lines', () => {
+    const input = `
+      GROQ_API_KEY=gsk_1234567890abcdef1234567890abcdef
+      GITLAB_TOKEN=glpat-1234567890abcdef123456
+      DB_PASSWORD=super_secret_pw_99
+      MY_SERVICE_KEY="abc123xyz789secret"
+    `;
+    const { cleanText, count } = sanitizeSecrets(input);
+    expect(count).toBeGreaterThanOrEqual(4);
+    expect(cleanText).toContain('[REDACTED_GROQ_KEY]');
+    expect(cleanText).toContain('[REDACTED_GITLAB_TOKEN]');
+    expect(cleanText).not.toContain('super_secret_pw_99');
+    expect(cleanText).not.toContain('abc123xyz789secret');
+  });
 });

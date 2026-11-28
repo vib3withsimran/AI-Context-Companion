@@ -17,6 +17,8 @@ export interface Settings {
   model: string;
   analytics: boolean;
   showFloatingPill: boolean;
+  claudeEndpointOptIn?: boolean;
+  claudeStreamOptIn?: boolean;
 }
 
 export interface UsageEvent { t: number; provider: ProviderId; model: string | null; session: string }
