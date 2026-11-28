@@ -162,9 +162,12 @@ export default function LandingPage() {
     setTimeout(() => setCopiedSnippet(false), 2000);
   };
 
-  const CHROME_STORE_URL =
+  const rawStoreUrl =
     process.env.NEXT_PUBLIC_CHROME_STORE_URL ||
     "https://chromewebstore.google.com/detail/ai-context-companion/dchpdeefnchcehnjjeggbamkmehhmahp";
+  const CHROME_STORE_URL = rawStoreUrl.includes("utm_source=")
+    ? rawStoreUrl
+    : `${rawStoreUrl}${rawStoreUrl.includes("?") ? "&" : "?"}utm_source=website`;
 
   return (
     <div className="relative min-h-screen bg-[#FAFAF8] text-zinc-900 selection:bg-amber-100 selection:text-amber-900 font-sans">

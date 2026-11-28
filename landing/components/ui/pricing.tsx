@@ -26,7 +26,7 @@ export const defaultPlans: PricingPlan[] = [
     period: "forever",
     description: "100% local, privacy-first context handoff & prompt engine. Zero setup required.",
     buttonText: "Add to Chrome — Free",
-    href: "https://chromewebstore.google.com/detail/ai-context-companion/dchpdeefnchcehnjjeggbamkmehhmahp",
+    href: "https://chromewebstore.google.com/detail/ai-context-companion/dchpdeefnchcehnjjeggbamkmehhmahp?utm_source=website",
     isPopular: false,
     features: [
       "Unlimited 1-Click Context Capsules across all models",
@@ -113,9 +113,12 @@ export function Pricing({
   const handlePlanClick = (plan: PricingPlan, e: React.MouseEvent) => {
     if (plan.name === "Starter") {
       e.preventDefault();
-      const storeUrl =
+      const rawUrl =
         process.env.NEXT_PUBLIC_CHROME_STORE_URL ||
         "https://chromewebstore.google.com/detail/ai-context-companion/dchpdeefnchcehnjjeggbamkmehhmahp";
+      const storeUrl = rawUrl.includes("utm_source=")
+        ? rawUrl
+        : `${rawUrl}${rawUrl.includes("?") ? "&" : "?"}utm_source=website`;
       window.open(storeUrl, "_blank");
       return;
     }
