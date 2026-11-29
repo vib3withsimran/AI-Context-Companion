@@ -308,10 +308,14 @@ export default function IntroAnimation() {
                     </p>
                     <div className="pointer-events-auto flex items-center gap-3">
                         <a
-                            href={
-                                process.env.NEXT_PUBLIC_CHROME_STORE_URL ||
-                                "https://chromewebstore.google.com/detail/ai-context-companion/dchpdeefnchcehnjjeggbamkmehhmahp"
-                            }
+                            href={(() => {
+                                const rawUrl =
+                                    process.env.NEXT_PUBLIC_CHROME_STORE_URL ||
+                                    "https://chromewebstore.google.com/detail/ai-context-companion/dchpdeefnchcehnjjeggbamkmehhmahp";
+                                return rawUrl.includes("utm_source=")
+                                    ? rawUrl
+                                    : `${rawUrl}${rawUrl.includes("?") ? "&" : "?"}utm_source=website`;
+                            })()}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center justify-center rounded-xl bg-zinc-900 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800 transition-all cursor-pointer"
