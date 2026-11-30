@@ -155,6 +155,7 @@ const faqs = [
 export default function LandingPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [copiedSnippet, setCopiedSnippet] = useState(false);
+  const [mobileCompareTab, setMobileCompareTab] = useState<"raw" | "capsule">("capsule");
 
   const handleCopySnippet = () => {
     navigator.clipboard.writeText("## AI Context Capsule\n🎯 Goal: Multi-model handoff\n⚡ Tokens: 280\n🔒 Secrets: Redacted");
@@ -232,8 +233,8 @@ export default function LandingPage() {
         </div>
       </header>
 
-      {/* 2. Hero Section: ScrollMorphHero (3D Morphing Cards) */}
-      <section className="relative w-full h-[650px] md:h-[720px] overflow-hidden border-b border-stone-200/80">
+      {/* 2. Hero Section: ScrollMorphHero (3D Morphing Cards on Desktop, Clean Hero on Mobile) */}
+      <section className="relative w-full md:h-[720px] overflow-hidden border-b border-stone-200/80">
         <IntroAnimation />
       </section>
 
@@ -489,19 +490,91 @@ export default function LandingPage() {
           </p>
         </div>
 
-        <div className="flex justify-center">
+        {/* Mobile (< 640px): Crisp, readable interactive Before/After switcher */}
+        <div className="sm:hidden space-y-4">
+          <div className="grid grid-cols-2 gap-2 p-1 rounded-2xl bg-stone-200/70 border border-stone-300/70">
+            <button
+              type="button"
+              onClick={() => setMobileCompareTab("raw")}
+              className={`py-2 px-3 rounded-xl text-xs font-bold transition-all ${
+                mobileCompareTab === "raw"
+                  ? "bg-zinc-900 text-rose-300 shadow-sm"
+                  : "text-zinc-600 hover:text-zinc-900"
+              }`}
+            >
+              ❌ Raw Dump (9,410 tok)
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileCompareTab("capsule")}
+              className={`py-2 px-3 rounded-xl text-xs font-bold transition-all ${
+                mobileCompareTab === "capsule"
+                  ? "bg-white text-emerald-700 shadow-sm"
+                  : "text-zinc-600 hover:text-zinc-900"
+              }`}
+            >
+              ✅ Capsule (280 tok)
+            </button>
+          </div>
+
+          {mobileCompareTab === "raw" ? (
+            <div className="rounded-2xl bg-zinc-900 text-zinc-100 p-4 border border-zinc-800 shadow-md space-y-3 font-mono text-xs">
+              <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
+                <span className="text-zinc-400">Raw Chat Dump — 42 Messages</span>
+                <span className="text-rose-400 font-bold">9,410 Tokens</span>
+              </div>
+              <div className="p-2.5 rounded-lg bg-zinc-800/70 text-rose-400 break-all">
+                [LEAKED API KEY] Authorization: Bearer sk-proj-992384918...
+              </div>
+              <div className="p-2.5 rounded-lg bg-zinc-800/50 text-zinc-400 space-y-1">
+                <p>Assistant: Unhandled TypeError in bundle.js:4192</p>
+                <p className="text-zinc-500">&gt;&gt; Repeated stack trace (2,400 wasted tokens)</p>
+              </div>
+              <div className="p-2.5 rounded-lg bg-rose-950/60 border border-rose-800/50 text-rose-300 font-semibold">
+                ❌ Hallucination Risk: HIGH • Secret Exposure: CRITICAL
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-2xl bg-[#FAFAF8] text-zinc-900 p-4 border border-stone-300 shadow-md space-y-3 text-xs">
+              <div className="flex items-center justify-between border-b border-stone-200 pb-2">
+                <span className="font-bold">⚡ AI Context Capsule (280 Tokens)</span>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                  100% SANITIZED
+                </span>
+              </div>
+              <div className="p-2.5 rounded-xl bg-white border border-stone-200 space-y-1">
+                <p className="font-bold text-zinc-900">🎯 Primary Objective</p>
+                <p className="text-zinc-600 leading-relaxed">
+                  Migrate auth session handling from localStorage to HTTP-only cookies with Next.js 14 App Router.
+                </p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-white border border-stone-200 space-y-1">
+                <p className="font-bold text-zinc-900">🔒 Redacted Secrets</p>
+                <p className="font-mono text-sky-700 break-all">
+                  Authorization: Bearer [REDACTED_API_KEY]
+                </p>
+              </div>
+              <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-semibold">
+                🚀 Ready for 1-Click Injection across ChatGPT, Claude &amp; Gemini
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Tablet & Desktop (sm+): Interactive Hover/Drag Compare Slider */}
+        <div className="hidden sm:flex justify-center">
           <div className="p-3 md:p-5 rounded-3xl bg-stone-100 border border-stone-300/80 shadow-lg">
             <Compare
               firstImage={rawMessySvg}
               secondImage={cleanCapsuleSvg}
-              className="w-[320px] h-[240px] sm:w-[540px] sm:h-[400px] md:w-[760px] md:h-[520px] rounded-2xl shadow-inner border border-stone-200"
+              className="w-[540px] h-[400px] md:w-[760px] md:h-[520px] rounded-2xl shadow-inner border border-stone-200"
               slideMode="hover"
               initialSliderPercentage={50}
             />
           </div>
         </div>
 
-        <div className="mt-6 flex items-center justify-center gap-6 text-xs text-zinc-500 font-medium">
+        <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-6 text-xs text-zinc-500 font-medium text-center">
           <span className="flex items-center gap-1.5">
             <span className="size-2 rounded-full bg-rose-500" />
             Left: Raw Bloated Dump (Leaked Secrets)
