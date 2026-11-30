@@ -267,40 +267,80 @@ export default function IntroAnimation() {
     const contentOpacity = useTransform(smoothMorph, [0.8, 1], [0, 1]);
     const contentY = useTransform(smoothMorph, [0.8, 1], [20, 0]);
 
+    const storeUrl = useMemo(() => {
+        const rawUrl =
+            process.env.NEXT_PUBLIC_CHROME_STORE_URL ||
+            "https://chromewebstore.google.com/detail/ai-context-companion/dchpdeefnchcehnjjeggbamkmehhmahp";
+        return rawUrl.includes("utm_source=")
+            ? rawUrl
+            : `${rawUrl}${rawUrl.includes("?") ? "&" : "?"}utm_source=website`;
+    }, []);
+
     return (
         <div ref={containerRef} className="relative w-full h-full bg-[#FAFAF8] overflow-hidden">
-            {/* Container */}
-            <div className="flex h-full w-full flex-col items-center justify-center perspective-1000">
+            {/* Mobile-First Clean Hero (< 768px): Zero photos, immediate CTA */}
+            <div className="md:hidden flex flex-col items-center justify-center px-5 py-14 text-center">
+                <div className="flex flex-col items-center">
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-900 border border-amber-200/80 mb-4 shadow-sm">
+                        🛡️ Client-First • 100% Prompt Privacy
+                    </div>
+                    <p className="text-[11px] font-bold tracking-[0.18em] text-zinc-500 uppercase mb-2">
+                        The future of AI workflows is multi-model
+                    </p>
+                    <h1 className="text-3xl font-black text-zinc-900 tracking-tight leading-[1.1] mb-3 max-w-sm">
+                        Never lose your AI workflow.
+                    </h1>
+                    <p className="text-sm text-zinc-600 max-w-md leading-relaxed mb-6">
+                        Jump between Claude, ChatGPT, Gemini, and DeepSeek without losing context or hitting blind rate limits.
+                    </p>
+                    <div className="flex flex-col sm:flex-row items-center gap-2.5 w-full max-w-xs">
+                        <a
+                            href={storeUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="w-full inline-flex items-center justify-center rounded-xl bg-zinc-900 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800 transition-all"
+                        >
+                            Add to Chrome — Free
+                        </a>
+                        <a
+                            href="#features"
+                            className="w-full inline-flex items-center justify-center rounded-xl border border-stone-300 bg-white/90 px-5 py-2.5 text-sm font-semibold text-zinc-800 shadow-xs hover:bg-stone-50 transition-all"
+                        >
+                            Explore Features
+                        </a>
+                    </div>
+                </div>
+            </div>
 
-                {/* Intro Text (Fades out cleanly when morphing) */}
-                <div className="absolute z-0 flex flex-col items-center justify-center text-center pointer-events-none top-1/2 -translate-y-1/2 px-4">
-                    <motion.h1
+            {/* Desktop/Laptop Interactive Morph Hero (md+) */}
+            <div className="hidden md:flex h-full w-full flex-col items-center justify-center perspective-1000">
+
+                {/* Intro Text (Safely sized inside circle with soft halo so side cards never cover text) */}
+                <div className="absolute z-20 flex flex-col items-center justify-center text-center pointer-events-none top-1/2 -translate-y-1/2 px-6">
+                    <motion.div
                         initial={{ opacity: 0, y: 20, filter: "blur(10px)" }}
                         animate={introPhase === "circle" && morphValue < 0.3 ? { opacity: 1 - morphValue * 3.3, y: 0, filter: "blur(0px)" } : { opacity: 0, filter: "blur(10px)" }}
                         transition={{ duration: 0.5 }}
-                        className="text-3xl font-extrabold tracking-tight text-zinc-900 md:text-5xl max-w-2xl"
+                        className="rounded-3xl bg-[#FAFAF8]/85 backdrop-blur-[2px] px-6 py-5 max-w-[320px] lg:max-w-[390px]"
                     >
-                        The future of AI workflows is multi-model.
-                    </motion.h1>
-                    <motion.p
-                        initial={{ opacity: 0 }}
-                        animate={introPhase === "circle" && morphValue < 0.3 ? { opacity: 0.7 - morphValue * 2.3 } : { opacity: 0 }}
-                        transition={{ duration: 0.5, delay: 0.1 }}
-                        className="mt-4 text-xs font-bold tracking-[0.2em] text-zinc-500 uppercase"
-                    >
-                        Scroll or drag to morph
-                    </motion.p>
+                        <h1 className="text-2xl lg:text-4xl font-extrabold tracking-tight text-zinc-900 leading-[1.15]">
+                            The future of AI workflows is multi-model.
+                        </h1>
+                        <p className="mt-3 text-[11px] font-bold tracking-[0.2em] text-zinc-500 uppercase">
+                            Scroll or drag to morph
+                        </p>
+                    </motion.div>
                 </div>
 
                 {/* Arc Active Content (Fades in) */}
                 <motion.div
                     style={{ opacity: contentOpacity, y: contentY }}
-                    className="absolute top-[8%] z-10 flex flex-col items-center justify-center text-center pointer-events-none px-4"
+                    className="absolute top-[8%] z-20 flex flex-col items-center justify-center text-center pointer-events-none px-4"
                 >
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200/80 mb-3 shadow-sm">
                         🛡️ Client-First Architecture • 100% Prompt Privacy
                     </div>
-                    <h2 className="text-3xl md:text-6xl font-black text-zinc-900 tracking-tight mb-3">
+                    <h2 className="text-4xl lg:text-6xl font-black text-zinc-900 tracking-tight mb-3">
                         Never lose your AI workflow.
                     </h2>
                     <p className="text-sm md:text-base text-zinc-600 max-w-xl leading-relaxed mb-6">
@@ -308,14 +348,7 @@ export default function IntroAnimation() {
                     </p>
                     <div className="pointer-events-auto flex items-center gap-3">
                         <a
-                            href={(() => {
-                                const rawUrl =
-                                    process.env.NEXT_PUBLIC_CHROME_STORE_URL ||
-                                    "https://chromewebstore.google.com/detail/ai-context-companion/dchpdeefnchcehnjjeggbamkmehhmahp";
-                                return rawUrl.includes("utm_source=")
-                                    ? rawUrl
-                                    : `${rawUrl}${rawUrl.includes("?") ? "&" : "?"}utm_source=website`;
-                            })()}
+                            href={storeUrl}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center justify-center rounded-xl bg-zinc-900 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-zinc-800 transition-all cursor-pointer"
@@ -340,7 +373,7 @@ export default function IntroAnimation() {
                 </motion.div>
 
                 {/* Main Container */}
-                <div className="relative flex items-center justify-center w-full h-full">
+                <div className="relative z-10 flex items-center justify-center w-full h-full">
                     {IMAGES.slice(0, TOTAL_IMAGES).map((src, i) => {
                         let target = { x: 0, y: 0, rotation: 0, scale: 1, opacity: 1 };
 
@@ -359,8 +392,8 @@ export default function IntroAnimation() {
                             const isMobile = containerSize.width < 768;
                             const minDimension = Math.min(containerSize.width, containerSize.height);
 
-                            // A. Calculate Circle Position
-                            const circleRadius = Math.min(minDimension * 0.35, 350);
+                            // A. Calculate Circle Position (wider radius so side cards clear the center text)
+                            const circleRadius = Math.min(minDimension * 0.41, 360);
 
                             const circleAngle = (i / TOTAL_IMAGES) * 360;
                             const circleRad = (circleAngle * Math.PI) / 180;

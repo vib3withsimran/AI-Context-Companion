@@ -68,14 +68,16 @@ export function ScatteredAbout({
         </div>
       </div>
 
-      {/* mobile: copy then a tidy strip */}
+      {/* mobile: copy + 2 minimal accent photos */}
       <div className="md:hidden">
         <div className="text-center">
           <Copy title={title} body={body} cta={cta} />
         </div>
-        <div className="-mx-6 mt-10 flex gap-3 overflow-x-auto px-6 pb-2">
-          {images.slice(0, 6).map((src) => (
-            <img key={src} src={src} alt="" className="aspect-[4/5] w-[42vw] shrink-0 rounded-[12px] object-cover" />
+        <div className="mt-8 grid grid-cols-2 gap-3">
+          {images.slice(0, 2).map((src) => (
+            <div key={src} className="overflow-hidden rounded-2xl bg-[#eceae4] shadow-sm border border-stone-200/70">
+              <img src={src} alt="" className="aspect-[4/3] w-full object-cover" />
+            </div>
           ))}
         </div>
       </div>
@@ -91,8 +93,8 @@ function Copy({ title, body, cta }: { title: string; body: string; cta?: { label
       viewport={{ once: true, amount: 0.6 }}
       transition={{ duration: 0.9, ease: [0.42, 0, 0, 1] }}
     >
-      <h2 className="font-serif text-[clamp(38px,4.2vw,60px)] font-light leading-[1.05] tracking-[-0.02em] text-[#0b1424]">{title}</h2>
-      <p className="mx-auto mt-5 max-w-[42ch] text-[16px] leading-relaxed text-black/65">{body}</p>
+      <h2 className="font-serif text-[28px] sm:text-[34px] md:text-[clamp(38px,4.2vw,60px)] font-light leading-[1.12] md:leading-[1.05] tracking-[-0.02em] text-[#0b1424]">{title}</h2>
+      <p className="mx-auto mt-4 md:mt-5 max-w-[42ch] text-[14px] sm:text-[15px] md:text-[16px] leading-relaxed text-black/65">{body}</p>
       {cta && (
         <a href={cta.href} className="mt-7 inline-flex items-center gap-1 rounded-full border border-black/12 px-4 py-2 text-[14px] text-[#0b1424]">
           {cta.label}
