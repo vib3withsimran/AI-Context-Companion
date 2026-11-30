@@ -2,6 +2,7 @@ import { browser, defineBackground } from '#imports';
 import { eventsItem, getSettings, sessionsItem, warnedItem } from '@/lib/storage';
 import { usageFor } from '@/lib/usage';
 import { PROVIDER_IDS, PROVIDERS } from '@/lib/providers';
+import { improvePrompt } from '@/lib/improve';
 import type { LimitWarning, ProviderId } from '@/lib/types';
 
 const WEEK = 7 * 24 * 3_600_000;
@@ -207,6 +208,13 @@ export default defineBackground(() => {
         browser.tabs.create({ url }).then(() => sendResponse({ ok: true }));
         return true;
       }
+    }
+    if (msg?.type === 'IMPROVE_INLINE' && typeof msg?.text === 'string') {
+      getSettings()
+        .then((s) => improvePrompt(msg.text, s, { targetProvider: msg.provider as ProviderId | undefined }))
+        .then((result) => sendResponse({ ok: true, result }))
+        .catch((e: any) => sendResponse({ ok: false, error: e?.message || 'Improve failed' }));
+      return true;
     }
   });
 

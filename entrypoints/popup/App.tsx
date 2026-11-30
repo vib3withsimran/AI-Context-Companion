@@ -48,7 +48,7 @@ export default function App() {
       </nav>
 
       <main className="popup-main pr-1 pb-3">
-        {tab === 'Improve' && <Improve />}
+        {tab === 'Improve' && <Improve onOpenSettings={() => setTab('Settings')} />}
         {tab === 'Usage' && <Usage />}
         {tab === 'Handoff' && <Handoff />}
         {tab === 'Settings' && <Settings />}

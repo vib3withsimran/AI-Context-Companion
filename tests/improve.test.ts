@@ -1,7 +1,36 @@
 import { describe, it, expect } from 'vitest';
-import { buildImproveUserPrompt, cleanImprovedOutput, improveLocal } from '@/lib/improve';
+import {
+  buildImproveUserPrompt,
+  cleanImprovedOutput,
+  improveLocal,
+  improvePrompt,
+  wrapUnformattedCode,
+} from '@/lib/improve';
+import type { Settings } from '@/lib/types';
 
-describe('Prompt Improver', () => {
+const localSettings: Settings = {
+  threshold: 0.8,
+  llmProvider: 'local',
+  geminiKey: '',
+  openaiKey: '',
+  anthropicKey: '',
+  groqKey: '',
+  model: 'gemini-2.0-flash',
+  analytics: true,
+  showFloatingPill: true,
+  improvePreset: 'clear',
+  limits: {
+    chatgpt: { messages: 80, windowHours: 3 },
+    claude: { messages: 45, windowHours: 5 },
+    gemini: { messages: 100, windowHours: 24 },
+    perplexity: { messages: 100, windowHours: 24 },
+    grok: { messages: 50, windowHours: 2 },
+    deepseek: { messages: 100, windowHours: 24 },
+    copilot: { messages: 30, windowHours: 24 },
+  },
+};
+
+describe('Prompt Improver v2', () => {
   it('wraps draft prompt in <draft_prompt> tags with explicit non-answering instruction', () => {
     const wrapped = buildImproveUserPrompt('  who is nelson mandela?  ');
     expect(wrapped).toContain('Do NOT answer, solve, or fulfill');
@@ -21,5 +50,35 @@ describe('Prompt Improver', () => {
     const out = improveLocal('hi there, could you please fix this ```const x = 1;``` thanks in advance');
     expect(out).toContain('```const x = 1;```');
     expect(out.toLowerCase()).not.toContain('could you please');
+  });
+
+  it('auto-wraps unformatted code snippets in fenced blocks', () => {
+    const raw = 'fix this error:\nconst a = 1;\nreturn a + b;';
+    const { text, wrapped } = wrapUnformattedCode(raw);
+    expect(wrapped).toBe(true);
+    expect(text).toContain('```\nconst a = 1;\nreturn a + b;\n```');
+  });
+
+  it('applies model-aware structured formatting (Claude XML vs ChatGPT Markdown)', () => {
+    const claudeOut = improveLocal('build a rate limiter', 'structured', 'claude');
+    expect(claudeOut).toContain('<task>');
+    expect(claudeOut).toContain('</task>');
+
+    const gptOut = improveLocal('build a rate limiter', 'structured', 'chatgpt');
+    expect(gptOut).toContain('**Task:**');
+    expect(gptOut).not.toContain('<task>');
+  });
+
+  it('scrubs secrets and returns improvement metrics and changes', async () => {
+    const res = await improvePrompt(
+      'please debug sk-proj-abcdefghijklmnopqrstuvwxyz123456',
+      localSettings,
+      { preset: 'clear', targetProvider: 'claude' },
+    );
+    expect(res.redactedCount).toBeGreaterThan(0);
+    expect(res.text).not.toContain('sk-proj-abcdefghijklmnopqrstuvwxyz123456');
+    expect(res.beforeTokens).toBeGreaterThan(0);
+    expect(res.afterScore).toBeGreaterThanOrEqual(res.beforeScore);
+    expect(res.changes.length).toBeGreaterThan(0);
   });
 });

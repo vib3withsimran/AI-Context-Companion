@@ -13,19 +13,31 @@ import { getSettings, pendingItem } from '@/lib/storage';
 import { extractHandoffSections, renderCapsule } from '@/lib/handoff';
 import type { Conversation, LimitWarning, ProviderId } from '@/lib/types';
 
-function toast(text: string) {
+function toast(text: string, onUndo?: () => void) {
   const host = document.createElement('div');
   host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;right:20px;bottom:20px';
   const root = host.attachShadow({ mode: 'closed' });
   root.innerHTML = `
     <style>
-      .t{font:500 13px/1.4 ui-sans-serif,system-ui,sans-serif;color:#fff;max-width:320px;padding:12px 16px;border-radius:16px;
-         background:rgba(20,22,40,.85);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);
+      .t{display:flex;align-items:center;gap:10px;font:500 13px/1.4 ui-sans-serif,system-ui,sans-serif;color:#fff;max-width:340px;padding:12px 16px;border-radius:16px;
+         background:rgba(20,22,40,.9);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);
          border:1px solid rgba(255,255,255,.18);box-shadow:0 10px 40px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.15)}
-    </style><div class="t"></div>`;
-  root.querySelector('.t')!.textContent = text;
+      .u{background:rgba(99,102,241,.28);border:1px solid rgba(129,140,248,.5);color:#e0e7ff;border-radius:8px;padding:4px 9px;font-size:11px;font-weight:600;cursor:pointer;white-space:nowrap}
+      .u:hover{background:rgba(99,102,241,.45)}
+    </style><div class="t"><span class="m"></span></div>`;
+  root.querySelector('.m')!.textContent = text;
+  if (onUndo) {
+    const btn = document.createElement('button');
+    btn.className = 'u';
+    btn.textContent = 'Undo';
+    btn.addEventListener('click', () => {
+      onUndo();
+      host.remove();
+    });
+    root.querySelector('.t')!.appendChild(btn);
+  }
   document.body.appendChild(host);
-  setTimeout(() => host.remove(), 6000);
+  setTimeout(() => host.remove(), onUndo ? 8000 : 6000);
 }
 
 async function fetchRealQuota(provider: ProviderId): Promise<LimitWarning | null> {
@@ -231,6 +243,40 @@ function buildResetString(resetsAt: string | null | undefined): string | null {
   } catch { return null; }
 }
 
+async function triggerInlineImprove(provider: ProviderId) {
+  const el = findInput();
+  if (!el) {
+    toast('No chat input box found.');
+    return;
+  }
+  const original = getInputText(el);
+  if (!original.trim()) {
+    toast('Type a prompt first to improve it.');
+    return;
+  }
+  try {
+    const res: any = await browser.runtime.sendMessage({
+      type: 'IMPROVE_INLINE',
+      text: original,
+      provider,
+    });
+    if (!res?.ok || !res?.result?.text) {
+      toast('Could not improve prompt right now.');
+      return;
+    }
+    const targetEl = findInput() || el;
+    setInputText(targetEl, res.result.text);
+    const label = res.result.mode === 'ai' ? res.result.providerUsed : 'Local';
+    const shield = res.result.redactedCount > 0 ? ` · 🛡️ ${res.result.redactedCount} redacted` : '';
+    toast(`✨ Improved (${label}${shield})`, () => {
+      const restoreEl = findInput() || targetEl;
+      setInputText(restoreEl, original);
+    });
+  } catch {
+    toast('Extension updated — refresh this tab once.');
+  }
+}
+
 function mountFloatingPill(provider: ProviderId) {
   if (document.getElementById('ai-companion-pill-host')) return;
 
@@ -242,16 +288,19 @@ function mountFloatingPill(provider: ProviderId) {
 
   root.innerHTML = `
     <style>
-      .pill {
-        display: flex; align-items: center; gap: 6px;
-        background: rgba(15, 17, 30, 0.88); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-        color: #e2e8f0; font-size: 12px; font-weight: 500;
-        padding: 7px 12px; border-radius: 9999px; cursor: pointer;
-        border: 1px solid rgba(255, 255, 255, 0.18);
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
-        transition: all 0.2s ease; user-select: none;
+      .pill-bar {
+        display: flex; align-items: center;
+        background: rgba(15, 17, 30, 0.9); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+        border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 9999px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35); overflow: hidden; user-select: none;
       }
-      .pill:hover { background: rgba(30, 35, 60, 0.95); transform: translateY(-1px); border-color: rgba(99, 102, 241, 0.5); }
+      .pill-btn {
+        display: flex; align-items: center; gap: 5px; background: transparent; border: none;
+        color: #e2e8f0; font-size: 12px; font-weight: 500; padding: 7px 11px; cursor: pointer;
+        transition: background 0.15s ease;
+      }
+      .pill-btn:hover { background: rgba(99, 102, 241, 0.25); color: #fff; }
+      .pill-sep { width: 1px; height: 16px; background: rgba(255, 255, 255, 0.16); }
       .menu {
         display: none; position: absolute; bottom: 42px; right: 0;
         width: 230px; background: rgba(18, 20, 36, 0.95);
@@ -279,15 +328,26 @@ function mountFloatingPill(provider: ProviderId) {
       .close-btn { background: none; border: none; color: rgba(255, 255, 255, 0.4); cursor: pointer; font-size: 13px; }
       .close-btn:hover { color: #fff; }
     </style>
-    <div class="pill" id="pill-trigger">
-      <span>🧠</span>
-      <span>Quick Handoff</span>
+    <div class="pill-bar">
+      <button class="pill-btn" id="pill-improve-quick" title="Improve current prompt (Alt+I)">
+        <span>✨</span>
+        <span>Improve</span>
+      </button>
+      <span class="pill-sep"></span>
+      <button class="pill-btn" id="pill-trigger">
+        <span>🧠</span>
+        <span>Companion ▾</span>
+      </button>
     </div>
     <div class="menu" id="pill-menu">
       <div class="menu-header">
         <span>AI Context Companion</span>
         <button class="close-btn" id="close-menu">✕</button>
       </div>
+      <button class="btn" id="improve-inline">
+        <span>✨ Improve Prompt</span>
+        <span style="opacity:.55;font-size:10px">Alt+I</span>
+      </button>
       <button class="btn" id="copy-capsule">
         <span>📋 Copy Context Capsule</span>
       </button>
@@ -301,13 +361,24 @@ function mountFloatingPill(provider: ProviderId) {
   document.body.appendChild(host);
 
   const pill = root.getElementById('pill-trigger')!;
+  const pillImproveQuick = root.getElementById('pill-improve-quick')!;
   const menu = root.getElementById('pill-menu')!;
   const closeBtn = root.getElementById('close-menu')!;
+  const improveBtn = root.getElementById('improve-inline')!;
   const copyBtn = root.getElementById('copy-capsule')!;
   const targetContainer = root.getElementById('target-container')!;
 
   pill.addEventListener('click', () => menu.classList.toggle('open'));
   closeBtn.addEventListener('click', () => menu.classList.remove('open'));
+  pillImproveQuick.addEventListener('click', async () => {
+    menu.classList.remove('open');
+    await triggerInlineImprove(provider);
+  });
+
+  improveBtn.addEventListener('click', async () => {
+    menu.classList.remove('open');
+    await triggerInlineImprove(provider);
+  });
 
   const getHandoffText = () => {
     const { messages } = scrapeMessages(provider);
@@ -396,10 +467,15 @@ export default defineContentScript({
         });
     };
 
-    // Fast-path: listen for Enter key submission and send button click
+    // Fast-path: listen for Alt+I inline improve, Enter key submission, and send button click
     window.addEventListener(
       'keydown',
       (e) => {
+        if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'i') {
+          e.preventDefault();
+          triggerInlineImprove(provider);
+          return;
+        }
         if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
           const target = e.target as HTMLElement;
           const input = target?.closest(

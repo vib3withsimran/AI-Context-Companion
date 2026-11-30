@@ -12,6 +12,7 @@ export const DEFAULT_SETTINGS: Settings = {
   model: 'gemini-2.0-flash',
   analytics: true,
   showFloatingPill: true,
+  improvePreset: 'clear',
   limits: {
     chatgpt: { messages: 80, windowHours: 3 },
     claude: { messages: 45, windowHours: 5 },
