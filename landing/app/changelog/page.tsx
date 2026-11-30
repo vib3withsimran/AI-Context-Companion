@@ -30,14 +30,32 @@ export default function ChangelogPage() {
         </div>
 
         <div className="space-y-8">
-          {/* Release v1.0.1 */}
+          {/* Release v1.1.0 */}
           <div className="border border-stone-200 bg-white rounded-2xl p-6 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <span className="font-bold text-base text-zinc-900 flex items-center gap-2">
-                Version 1.0.1 — Store Approval &amp; Security Release
+                Version 1.1.0 — Prompt Improver v2 Release
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                   Latest
                 </span>
+              </span>
+              <span className="text-xs text-zinc-500 font-mono">December 1, 2026</span>
+            </div>
+            <ul className="list-disc pl-5 space-y-1.5 text-xs text-zinc-700 leading-relaxed">
+              <li>Upgraded floating pill into a split bar (<code>✨ Improve | 🧠 Companion ▾</code>) plus <code>Alt+I</code> shortcut for instant in-chat prompt rewriting with 1-click Undo.</li>
+              <li>Added 4 rewrite presets (<code>Clear</code>, <code>Code</code>, <code>Structured</code>, <code>Concise</code>) with model-aware formatting (Claude XML tags vs. Markdown).</li>
+              <li>Integrated pre-call secret redaction guard in Prompt Improver so API keys and tokens are scrubbed before BYOK LLM calls.</li>
+              <li>Upgraded local heuristic engine to auto-detect and wrap unformatted code blocks in fenced markdown.</li>
+              <li>Added Before / After comparison view and clarity/token breakdown in the popup Improve tab.</li>
+              <li>Fixed BYOK prompt-rewriting framing so short questions are rewritten into better prompts instead of being answered.</li>
+            </ul>
+          </div>
+
+          {/* Release v1.0.1 */}
+          <div className="border border-stone-200 bg-white/80 rounded-2xl p-6 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-base text-zinc-900 flex items-center gap-2">
+                Version 1.0.1 — Store Approval &amp; Security Release
               </span>
               <span className="text-xs text-zinc-500 font-mono">November 24, 2026</span>
             </div>
