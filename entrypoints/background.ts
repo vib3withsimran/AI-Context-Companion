@@ -15,6 +15,7 @@ import {
 } from '@/lib/storage';
 import { pickClaudeOrg } from '@/lib/claude-org';
 import { PROVIDERS } from '@/lib/providers';
+import { improvePrompt } from '@/lib/improve';
 import {
   computeBucketView,
   getOrCreateAccount,
@@ -685,6 +686,13 @@ export default defineBackground(() => {
         browser.tabs.create({ url }).then(() => sendResponse({ ok: true }));
         return true;
       }
+    }
+    if (msg?.type === 'IMPROVE_INLINE' && typeof msg?.text === 'string') {
+      getSettings()
+        .then((s) => improvePrompt(msg.text, s, { targetProvider: msg.provider as ProviderId | undefined }))
+        .then((result) => sendResponse({ ok: true, result }))
+        .catch((e: any) => sendResponse({ ok: false, error: e?.message || 'Improve failed' }));
+      return true;
     }
   });
 

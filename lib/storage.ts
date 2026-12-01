@@ -15,6 +15,7 @@ export const DEFAULT_SETTINGS: Settings = {
   showFloatingPill: true,
   claudeEndpointOptIn: false,
   claudeStreamOptIn: false,
+  improvePreset: 'clear',
   limits: {
     chatgpt: { messages: 80, windowHours: 3 },
     claude: { messages: 45, windowHours: 5 },

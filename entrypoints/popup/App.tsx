@@ -118,7 +118,7 @@ export default function App() {
             </div>
           </div>
         )}
-        {tab === 'Improve' && <Improve />}
+        {tab === 'Improve' && <Improve onOpenSettings={() => setTab('Settings')} />}
         {tab === 'Usage' && <Usage onOpenSettings={() => setTab('Settings')} />}
         {tab === 'Handoff' && <Handoff />}
         {tab === 'Settings' && <Settings />}

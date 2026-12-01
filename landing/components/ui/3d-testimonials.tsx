@@ -159,46 +159,65 @@ export function TestimonialCard({ img, name, username, body, country }: (typeof 
 
 export function Testimonials3D() {
   return (
-    <div className="border border-stone-200/80 rounded-2xl relative flex h-[480px] w-full max-w-5xl mx-auto flex-row items-center justify-center overflow-hidden bg-stone-50/50 [perspective:300px]">
-      <div
-        className="flex flex-row items-center gap-4"
-        style={{
-          transform:
-            'translateX(-60px) translateY(0px) translateZ(-80px) rotateX(18deg) rotateY(-8deg) rotateZ(16deg)',
-        }}
-      >
-        {/* Column 1 (down) */}
-        <Marquee vertical pauseOnHover repeat={3} className="[--duration:36s]">
+    <>
+      {/* Mobile Layout (< 768px): 2 clean horizontal marquee rows with narrow edge fades */}
+      <div className="md:hidden border border-stone-200/80 rounded-2xl relative flex flex-col gap-3 py-5 w-full overflow-hidden bg-stone-50/50">
+        <Marquee pauseOnHover repeat={3} className="[--duration:32s] [--gap:0.75rem]">
           {testimonials.slice(0, 4).map((review) => (
-            <TestimonialCard key={review.username} {...review} />
+            <TestimonialCard key={review.username + '-mob1'} {...review} />
           ))}
         </Marquee>
-        {/* Column 2 (up) */}
-        <Marquee vertical pauseOnHover reverse repeat={3} className="[--duration:34s]">
+        <Marquee pauseOnHover reverse repeat={3} className="[--duration:34s] [--gap:0.75rem]">
           {testimonials.slice(4, 8).map((review) => (
-            <TestimonialCard key={review.username + '-rev'} {...review} />
+            <TestimonialCard key={review.username + '-mob2'} {...review} />
           ))}
         </Marquee>
-        {/* Column 3 (down) */}
-        <Marquee vertical pauseOnHover repeat={3} className="[--duration:40s]">
-          {testimonials.slice(2, 6).map((review) => (
-            <TestimonialCard key={review.username + '-col3'} {...review} />
-          ))}
-        </Marquee>
-        {/* Column 4 (up) */}
-        <Marquee vertical pauseOnHover reverse repeat={3} className="[--duration:38s]">
-          {testimonials.slice(0, 4).map((review) => (
-            <TestimonialCard key={review.username + '-col4'} {...review} />
-          ))}
-        </Marquee>
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-[#FAFAF8] to-transparent z-10" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[#FAFAF8] to-transparent z-10" />
       </div>
 
-      {/* Gradient overlays */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#FAFAF8] to-transparent"></div>
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#FAFAF8] to-transparent"></div>
-      <div className="pointer-events-none absolute inset-y-0 left-0 w-28 bg-gradient-to-r from-[#FAFAF8] to-transparent"></div>
-      <div className="pointer-events-none absolute inset-y-0 right-0 w-28 bg-gradient-to-l from-[#FAFAF8] to-transparent"></div>
-    </div>
+      {/* Desktop/Laptop Layout (md+): 3D Perspective 4-column Marquee */}
+      <div className="hidden md:flex border border-stone-200/80 rounded-2xl relative h-[480px] w-full max-w-5xl mx-auto flex-row items-center justify-center overflow-hidden bg-stone-50/50 [perspective:300px]">
+        <div
+          className="flex flex-row items-center gap-4"
+          style={{
+            transform:
+              'translateX(-60px) translateY(0px) translateZ(-80px) rotateX(18deg) rotateY(-8deg) rotateZ(16deg)',
+          }}
+        >
+          {/* Column 1 (down) */}
+          <Marquee vertical pauseOnHover repeat={3} className="[--duration:36s]">
+            {testimonials.slice(0, 4).map((review) => (
+              <TestimonialCard key={review.username} {...review} />
+            ))}
+          </Marquee>
+          {/* Column 2 (up) */}
+          <Marquee vertical pauseOnHover reverse repeat={3} className="[--duration:34s]">
+            {testimonials.slice(4, 8).map((review) => (
+              <TestimonialCard key={review.username + '-rev'} {...review} />
+            ))}
+          </Marquee>
+          {/* Column 3 (down) */}
+          <Marquee vertical pauseOnHover repeat={3} className="[--duration:40s]">
+            {testimonials.slice(2, 6).map((review) => (
+              <TestimonialCard key={review.username + '-col3'} {...review} />
+            ))}
+          </Marquee>
+          {/* Column 4 (up) */}
+          <Marquee vertical pauseOnHover reverse repeat={3} className="[--duration:38s]">
+            {testimonials.slice(0, 4).map((review) => (
+              <TestimonialCard key={review.username + '-col4'} {...review} />
+            ))}
+          </Marquee>
+        </div>
+
+        {/* Gradient overlays */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-[#FAFAF8] to-transparent"></div>
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-[#FAFAF8] to-transparent"></div>
+        <div className="pointer-events-none absolute inset-y-0 left-0 w-28 bg-gradient-to-r from-[#FAFAF8] to-transparent"></div>
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-28 bg-gradient-to-l from-[#FAFAF8] to-transparent"></div>
+      </div>
+    </>
   );
 }
 export default Testimonials3D;

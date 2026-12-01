@@ -2,6 +2,8 @@ export type ProviderId = 'chatgpt' | 'claude' | 'gemini' | 'perplexity' | 'grok'
 
 export type LLMProvider = 'local' | 'gemini' | 'openai' | 'anthropic' | 'groq';
 
+export type ImprovePreset = 'clear' | 'code' | 'structured' | 'concise';
+
 export interface Message { role: 'user' | 'assistant'; text: string }
 
 export interface Limit { messages: number; windowHours: number }
@@ -19,6 +21,7 @@ export interface Settings {
   showFloatingPill: boolean;
   claudeEndpointOptIn?: boolean;
   claudeStreamOptIn?: boolean;
+  improvePreset: ImprovePreset;
 }
 
 export interface UsageEvent { t: number; provider: ProviderId; model: string | null; session: string }
