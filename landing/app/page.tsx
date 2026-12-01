@@ -176,7 +176,7 @@ export default function LandingPage() {
       <div className="bg-emerald-500/10 border-b border-emerald-500/20 text-emerald-950 text-xs py-2 px-4 text-center font-medium flex items-center justify-center gap-2">
         <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
         <span>
-          🎉 <strong>Officially Live on Chrome Web Store!</strong> Install AI Context Companion v1.1.0 directly into Chrome.
+          🎉 <strong>Officially Live on Chrome Web Store!</strong> Install AI Context Companion v1.2.0 directly into Chrome.
         </span>
         <a
           href={CHROME_STORE_URL}
@@ -203,7 +203,7 @@ export default function LandingPage() {
               <span className="font-bold text-sm tracking-tight text-zinc-900 flex items-center gap-1.5">
                 AI Context Companion
                 <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-stone-200/70 text-zinc-700">
-                  v1.1.0
+                  v1.2.0
                 </span>
               </span>
               <span className="text-[11px] text-zinc-500 font-medium">Cross-Model Workflow Engine</span>

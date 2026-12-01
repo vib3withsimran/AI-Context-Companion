@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS: Settings = {
   model: 'gemini-2.0-flash',
   analytics: true,
   showFloatingPill: true,
+  notificationsEnabled: true,
   claudeEndpointOptIn: false,
   claudeStreamOptIn: false,
   improvePreset: 'clear',
@@ -41,6 +42,7 @@ export const sessionsItem = storage.defineItem<Record<string, Session>>('local:s
 export const handoffsItem = storage.defineItem<Handoff[]>('local:handoffs', { fallback: [] });
 export const pendingItem = storage.defineItem<Pending | null>('local:pending', { fallback: null });
 export const warnedItem = storage.defineItem<Record<string, number>>('local:warned', { fallback: {} });
+export const usageWasActiveItem = storage.defineItem<Record<string, boolean>>('local:usage_was_active', { fallback: {} });
 export const distinctIdItem = storage.defineItem<string>('local:distinctId', { fallback: '' });
 export const usageEngineItem = storage.defineItem<UsageEngineStorage>('local:usage_engine_v2', { fallback: DEFAULT_USAGE_ENGINE });
 export const usageLockItem = storage.defineItem<number>('local:usage_fetch_lock', { fallback: 0 });

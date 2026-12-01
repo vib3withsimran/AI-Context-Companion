@@ -260,10 +260,10 @@ export default function Settings() {
         )}
       </Card>
 
-      {/* Threshold & Provider Limits */}
+      {/* Threshold, Notifications & Provider Limits */}
       <Card className="flex flex-col gap-2">
         <div className="flex justify-between text-[13px]">
-          <span>Warn me at usage threshold</span>
+          <span>Usage alert threshold</span>
           <span className="text-white/60">{Math.round(s.threshold * 100)}%</span>
         </div>
         <input
@@ -274,6 +274,14 @@ export default function Settings() {
           value={Math.round(s.threshold * 100)}
           onChange={(e) => setS({ ...s, threshold: Number(e.target.value) / 100 })}
         />
+        <label className="flex items-center justify-between pt-1 text-[12px] text-white/75">
+          <span>Enable threshold &amp; 0% reset notifications</span>
+          <input
+            type="checkbox"
+            checked={s.notificationsEnabled !== false}
+            onChange={(e) => setS({ ...s, notificationsEnabled: e.target.checked })}
+          />
+        </label>
         <details className="mt-1">
           <summary className="cursor-pointer text-[12px] text-white/50 hover:text-white/80">
             Provider limits (estimates)

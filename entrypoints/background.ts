@@ -11,10 +11,12 @@ import {
   settingsItem,
   usageEngineItem,
   usageLockItem,
+  usageWasActiveItem,
   warnedItem,
 } from '@/lib/storage';
 import { pickClaudeOrg } from '@/lib/claude-org';
-import { PROVIDERS } from '@/lib/providers';
+import { PROVIDER_IDS, PROVIDERS } from '@/lib/providers';
+import { usageFor } from '@/lib/usage';
 import { improvePrompt } from '@/lib/improve';
 import {
   computeBucketView,
@@ -315,12 +317,53 @@ async function getClaudeLimitSummary(): Promise<LimitWarning | null> {
   };
 }
 
+async function isActiveTabClaude(): Promise<boolean> {
+  try {
+    const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.url) return false;
+    return new URL(tab.url).hostname === 'claude.ai';
+  } catch {
+    return false;
+  }
+}
+
+async function sendToastToTab(text: string, preferredTabId?: number, provider?: ProviderId) {
+  if (preferredTabId) {
+    const sent = await browser.tabs
+      .sendMessage(preferredTabId, { type: 'TOAST', text })
+      .then(() => true)
+      .catch(() => false);
+    if (sent) return;
+  }
+  const [activeTab] = await browser.tabs.query({ active: true, currentWindow: true }).catch(() => []);
+  if (activeTab?.id) {
+    const sent = await browser.tabs
+      .sendMessage(activeTab.id, { type: 'TOAST', text })
+      .then(() => true)
+      .catch(() => false);
+    if (sent) return;
+  }
+  if (provider === 'claude') {
+    const tabs = await browser.tabs.query({ url: '*://claude.ai/*' }).catch(() => []);
+    if (tabs[0]?.id) {
+      await browser.tabs.sendMessage(tabs[0].id, { type: 'TOAST', text }).catch(() => {});
+    }
+  }
+}
+
 async function updateBadge() {
-  const s = await getSettings();
+  const [s, onClaude] = await Promise.all([getSettings(), isActiveTabClaude()]);
+  await browser.action.setTitle({ title: 'AI Context Companion' });
+
+  // Only show the badge when the active tab is claude.ai
+  if (!onClaude) {
+    await browser.action.setBadgeText({ text: '' });
+    return;
+  }
+
   const { buckets, plan } = await getClaudeBucketsSummary();
 
-  // Badge shows ONLY provider-reported Claude numbers. It never mixes in other providers' activity counts
-  // measured against guessed limits, which used to override the real percentage with a made-up one.
+  // Badge shows ONLY provider-reported Claude numbers.
   const usable = buckets.filter(
     (b) =>
       b.pct !== null &&
@@ -341,30 +384,33 @@ async function updateBadge() {
 
   if (!lead) {
     if (plan === 'Free') {
-      // Free accounts report no limits through the usage endpoint, so say so instead of showing nothing
       await browser.action.setBadgeText({ text: '?' });
       await browser.action.setBadgeBackgroundColor({ color: '#6b7280' });
-      await browser.action.setTitle({
-        title: s.claudeStreamOptIn
-          ? 'Claude Free: waiting for a reply to read your limits'
-          : 'Claude Free: turn on the reply reader in Usage to see your limits',
-      });
     } else {
       await browser.action.setBadgeText({ text: '' });
-      await browser.action.setTitle({ title: 'AI Context Companion' });
     }
     return;
   }
-  await browser.action.setTitle({ title: 'AI Context Companion' });
+
   const pct = lead.pct as number;
-  await browser.action.setBadgeText({ text: `${prefix}${pct}` });
+  const badgeText = `${prefix}${pct}%`.slice(0, 4);
+  await browser.action.setBadgeText({ text: badgeText });
   await browser.action.setBadgeBackgroundColor({
-    color: lead.confidence === 'exact_stale' ? '#6b7280' : pct >= warnPct ? '#f43f5e' : '#6366f1',
+    color:
+      lead.confidence === 'exact_stale'
+        ? '#6b7280'
+        : pct >= warnPct
+        ? '#f43f5e'
+        : pct >= 60
+        ? '#f59e0b'
+        : '#6366f1',
   });
 }
 
 async function checkClaudeThresholdAlerts(tabId: number | undefined, threshold: number, now: number) {
-  if (!tabId) return;
+  const settings = await getSettings();
+  if (settings.notificationsEnabled === false) return;
+
   const { buckets } = await getClaudeBucketsSummary();
   const hit = buckets.find(
     (b) =>
@@ -379,12 +425,69 @@ async function checkClaudeThresholdAlerts(tabId: number | undefined, threshold: 
   if (!warned.claude || now - warned.claude > 3_600_000) {
     warned.claude = now;
     await warnedItem.setValue(warned);
-    await browser.tabs
-      .sendMessage(tabId, {
-        type: 'TOAST',
-        text: `Claude (${hit.label}): ~${hit.pct}% used. Consider saving a handoff.`,
-      })
-      .catch(() => {});
+    await sendToastToTab(
+      `Claude (${hit.label}): ~${hit.pct}% used. Consider saving a handoff.`,
+      tabId,
+      'claude',
+    );
+  }
+}
+
+async function checkUsageResets(preferredTabId?: number) {
+  const [settings, events, wasActive, claudeSummary] = await Promise.all([
+    getSettings(),
+    eventsItem.getValue(),
+    usageWasActiveItem.getValue(),
+    getClaudeBucketsSummary(),
+  ]);
+
+  const nextActive: Record<string, boolean> = { ...wasActive };
+  let changed = false;
+
+  // 1. Check Claude buckets for >0% -> 0% / expired reset
+  const usableClaude = claudeSummary.buckets.filter(
+    (b) => !(b.confidence === 'estimated' && b.source === 'local'),
+  );
+  const claudeAboveZero = usableClaude.some(
+    (b) => b.pct !== null && b.pct > 0 && b.phase !== 'expired_idle',
+  );
+  const claudeResetToZero =
+    usableClaude.length > 0 &&
+    usableClaude.every((b) => b.phase === 'expired_idle' || b.pct === 0 || b.pct === null);
+
+  if (claudeAboveZero) {
+    if (!nextActive.claude) {
+      nextActive.claude = true;
+      changed = true;
+    }
+  } else if (nextActive.claude && claudeResetToZero) {
+    nextActive.claude = false;
+    changed = true;
+    if (settings.notificationsEnabled !== false) {
+      await sendToastToTab('Claude usage window has reset to 0%.', preferredTabId, 'claude');
+    }
+  }
+
+  // 2. Check all other AI tools for >0 -> 0% reset
+  for (const p of PROVIDER_IDS) {
+    if (p === 'claude') continue;
+    const stat = usageFor(events, p, settings.limits[p]);
+    if (stat.used > 0) {
+      if (!nextActive[p]) {
+        nextActive[p] = true;
+        changed = true;
+      }
+    } else if (nextActive[p]) {
+      nextActive[p] = false;
+      changed = true;
+      if (settings.notificationsEnabled !== false) {
+        await sendToastToTab(`${PROVIDERS[p].name} usage window has reset to 0%.`, preferredTabId, p);
+      }
+    }
+  }
+
+  if (changed) {
+    await usageWasActiveItem.setValue(nextActive);
   }
 }
 
@@ -441,8 +544,24 @@ async function onMessageSent(msg: any, tabId?: number) {
 
     // Check threshold across all buckets (exact_fresh or recent as_of_last_reply within 5m)
     await checkClaudeThresholdAlerts(tabId, settings.threshold, now);
+  } else if (settings.notificationsEnabled !== false && tabId) {
+    const stat = usageFor(events, provider, settings.limits[provider]);
+    if (stat.ratio >= settings.threshold) {
+      const warned = await warnedItem.getValue();
+      const windowMs = settings.limits[provider].windowHours * 3_600_000;
+      if (!warned[provider] || now - warned[provider] > windowMs) {
+        warned[provider] = now;
+        await warnedItem.setValue(warned);
+        await sendToastToTab(
+          `${PROVIDERS[provider].name}: ${stat.used}/${stat.limit} messages used (${Math.round(stat.ratio * 100)}%). Consider saving a handoff.`,
+          tabId,
+          provider,
+        );
+      }
+    }
   }
 
+  await checkUsageResets(tabId);
   await updateBadge();
 }
 
@@ -625,6 +744,7 @@ export default defineBackground(() => {
 
           await mutateEngine((st) => ingestReadings(st, valid, now));
           await checkClaudeThresholdAlerts(sender.tab?.id, settings.threshold, now);
+          await checkUsageResets(sender.tab?.id);
           await updateBadge();
           return { ok: true };
         })
@@ -722,6 +842,11 @@ export default defineBackground(() => {
   void syncStreamScript();
   settingsItem.watch(() => {
     void syncStreamScript();
+    void updateBadge();
+  });
+  browser.tabs?.onActivated?.addListener(() => void updateBadge());
+  browser.tabs?.onUpdated?.addListener((_tabId, info) => {
+    if (info.url || info.status === 'complete') void updateBadge();
   });
   browser.permissions?.onAdded?.addListener(() => void syncStreamScript());
   browser.permissions?.onRemoved?.addListener(() => void syncStreamScript());
@@ -740,6 +865,7 @@ export default defineBackground(() => {
       const settings = await getSettings();
       if (settings.claudeEndpointOptIn) await syncClaudeEndpoint(false);
     }
+    await checkUsageResets();
     await updateBadge();
   });
 });

@@ -30,14 +30,32 @@ export default function ChangelogPage() {
         </div>
 
         <div className="space-y-8">
-          {/* Release v1.1.0 */}
+          {/* Release v1.2.0 */}
           <div className="border border-stone-200 bg-white rounded-2xl p-6 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <span className="font-bold text-base text-zinc-900 flex items-center gap-2">
-                Version 1.1.0 — Prompt Improver v2 Release
+                Version 1.2.0 — Claude Usage Radar v2 &amp; Smart Alerts
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                   Latest
                 </span>
+              </span>
+              <span className="text-xs text-zinc-500 font-mono">December 2, 2026</span>
+            </div>
+            <ul className="list-disc pl-5 space-y-1.5 text-xs text-zinc-700 leading-relaxed">
+              <li>Added full Claude Usage Radar supporting both paid <code>/usage</code> API sync and Free-plan limits via an optional runtime-registered reply reader (<code>As of last reply</code>, numbers only, never chats).</li>
+              <li>Added multi-organization selection &amp; pinning for Claude accounts with multiple workspaces.</li>
+              <li>Cleaned up Usage tab: Claude Usage Radar (5h &amp; weekly limits) appears when <code>claude.ai</code> is open, while other pages show Claude&apos;s 5-hour window inside All Assistants.</li>
+              <li>Upgraded toolbar badge to display <code>%</code> on <code>claude.ai</code> only with 3-tier color coding (Indigo &lt;60%, Amber 60–79%, Rose Red at threshold).</li>
+              <li>Added customizable threshold alerts and automatic <code>0%</code> window-reset notifications for all supported AI tools, with a toggle in Settings.</li>
+              <li>Removed the <code>cookies</code> permission and moved the Claude reply reader to Chrome&apos;s optional <code>scripting</code> permission.</li>
+            </ul>
+          </div>
+
+          {/* Release v1.1.0 */}
+          <div className="border border-stone-200 bg-white/80 rounded-2xl p-6 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-base text-zinc-900 flex items-center gap-2">
+                Version 1.1.0 — Prompt Improver v2 Release
               </span>
               <span className="text-xs text-zinc-500 font-mono">December 1, 2026</span>
             </div>

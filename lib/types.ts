@@ -19,6 +19,7 @@ export interface Settings {
   model: string;
   analytics: boolean;
   showFloatingPill: boolean;
+  notificationsEnabled?: boolean;
   claudeEndpointOptIn?: boolean;
   claudeStreamOptIn?: boolean;
   improvePreset: ImprovePreset;
