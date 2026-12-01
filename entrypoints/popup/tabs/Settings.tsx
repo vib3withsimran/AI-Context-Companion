@@ -1,3 +1,4 @@
+import { disableStreamReader, enableStreamReader } from '@/lib/stream-permission';
 import { useEffect, useState } from 'react';
 import { Btn, Card, Muted, useFlash, useItem } from '../ui';
 import { DEFAULT_SETTINGS, handoffsItem, settingsItem, userPlanItem } from '@/lib/storage';
@@ -320,12 +321,19 @@ export default function Settings() {
         />
       </label>
 
-      <label className="flex items-center justify-between px-1 text-[12px] text-white/70" title="Opt-in: reads only numeric limit frames from Claude reply streams in memory (never reads prompts or reply text)">
-        <span>Read Claude Free-tier limits from reply stream</span>
+      <label className="flex items-center justify-between px-1 text-[12px] text-white/70" title="Opt-in: reads only numeric limit values from Claude replies in memory (never stores prompts or reply text). Asks for the optional scripting permission.">
+        <span>Read Claude limits from replies (asks for permission)</span>
         <input
           type="checkbox"
           checked={!!s.claudeStreamOptIn}
-          onChange={(e) => setS({ ...s, claudeStreamOptIn: e.target.checked })}
+          onChange={async (e) => {
+            if (e.target.checked) {
+              // Must run inside this click: the browser permission prompt needs a user gesture
+              await enableStreamReader(s);
+            } else {
+              await disableStreamReader(s);
+            }
+          }}
         />
       </label>
 

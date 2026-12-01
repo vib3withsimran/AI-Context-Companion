@@ -1,15 +1,20 @@
 import { browser, defineBackground } from '#imports';
 import {
+  DEFAULT_STREAM_DIAG,
+  claudeOrgPinnedItem,
+  claudeOrgsItem,
+  streamDiagItem,
   eventsItem,
   getSettings,
   getUsageEngineState,
   sessionsItem,
+  settingsItem,
   usageEngineItem,
   usageLockItem,
   warnedItem,
 } from '@/lib/storage';
-import { usageFor } from '@/lib/usage';
-import { PROVIDER_IDS, PROVIDERS } from '@/lib/providers';
+import { pickClaudeOrg } from '@/lib/claude-org';
+import { PROVIDERS } from '@/lib/providers';
 import {
   computeBucketView,
   getOrCreateAccount,
@@ -17,9 +22,10 @@ import {
   parseUsage,
   recordTurnEvent,
   redactSchema,
+  resolveAccountKey,
 } from '@/lib/usage-engine';
 import type { LimitWarning, ProviderId } from '@/lib/types';
-import type { BucketReading, ComputedBucketView, TurnEvent } from '@/lib/usage-types';
+import type { BucketReading, ComputedBucketView, TurnEvent, UsageEngineStorage } from '@/lib/usage-types';
 
 const WEEK = 7 * 24 * 3_600_000;
 const MAX_RESET_BOUND_MS = 8 * 24 * 3_600_000;
@@ -60,7 +66,34 @@ async function fetchJsonWithTimeout(url: string, timeoutMs = 10_000): Promise<Re
 }
 
 /**
- * Fetch Claude quota via opt-in internal endpoint with single-flight lock and exponential backoff.
+ * Serialize every read-modify-write of the usage engine state.
+ * Turn recording, stream readings, endpoint syncs and UI ingests all run in this worker; without a queue,
+ * two of them can read the same old state and the later write silently erases the earlier one
+ * (for example a just-recorded turn or a fresh provider reading).
+ */
+let engineChain: Promise<unknown> = Promise.resolve();
+function mutateEngine(fn: (state: UsageEngineStorage) => UsageEngineStorage): Promise<UsageEngineStorage> {
+  const run = engineChain.then(async () => {
+    const next = fn(await getUsageEngineState());
+    await usageEngineItem.setValue(next);
+    return next;
+  });
+  engineChain = run.catch(() => undefined);
+  return run;
+}
+
+async function saveOrgs(orgs: Array<{ id: string; label: string; plan?: string | null }> | undefined) {
+  if (!orgs?.length) return;
+  await claudeOrgsItem.setValue(orgs.map((o) => ({ id: o.id, label: o.label, plan: o.plan ?? null })));
+}
+
+const MIN_SYNC_GAP_MS = 20_000;
+let lastSyncAttemptAt = 0;
+
+/**
+ * Fetch Claude quota via opt-in internal endpoint with single-flight lock and backoff.
+ * The organization is chosen deliberately (user pin > organization claude.ai is using > last synced > chat-capable),
+ * never blindly `orgs[0]`, because each organization reports different usage.
  */
 async function syncClaudeEndpoint(force = false): Promise<{ ok: boolean; error?: string }> {
   const settings = await getSettings();
@@ -73,6 +106,9 @@ async function syncClaudeEndpoint(force = false): Promise<{ ok: boolean; error?:
   if (!force && lockTs && now - lockTs < LOCK_TTL_MS) {
     return { ok: false, error: 'Sync already in progress' };
   }
+  if (!force && now - lastSyncAttemptAt < MIN_SYNC_GAP_MS) {
+    return { ok: false, error: 'Throttled' };
+  }
 
   const state = await getUsageEngineState();
   if (!force && state.backoffUntil && now < state.backoffUntil) {
@@ -80,56 +116,65 @@ async function syncClaudeEndpoint(force = false): Promise<{ ok: boolean; error?:
   }
 
   await usageLockItem.setValue(now);
+  lastSyncAttemptAt = now;
+
+  const setBackoff = (attempts: number, delayMs: number) =>
+    mutateEngine((s) => ({ ...s, backoffAttempts: attempts, backoffUntil: Date.now() + delayMs }));
+  const clearBackoff = (s: UsageEngineStorage): UsageEngineStorage => ({
+    ...s,
+    backoffAttempts: 0,
+    backoffUntil: undefined,
+  });
 
   try {
+    const pinned = await claudeOrgPinnedItem.getValue();
+    const sticky = state.activeAccountKey && state.activeAccountKey !== 'default' ? state.activeAccountKey : null;
+
     // 1. Prefer same-origin fetch from an open claude.ai tab (avoids MV3 service-worker cookie/Cloudflare blocks)
     try {
       const claudeTabs = await browser.tabs.query({ url: '*://claude.ai/*' });
       for (const t of claudeTabs) {
         if (!t.id) continue;
-        const tabRes: any = await browser.tabs.sendMessage(t.id, { type: 'SYNC_CLAUDE_SAME_ORIGIN' }).catch(() => null);
+        const tabRes: any = await browser.tabs
+          .sendMessage(t.id, { type: 'SYNC_CLAUDE_SAME_ORIGIN', pinnedOrgId: pinned, stickyOrgId: sticky })
+          .catch(() => null);
         if (tabRes?.schemaReport) lastSchemaReport = tabRes.schemaReport;
         if (tabRes?.ok && Array.isArray(tabRes.readings) && tabRes.readings.length > 0) {
-          const nextState = ingestReadings(state, tabRes.readings as BucketReading[], Date.now());
-          await usageEngineItem.setValue({
-            ...nextState,
-            backoffAttempts: 0,
-            backoffUntil: undefined,
-          });
+          await saveOrgs(tabRes.orgs);
+          await mutateEngine((s) => clearBackoff(ingestReadings(s, tabRes.readings as BucketReading[], Date.now())));
+          return { ok: true };
+        }
+        if (tabRes?.ok && tabRes.shape === 'empty') {
+          await saveOrgs(tabRes.orgs);
           return { ok: true };
         }
       }
     } catch { /* fall back to background fetch */ }
 
     // 2. Background fetch fallback (uses credentials: 'include', no cookies permission needed)
-    let orgId: string | null = null;
     const orgRes = await fetchJsonWithTimeout('https://claude.ai/api/organizations');
-    if (orgRes.ok) {
-      const ct = orgRes.headers.get('content-type') || '';
-      if (ct.includes('application/json')) {
-        const orgs = await orgRes.json();
-        orgId = orgs?.[0]?.uuid || orgs?.[0]?.id || null;
-      }
-    } else if (orgRes.status === 401 || orgRes.status === 403) {
+    if (orgRes.status === 401 || orgRes.status === 403) {
+      await setBackoff(1, 15 * 60_000);
       return { ok: false, error: 'Not signed in to claude.ai' };
     }
-
+    let pick = pickClaudeOrg(null, []);
+    if (orgRes.ok && (orgRes.headers.get('content-type') || '').includes('application/json')) {
+      pick = pickClaudeOrg(await orgRes.json(), [pinned, sticky]);
+    }
+    await saveOrgs(pick.orgs);
+    const orgId = pick.id;
     if (!orgId) return { ok: false, error: 'No Claude organization found' };
 
     const usageRes = await fetchJsonWithTimeout(`https://claude.ai/api/organizations/${orgId}/usage`);
 
     if (usageRes.status === 401 || usageRes.status === 403) {
+      await setBackoff(1, 15 * 60_000);
       return { ok: false, error: 'Session unauthorized — please visit claude.ai' };
     }
 
     if (usageRes.status === 429 || usageRes.status >= 500) {
       const attempts = (state.backoffAttempts ?? 0) + 1;
-      const delay = Math.min(30 * 60_000, 30_000 * Math.pow(2, attempts - 1));
-      await usageEngineItem.setValue({
-        ...state,
-        backoffAttempts: attempts,
-        backoffUntil: Date.now() + delay,
-      });
+      await setBackoff(attempts, Math.min(30 * 60_000, 30_000 * Math.pow(2, attempts - 1)));
       return { ok: false, error: `HTTP ${usageRes.status} — backing off` };
     }
 
@@ -142,6 +187,8 @@ async function syncClaudeEndpoint(force = false): Promise<{ ok: boolean; error?:
     lastSchemaReport = {
       shape: parsed.shape,
       unknownKeys: parsed.unknownKeys,
+      orgCount: pick.orgs.length,
+      orgPick: { reason: pick.reason, ambiguous: pick.ambiguous },
       schema: redactSchema(data),
     };
     const readings = parsed.buckets;
@@ -151,26 +198,17 @@ async function syncClaudeEndpoint(force = false): Promise<{ ok: boolean; error?:
         return { ok: true };
       }
       // Schema drift protection: mark error without wiping existing anchor
-      const acc = getOrCreateAccount(state, orgId);
-      await usageEngineItem.setValue({
-        ...state,
-        accounts: {
-          ...state.accounts,
-          [orgId]: {
-            ...acc,
-            lastError: 'Schema drift: unrecognized usage response shape',
-          },
-        },
+      await mutateEngine((s) => {
+        const acc = getOrCreateAccount(s, orgId);
+        return {
+          ...s,
+          accounts: { ...s.accounts, [orgId]: { ...acc, lastError: 'Schema drift: unrecognized usage response shape' } },
+        };
       });
       return { ok: false, error: 'Unrecognized response shape' };
     }
 
-    const nextState = ingestReadings(state, readings, Date.now());
-    await usageEngineItem.setValue({
-      ...nextState,
-      backoffAttempts: 0,
-      backoffUntil: undefined,
-    });
+    await mutateEngine((s) => clearBackoff(ingestReadings(s, readings, Date.now())));
     return { ok: true };
   } catch (e: any) {
     return { ok: false, error: e?.message || 'Network error' };
@@ -179,21 +217,40 @@ async function syncClaudeEndpoint(force = false): Promise<{ ok: boolean; error?:
   }
 }
 
+const KIND_RANK: Record<string, number> = { session: 0, weekly_all: 1, weekly_model: 2, other: 3 };
+
 async function getClaudeBucketsSummary(): Promise<{
   accountKey: string;
   buckets: ComputedBucketView[];
   lastSyncAt: number;
   lastError?: string;
+  orgs: Array<{ id: string; label: string; plan?: string | null }>;
+  pinnedOrgId: string | null;
+  plan: string | null;
+  streamDiag: typeof DEFAULT_STREAM_DIAG;
 }> {
-  const state = await getUsageEngineState();
-  const acc = getOrCreateAccount(state, state.activeAccountKey || 'default');
+  const [state, pinned, orgs, streamDiag] = await Promise.all([
+    getUsageEngineState(),
+    claudeOrgPinnedItem.getValue(),
+    claudeOrgsItem.getValue(),
+    streamDiagItem.getValue(),
+  ]);
+  const key = pinned && state.accounts[pinned] ? pinned : state.activeAccountKey || 'default';
+  const acc = getOrCreateAccount(state, key);
   const now = Date.now();
-  const buckets = Object.values(acc.buckets).map((b) => computeBucketView(b, now));
+  const buckets = Object.values(acc.buckets)
+    .map((b) => computeBucketView(b, now))
+    .sort((a, b) => (KIND_RANK[a.kind] ?? 9) - (KIND_RANK[b.kind] ?? 9) || a.label.localeCompare(b.label));
   return {
     accountKey: acc.accountKey,
     buckets,
     lastSyncAt: acc.lastSyncAt,
     lastError: acc.lastError,
+    orgs,
+    pinnedOrgId: pinned,
+    // Plan of the organization being shown; with a single organization its plan applies
+    plan: (orgs.find((o) => o.id === acc.accountKey) ?? (orgs.length === 1 ? orgs[0] : undefined))?.plan ?? null,
+    streamDiag,
   };
 }
 
@@ -258,24 +315,51 @@ async function getClaudeLimitSummary(): Promise<LimitWarning | null> {
 }
 
 async function updateBadge() {
-  const [s, events] = await Promise.all([getSettings(), eventsItem.getValue()]);
-  let top = 0;
+  const s = await getSettings();
+  const { buckets, plan } = await getClaudeBucketsSummary();
 
-  // Check Claude engine first
-  const { buckets } = await getClaudeBucketsSummary();
-  for (const b of buckets) {
-    if (b.pct !== null) top = Math.max(top, b.pct / 100);
+  // Badge shows ONLY provider-reported Claude numbers. It never mixes in other providers' activity counts
+  // measured against guessed limits, which used to override the real percentage with a made-up one.
+  const usable = buckets.filter(
+    (b) =>
+      b.pct !== null &&
+      (b.confidence === 'exact_fresh' || b.confidence === 'exact_stale' || b.confidence === 'as_of_last_reply'),
+  );
+  const session = usable.find((b) => b.kind === 'session');
+  const weeklyTop = usable
+    .filter((b) => b.kind !== 'session')
+    .sort((a, b) => (b.pct as number) - (a.pct as number))[0];
+  const warnPct = s.threshold * 100;
+
+  let lead = session;
+  let prefix = '';
+  if (weeklyTop && (!session || ((weeklyTop.pct as number) >= warnPct && (weeklyTop.pct as number) > (session.pct as number)))) {
+    lead = weeklyTop;
+    prefix = 'W';
   }
 
-  // Check other providers activity
-  for (const p of PROVIDER_IDS) {
-    if (p === 'claude') continue;
-    top = Math.max(top, usageFor(events, p, s.limits[p]).ratio);
+  if (!lead) {
+    if (plan === 'Free') {
+      // Free accounts report no limits through the usage endpoint, so say so instead of showing nothing
+      await browser.action.setBadgeText({ text: '?' });
+      await browser.action.setBadgeBackgroundColor({ color: '#6b7280' });
+      await browser.action.setTitle({
+        title: s.claudeStreamOptIn
+          ? 'Claude Free: waiting for a reply to read your limits'
+          : 'Claude Free: turn on the reply reader in Usage to see your limits',
+      });
+    } else {
+      await browser.action.setBadgeText({ text: '' });
+      await browser.action.setTitle({ title: 'AI Context Companion' });
+    }
+    return;
   }
-
-  const pct = Math.round(top * 100);
-  await browser.action.setBadgeText({ text: pct > 0 ? `${pct}` : '' });
-  await browser.action.setBadgeBackgroundColor({ color: top >= s.threshold ? '#f43f5e' : '#6366f1' });
+  await browser.action.setTitle({ title: 'AI Context Companion' });
+  const pct = lead.pct as number;
+  await browser.action.setBadgeText({ text: `${prefix}${pct}` });
+  await browser.action.setBadgeBackgroundColor({
+    color: lead.confidence === 'exact_stale' ? '#6b7280' : pct >= warnPct ? '#f43f5e' : '#6366f1',
+  });
 }
 
 async function checkClaudeThresholdAlerts(tabId: number | undefined, threshold: number, now: number) {
@@ -333,10 +417,9 @@ async function onMessageSent(msg: any, tabId?: number) {
 
   // Track 2: Record rich TurnEvent in Claude usage engine
   if (provider === 'claude') {
-    const state = await getUsageEngineState();
     const turn: TurnEvent = {
       id: msg.turnId || `${msg.sessionId}:${now}`,
-      accountKey: msg.accountKey || state.activeAccountKey || 'default',
+      accountKey: msg.accountKey || 'default', // resolved against the account that has provider data
       t: now,
       model: msg.model ?? undefined,
       effort: msg.effort,
@@ -347,14 +430,63 @@ async function onMessageSent(msg: any, tabId?: number) {
       aborted: false,
       settled: true,
     };
-    const nextState = recordTurnEvent(state, turn);
-    await usageEngineItem.setValue(nextState);
+    await mutateEngine((state) => recordTurnEvent(state, turn));
+
+    // Re-read the provider's number shortly after the reply instead of showing a guess in the meantime.
+    // Re-creating the alarm debounces rapid consecutive sends. (Chrome alarms fire no sooner than ~30 s.)
+    if (settings.claudeEndpointOptIn) {
+      browser.alarms?.create?.('claude-post-send', { when: now + 30_000 });
+    }
 
     // Check threshold across all buckets (exact_fresh or recent as_of_last_reply within 5m)
     await checkClaudeThresholdAlerts(tabId, settings.threshold, now);
   }
 
   await updateBadge();
+}
+
+const STREAM_SCRIPT_ID = 'ai-cc-claude-stream';
+const STREAM_SCRIPT_FILE = '/content-scripts/claude-stream.js' as const;
+let streamSyncChain: Promise<unknown> = Promise.resolve();
+
+/**
+ * The Claude reply reader is NOT in the manifest. It is registered here only while the user has opted in AND the
+ * optional `scripting` permission is granted, and it is unregistered the moment either stops being true.
+ */
+function syncStreamScript(): Promise<unknown> {
+  streamSyncChain = streamSyncChain.then(doSyncStreamScript).catch(() => undefined);
+  return streamSyncChain;
+}
+
+async function doSyncStreamScript() {
+  if (!browser.scripting?.registerContentScripts) return;
+  const settings = await getSettings();
+  const granted = await browser.permissions.contains({ permissions: ['scripting'] }).catch(() => false);
+  const want = !!settings.claudeStreamOptIn && granted;
+  const existing = await browser.scripting.getRegisteredContentScripts({ ids: [STREAM_SCRIPT_ID] }).catch(() => []);
+
+  if (want && existing.length === 0) {
+    await browser.scripting.registerContentScripts([
+      {
+        id: STREAM_SCRIPT_ID,
+        matches: ['*://claude.ai/*'],
+        js: [STREAM_SCRIPT_FILE],
+        runAt: 'document_start' as const,
+        world: 'MAIN' as const,
+        persistAcrossSessions: true,
+      },
+    ]);
+    // Registration only affects pages loaded from now on, so also start it in tabs that are already open
+    const tabs = await browser.tabs.query({ url: '*://claude.ai/*' }).catch(() => []);
+    for (const t of tabs) {
+      if (!t.id) continue;
+      await browser.scripting
+        .executeScript({ target: { tabId: t.id }, files: [STREAM_SCRIPT_FILE], world: 'MAIN' as const })
+        .catch(() => undefined);
+    }
+  } else if (!want && existing.length > 0) {
+    await browser.scripting.unregisterContentScripts({ ids: [STREAM_SCRIPT_ID] }).catch(() => undefined);
+  }
 }
 
 export default defineBackground(() => {
@@ -365,13 +497,66 @@ export default defineBackground(() => {
     }
 
     if (msg?.type === 'INGEST_READINGS' && Array.isArray(msg?.readings)) {
-      getUsageEngineState()
-        .then((state) => ingestReadings(state, msg.readings as BucketReading[], Date.now()))
-        .then((nextState) => usageEngineItem.setValue(nextState))
+      mutateEngine((state) => ingestReadings(state, msg.readings as BucketReading[], Date.now()))
         .then(() => updateBadge())
         .then(() => sendResponse({ ok: true }))
         .catch(() => sendResponse({ ok: false }));
       return true;
+    }
+
+    if (msg?.type === 'STREAM_DIAG' && msg?.diag && typeof msg.diag === 'object') {
+      const originOk = sender.id === browser.runtime.id && sender.tab?.url?.startsWith('https://claude.ai/');
+      if (!originOk) {
+        sendResponse({ ok: false });
+        return false;
+      }
+      getSettings()
+        .then(async (settings) => {
+          if (!settings.claudeStreamOptIn) return;
+          // Accept only short, safe names and size-capped shapes; nothing here can contain message text
+          const safe = (v: unknown): v is string => typeof v === 'string' && /^[a-z0-9_.:/-]{0,120}$/i.test(v);
+          const safeRequest = (v: unknown): v is string =>
+            typeof v === 'string' && /^[A-Za-z0-9_.:/+\[\] -]{0,160}$/.test(v);
+          const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.min(v, 1e6) : 0);
+          const d = msg.diag as any;
+          const prev = { ...DEFAULT_STREAM_DIAG, ...(await streamDiagItem.getValue()) };
+          const inspected = Array.isArray(d.paths) && d.paths.length > 0;
+          const newFrames = (Array.isArray(d.frames) ? d.frames : [])
+            .filter((f: any) => f && safe(f.event) && safe(f.type) && JSON.stringify(f.shape ?? null).length <= 3000)
+            .map((f: any) => ({ event: f.event, type: f.type, matched: !!f.matched, shape: f.shape ?? null }));
+          const seen = new Set<string>();
+          const frames = [...newFrames, ...prev.frames]
+            .filter((f) => {
+              const k = JSON.stringify([f.event, f.type, f.shape]);
+              if (seen.has(k)) return false;
+              seen.add(k);
+              return true;
+            })
+            .slice(0, 10);
+          const t = d.timeline && typeof d.timeline === 'object' ? d.timeline : {};
+          await streamDiagItem.setValue({
+            updatedAt: Date.now(),
+            responses: prev.responses + (inspected ? 1 : 0),
+            matchedReadings: prev.matchedReadings + num(d.matchedReadings),
+            paths: Array.from(new Set([...(Array.isArray(d.paths) ? d.paths.filter(safe) : []), ...prev.paths])).slice(0, 10),
+            eventTypes: Array.from(
+              new Set([...(Array.isArray(d.eventTypes) ? d.eventTypes.filter(safe) : []), ...prev.eventTypes]),
+            ).slice(0, 40),
+            frames,
+            requests: Array.from(
+              new Set([...(Array.isArray(d.requests) ? d.requests.filter(safeRequest) : []), ...prev.requests]),
+            ).slice(0, 30),
+            timeline: {
+              frames: prev.timeline.frames + num(t.frames),
+              compressed: prev.timeline.compressed + num(t.compressed),
+              decoded: prev.timeline.decoded + num(t.decoded),
+              matched: prev.timeline.matched + num(t.matched),
+            },
+          });
+        })
+        .catch(() => {});
+      sendResponse({ ok: true });
+      return false;
     }
 
     if (msg?.type === 'STREAM_USAGE' && Array.isArray(msg?.readings)) {
@@ -412,9 +597,20 @@ export default defineBackground(() => {
 
           if (valid.length === 0) return { ok: false };
 
+          // The optional permission can be revoked at any time; without it nothing is accepted
+          const granted = await browser.permissions.contains({ permissions: ['scripting'] }).catch(() => false);
+          if (!granted) return { ok: false, error: 'Scripting permission not granted' };
+
+          // Readings from the completion URL name their organization. A pinned organization wins.
+          const pinned = await claudeOrgPinnedItem.getValue();
+          const streamOrg = valid[0].accountKey;
+          if (pinned && streamOrg && streamOrg !== 'default' && streamOrg !== pinned) {
+            return { ok: false, error: 'Reading is for a different organization than the pinned one' };
+          }
+
           lastStreamIngestAt = now;
           const state = await getUsageEngineState();
-          const acc = getOrCreateAccount(state, valid[0].accountKey);
+          const acc = getOrCreateAccount(state, resolveAccountKey(state, valid[0].accountKey));
           const hasApiPrimary = Object.values(acc.buckets).some(
             (b) => b.anchor?.source === 'provider_api' && now - b.anchor.at < 30 * 60_000,
           );
@@ -426,8 +622,7 @@ export default defineBackground(() => {
             return { ok: true, mode: 'api_cue' };
           }
 
-          const nextState = ingestReadings(state, valid, now);
-          await usageEngineItem.setValue(nextState);
+          await mutateEngine((st) => ingestReadings(st, valid, now));
           await checkClaudeThresholdAlerts(sender.tab?.id, settings.threshold, now);
           await updateBadge();
           return { ok: true };
@@ -437,18 +632,22 @@ export default defineBackground(() => {
       return true;
     }
 
+    if (msg?.type === 'SET_CLAUDE_ORG') {
+      const id = typeof msg.orgId === 'string' && msg.orgId ? msg.orgId : null;
+      claudeOrgPinnedItem
+        .setValue(id)
+        .then(() => syncClaudeEndpoint(true))
+        .then(async (res) => ({ ...res, ...(await getClaudeBucketsSummary()), schemaReport: lastSchemaReport }))
+        .then((out) => updateBadge().then(() => sendResponse(out)))
+        .catch(() => sendResponse({ ok: false }));
+      return true;
+    }
+
     if (msg?.type === 'SYNC_CLAUDE_USAGE') {
       syncClaudeEndpoint(!!msg.force)
         .then(async (res) => ({ ...res, ...(await getClaudeBucketsSummary()), schemaReport: lastSchemaReport }))
         .then((out) => sendResponse(out))
         .catch(() => sendResponse({ ok: false }));
-      return true;
-    }
-
-    if (msg?.type === 'GET_REDACTED_SCHEMA') {
-      syncClaudeEndpoint(true)
-        .then((res) => sendResponse({ ok: !!lastSchemaReport, schemaReport: lastSchemaReport, error: res.error }))
-        .catch(() => sendResponse({ ok: false, schemaReport: lastSchemaReport }));
       return true;
     }
 
@@ -507,7 +706,17 @@ export default defineBackground(() => {
     }
   });
 
-  browser.runtime.onStartup.addListener(updateBadge);
+  browser.runtime.onStartup.addListener(() => {
+    void syncStreamScript();
+    void updateBadge();
+  });
+  // Keep the reader registered exactly while opt-in and permission both hold
+  void syncStreamScript();
+  settingsItem.watch(() => {
+    void syncStreamScript();
+  });
+  browser.permissions?.onAdded?.addListener(() => void syncStreamScript());
+  browser.permissions?.onRemoved?.addListener(() => void syncStreamScript());
   browser.runtime.onInstalled.addListener((details) => {
     updateBadge();
     if (details?.reason === 'install') {
@@ -515,5 +724,14 @@ export default defineBackground(() => {
     }
   });
   browser.alarms?.create?.('badge', { periodInMinutes: 5 });
-  browser.alarms?.onAlarm.addListener(updateBadge);
+  browser.alarms?.create?.('claude-sync', { periodInMinutes: 5 });
+  browser.alarms?.onAlarm.addListener(async (alarm) => {
+    // The badge used to be the only thing this alarm did, so provider readings only refreshed when the popup
+    // happened to be opened on a Claude tab and went stale otherwise.
+    if (alarm.name === 'claude-sync' || alarm.name === 'claude-post-send') {
+      const settings = await getSettings();
+      if (settings.claudeEndpointOptIn) await syncClaudeEndpoint(false);
+    }
+    await updateBadge();
+  });
 });

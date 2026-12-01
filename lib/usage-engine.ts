@@ -16,8 +16,13 @@ const SEVEN_DAYS_MS = 7 * 24 * 3_600_000;
 const MAX_RESET_BOUND_MS = 8 * 24 * 3_600_000; // Realistic upper bound for any reset timestamp
 const FRESH_TTL_MS = 5 * 60_000;
 const LAG_MARGIN_MS = 30_000; // 30s server aggregation lag margin
+const CALIB_MAX_GAP_MS = 30 * 60_000; // wider gaps mix in usage from other devices/surfaces
 const MAX_HISTORY = 500;
 const CALIB_ALPHA = 0.3;
+/** Calibrated estimates are only shown after this many paired provider readings. */
+export const MIN_CALIB_SAMPLES = 3;
+/** A forward shift of the reset time larger than this means a NEW window started. */
+const WINDOW_SHIFT_MS = 60_000;
 
 // Rough arbitrary priors for initial cost estimation before calibration kicks in.
 // Calibration overrides perUnit dynamically from paired provider snapshots.
@@ -132,6 +137,47 @@ function mapKeyToKindAndLabel(key: string): { kind: BucketKind; label: string } 
   return { kind: 'other', label: key.replace(/_/g, ' ') };
 }
 
+function slug(v: string): string {
+  return v.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+}
+
+/** Legacy flat keys that mean the same bucket as another canonical id. */
+const LEGACY_ALIAS: Record<string, string> = { session: 'five_hour', weekly_all: 'seven_day' };
+
+/**
+ * Map one `limits[]` item to a CANONICAL bucket id, so the same real limit always lands in the same bucket
+ * no matter which source reported it (limits[], legacy flat keys, reply stream, usage page).
+ * Canonical ids: `five_hour`, `seven_day`, `seven_day_<model>`; unknown items get a unique `limit_*` id
+ * so two different limits can never overwrite each other.
+ */
+export function canonicalLimitId(it: Record<string, any>, index: number): string {
+  const strs = [it.id, it.kind, it.scope, it.model, it.name, it.label].filter(
+    (x): x is string => typeof x === 'string' && x.length > 0,
+  );
+  const text = strs.join(' ').toLowerCase();
+  const kind = typeof it.kind === 'string' ? it.kind.toLowerCase() : '';
+  const isWeekly = /week|seven[_ -]?day/.test(text);
+  const isSession = kind === 'session' || /five[_ -]?hour|5[_ -]?hour|session/.test(text);
+
+  if (isSession && !isWeekly) return 'five_hour';
+  if (isWeekly) {
+    const scopeRaw =
+      (typeof it.scope === 'string' && it.scope) ||
+      (typeof it.model === 'string' && it.model) ||
+      (typeof it.name === 'string' && it.name) ||
+      '';
+    let scoped = slug(scopeRaw);
+    if (!scoped && typeof it.id === 'string') {
+      scoped = slug(it.id.replace(/^(seven[_ -]?day|weekly)[_ -]?/i, '').replace(/^(all|scoped)$/i, ''));
+    }
+    if (!scoped && /scoped/.test(kind) && typeof it.label === 'string') scoped = slug(it.label);
+    if (/scoped/.test(kind) && !scoped) scoped = `scoped_${index}`;
+    return scoped ? `seven_day_${scoped}` : 'seven_day';
+  }
+  const fallback = slug(String(it.id ?? it.kind ?? it.scope ?? index));
+  return `limit_${fallback || index}`;
+}
+
 /**
  * Tolerant parser accepting both newer `limits[]` array shapes and legacy flat object keys.
  * Preserves unknown top-level key names (not values) for diagnostics.
@@ -169,13 +215,19 @@ export function parseUsage(
           : typeof it.utilization === 'number'
           ? it.utilization
           : null;
-      const idSource = String(it.id || it.kind || it.scope || `limit_${i}`);
-      const mapped = mapKeyToKindAndLabel(idSource);
+      let bucketId = canonicalLimitId(it, i);
+      // Two different limits must never share a bucket (the later one would overwrite the earlier one)
+      if (buckets.some((b) => b.bucketId === bucketId)) {
+        const labelSlug = typeof it.label === 'string' ? slug(it.label) : '';
+        bucketId = `${bucketId}_${labelSlug || i}`;
+        if (buckets.some((b) => b.bucketId === bucketId)) continue;
+      }
+      const mapped = mapKeyToKindAndLabel(bucketId);
       const label = typeof it.label === 'string' ? it.label : typeof it.scope === 'string' ? it.scope : mapped.label;
 
       buckets.push({
         accountKey,
-        bucketId: idSource,
+        bucketId,
         kind: mapped.kind,
         label,
         pct: rawUtil !== null ? clampPct(Math.round(rawUtil)) : null,
@@ -197,11 +249,13 @@ export function parseUsage(
           : typeof val.percent === 'number'
           ? val.percent
           : null;
-      const mapped = mapKeyToKindAndLabel(key);
-      if (!buckets.some((b) => b.bucketId === key)) {
+      const canonicalKey = LEGACY_ALIAS[key] ?? key;
+      const mapped = mapKeyToKindAndLabel(canonicalKey);
+      // limits[] wins; a legacy key only fills a bucket that limits[] did not report
+      if (!buckets.some((b) => b.bucketId === canonicalKey)) {
         buckets.push({
           accountKey,
-          bucketId: key,
+          bucketId: canonicalKey,
           kind: mapped.kind,
           label: mapped.label,
           pct: rawUtil !== null ? clampPct(Math.round(rawUtil)) : null,
@@ -238,6 +292,63 @@ export function discoverClaudeBuckets(
   fetchedAt: number = Date.now(),
 ): BucketReading[] {
   return parseUsage(rawData, accountKey, fetchedAt).buckets;
+}
+
+/**
+ * Reset instants in reply-stream frames may be epoch SECONDS or epoch MILLISECONDS (or an ISO string).
+ * The two differ by 1000x, so exactly one of them can land inside the valid window [now - 60s, now + 8d].
+ * We pick the interpretation that is valid; if neither or both are, the value is unusable (null).
+ */
+export function parseResetFlexible(v: unknown, now: number = Date.now()): number | null {
+  if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
+    const inRange = (ms: number) => ms > now - 60_000 && ms <= now + MAX_RESET_BOUND_MS;
+    const msOk = inRange(v);
+    const secOk = inRange(v * 1000);
+    if (msOk && !secOk) return v;
+    if (secOk && !msOk) return v * 1000;
+    return null;
+  }
+  return typeof v === 'string' ? parseProviderTimestamp(v) : null;
+}
+
+function windowTarget(key: string): { bucketId: string; kind: BucketKind; label: string } | null {
+  const k = key.toLowerCase();
+  if (/^5h$|five|session/.test(k)) return { bucketId: 'five_hour', kind: 'session', label: '5-Hour Session' };
+  if (/^7d$|seven|week/.test(k)) return { bucketId: 'seven_day', kind: 'weekly_all', label: 'Weekly Limit (All Models)' };
+  return null; // e.g. overage windows are not tracked here
+}
+
+/**
+ * Safe description of a stream frame for diagnostics: key names and value TYPES only.
+ * Numbers are shown only for limit-like keys (utilization, percent, ...) so the scale can be checked;
+ * strings are shown only for short enum-like keys (type, status, ...). Message text can never appear.
+ */
+export function describeFrameShape(val: unknown, depth = 0, key = ''): unknown {
+  if (val === null) return 'null';
+  if (val === undefined) return 'undefined';
+  if (Array.isArray(val)) {
+    if (val.length === 0) return 'array(0)';
+    return depth >= 3 ? `array(${val.length})` : [describeFrameShape(val[0], depth + 1, key)];
+  }
+  if (typeof val === 'object') {
+    if (depth >= 4) return 'object';
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(val as Record<string, unknown>).slice(0, 30)) {
+      out[k] = describeFrameShape(v, depth + 1, k);
+    }
+    return out;
+  }
+  if (typeof val === 'number') {
+    if (/reset/i.test(key)) return `number(${String(Math.trunc(Math.abs(val))).length} digits)`;
+    return /util|percent|fraction|ratio|remaining|limit|cap|count/i.test(key) ? val : 'number';
+  }
+  if (typeof val === 'string') {
+    if (/reset/i.test(key)) return /^\d{4}-\d{2}-\d{2}T/.test(val) ? 'string(iso)' : 'string';
+    return /^(type|status|window|kind|claim|representative\w*)$/i.test(key) && val.length <= 32 && /^[a-z0-9_.-]+$/i.test(val)
+      ? val
+      : 'string';
+  }
+  return typeof val;
 }
 
 const ALLOWED_STREAM_EVENT_TYPES = new Set([
@@ -289,6 +400,31 @@ export function extractStreamUsageFromFrame(
 
   // 2. Claude SSE `message_limit` event shape
   const ml = obj.type === 'message_limit' ? (obj.message_limit ?? obj) : obj.message_limit;
+
+  // 2a. Per-window utilization inside `message_limit.windows` (keys like `5h` / `7d`, utilization as a 0..1 fraction).
+  // The exact frame shape is UNVERIFIED; this only produces a reading when the numbers are plausible,
+  // otherwise nothing is shown (and the reader's diagnostics record the real shape).
+  if (ml && typeof ml === 'object' && ml.windows && typeof ml.windows === 'object' && !Array.isArray(ml.windows)) {
+    for (const [wKey, w] of Object.entries(ml.windows as Record<string, any>)) {
+      const target = windowTarget(wKey);
+      if (!target || !w || typeof w !== 'object') continue;
+      const u = w.utilization;
+      if (typeof u !== 'number' || !Number.isFinite(u) || u < 0 || u > 1) continue; // fraction scale only; never guess
+      if (readings.some((r) => r.bucketId === target.bucketId)) continue;
+      readings.push({
+        accountKey,
+        bucketId: target.bucketId,
+        kind: target.kind,
+        label: target.label,
+        pct: clampPct(Math.round(u * 100)),
+        rawPct: u,
+        resetsAt: parseResetFlexible(w.resets_at ?? w.resetsAt ?? w.reset_at, now),
+        source: 'stream',
+        fetchedAt: now,
+      });
+    }
+  }
+
   if (ml && typeof ml === 'object' && !Array.isArray(ml)) {
     let rawUtil: number | null = null;
     let pct: number | null = null;
@@ -299,7 +435,7 @@ export function extractStreamUsageFromFrame(
       rawUtil = ml.percent;
       pct = clampPct(Math.round(ml.percent));
     }
-    const resetsAt = parseProviderTimestamp(ml.resetsAt ?? ml.resets_at ?? ml.reset_at);
+    const resetsAt = parseResetFlexible(ml.resetsAt ?? ml.resets_at ?? ml.reset_at, now);
 
     if (pct === null) {
       if (ml.type === 'reached_limit' || ml.remaining === 0) {
@@ -334,6 +470,18 @@ export function extractStreamUsageFromFrame(
   return readings;
 }
 
+/**
+ * Readings and turns can arrive with the key 'default' (organization not readable from the page).
+ * Attach them to the account that already has provider data instead of creating a second, empty account
+ * that then flips `activeAccountKey` and hides the real numbers.
+ */
+export function resolveAccountKey(state: UsageEngineStorage, key: string | null | undefined): string {
+  if (key && key !== 'default') return key;
+  const active = state.activeAccountKey;
+  if (active && active !== 'default' && state.accounts[active]) return active;
+  return key || 'default';
+}
+
 export function getOrCreateAccount(
   state: UsageEngineStorage,
   accountKey: string,
@@ -355,7 +503,7 @@ function makeWindowId(bucketId: string, resetsAt: number | null, ts: number): st
 
 /**
  * Ingest new authoritative or observed BucketReadings into the engine state.
- * Performs drop classification, reconciliation with lag margin, and EWA calibration.
+ * Performs window-change detection, drop classification, reconciliation with a lag margin, and gated calibration.
  */
 export function ingestReadings(
   state: UsageEngineStorage,
@@ -364,15 +512,18 @@ export function ingestReadings(
 ): UsageEngineStorage {
   if (!readings.length) return state;
 
-  const accountKey = readings[0].accountKey;
+  const accountKey = resolveAccountKey(state, readings[0].accountKey);
+  const stamped = readings
+    .filter((r) => resolveAccountKey(state, r.accountKey) === accountKey)
+    .map((r) => ({ ...r, accountKey }));
+  if (!stamped.length) return state;
+
   const prevAcc = getOrCreateAccount(state, accountKey);
   const nextBuckets: Record<string, BucketState> = { ...prevAcc.buckets };
   let nextReconciled = [...prevAcc.reconciledTurns];
-  const nextHistory = [...prevAcc.readingsHistory, ...readings].slice(-MAX_HISTORY);
+  const nextHistory = [...prevAcc.readingsHistory, ...stamped].slice(-MAX_HISTORY);
 
-  for (const reading of readings) {
-    if (reading.accountKey !== accountKey) continue;
-
+  for (const reading of stamped) {
     const prev = nextBuckets[reading.bucketId];
     const baseLabel = reading.label || prev?.label || reading.bucketId;
 
@@ -399,35 +550,57 @@ export function ingestReadings(
     const newPhase: Phase = reading.pct >= 100 ? 'limited' : 'running';
     const newWindowId = makeWindowId(reading.bucketId, reading.resetsAt, reading.fetchedAt);
 
+    const freshAnchor = {
+      pct: reading.pct,
+      rawPct: reading.rawPct,
+      at: reading.fetchedAt,
+      resetsAt: reading.resetsAt,
+      source: reading.source,
+    };
+
+    // A later reset time means a NEW window started, even when the new percentage is not lower
+    // than the old one (for example 5% -> 6% right after a reset).
+    const windowAdvanced =
+      prev?.anchor?.resetsAt != null &&
+      reading.resetsAt !== null &&
+      reading.resetsAt - prev.anchor.resetsAt > WINDOW_SHIFT_MS;
+
+    if (windowAdvanced) {
+      nextBuckets[reading.bucketId] = {
+        bucketId: reading.bucketId,
+        kind: reading.kind,
+        label: baseLabel,
+        phase: newPhase,
+        windowId: newWindowId,
+        anchor: freshAnchor,
+        pending: prev!.pending.filter((t) => t.t > reading.fetchedAt - LAG_MARGIN_MS),
+        calib: prev!.calib,
+      };
+      continue;
+    }
+
     // Check for drops when an anchor already exists
     if (prev?.anchor && reading.pct < prev.anchor.pct) {
       const normalReset =
         (prev.anchor.resetsAt !== null && reading.fetchedAt >= prev.anchor.resetsAt) ||
-        (prev.anchor.resetsAt !== null && reading.resetsAt !== null && Math.abs(reading.resetsAt - prev.anchor.resetsAt) > 60_000);
+        (prev.anchor.resetsAt !== null && reading.resetsAt !== null && Math.abs(reading.resetsAt - prev.anchor.resetsAt) > WINDOW_SHIFT_MS);
 
       if (normalReset) {
-        // Normal window reset: archive old turns, start clean window
         nextBuckets[reading.bucketId] = {
           bucketId: reading.bucketId,
           kind: reading.kind,
           label: baseLabel,
           phase: newPhase,
           windowId: newWindowId,
-          anchor: {
-            pct: reading.pct,
-            rawPct: reading.rawPct,
-            at: reading.fetchedAt,
-            resetsAt: reading.resetsAt,
-            source: reading.source,
-          },
+          anchor: freshAnchor,
           pending: prev.pending.filter((t) => t.t > reading.fetchedAt - LAG_MARGIN_MS),
           calib: prev.calib,
         };
         continue;
       }
 
-      // Drop before resetsAt -> classify manual reset vs stale/anomaly
-      // Stream decreases inside the same window (without a reset time change) are rejected unless API confirms
+      // Drop before resetsAt -> classify manual reset vs stale/anomaly.
+      // Stream decreases inside the same window (without a reset time change) are rejected.
       if (reading.source === 'stream') {
         continue;
       }
@@ -449,13 +622,7 @@ export function ingestReadings(
         label: baseLabel,
         phase: newPhase,
         windowId: newWindowId,
-        anchor: {
-          pct: reading.pct,
-          rawPct: reading.rawPct,
-          at: reading.fetchedAt,
-          resetsAt: reading.resetsAt,
-          source: reading.source,
-        },
+        anchor: freshAnchor,
         pending: prev.pending.filter((t) => t.t > reading.fetchedAt - LAG_MARGIN_MS),
         calib: isManualReset
           ? prev.calib
@@ -472,9 +639,18 @@ export function ingestReadings(
     const consumed = pendingBefore.filter((t) => t.t <= cutoff);
     const stillPending = pendingBefore.filter((t) => t.t > cutoff);
 
-    // Calibrate EWA if we have a previous anchor in the SAME window and delta > 0
+    // Calibrate only from two PROVIDER readings in the SAME window that are close together.
+    // A long gap means usage on other devices or surfaces is mixed into the delta, which would poison the model.
     let nextCalib = prev?.calib ?? createDefaultCalib();
-    if (prev?.anchor && prev.windowId === newWindowId && reading.pct > prev.anchor.pct && consumed.length > 0) {
+    if (
+      prev?.anchor &&
+      prev.anchor.source !== 'local' &&
+      reading.source !== 'local' &&
+      prev.windowId === newWindowId &&
+      reading.pct > prev.anchor.pct &&
+      reading.fetchedAt - prev.anchor.at <= CALIB_MAX_GAP_MS &&
+      consumed.length > 0
+    ) {
       const deltaPct = reading.pct - prev.anchor.pct;
       const sumUnits = consumed.reduce((acc, t) => acc + computeTurnCost(t), 0);
       if (sumUnits > 0.1) {
@@ -507,11 +683,8 @@ export function ingestReadings(
       phase: newPhase,
       windowId: newWindowId,
       anchor: {
-        pct: reading.pct,
-        rawPct: reading.rawPct,
-        at: reading.fetchedAt,
+        ...freshAnchor,
         resetsAt: reading.resetsAt ?? prev?.anchor?.resetsAt ?? null,
-        source: reading.source,
       },
       pending: stillPending,
       calib: nextCalib,
@@ -537,13 +710,16 @@ export function ingestReadings(
 
 /**
  * Record a local TurnEvent with strict deduplication by turn.id.
- * Starts a provisional 5-hour block if session bucket is not_started or expired_idle.
+ *
+ * Only the SESSION bucket tracks pending turns. Weekly and per-model buckets are provider-only:
+ * a per-turn cost learned for the 5-hour window says nothing about a weekly percentage.
+ * No fake 0% anchor is ever created; the percentage stays unknown until a provider reading arrives.
  */
 export function recordTurnEvent(
   state: UsageEngineStorage,
   turn: TurnEvent,
 ): UsageEngineStorage {
-  const accountKey = turn.accountKey || state.activeAccountKey || 'default';
+  const accountKey = resolveAccountKey(state, turn.accountKey || state.activeAccountKey || 'default');
   const prevAcc = getOrCreateAccount(state, accountKey);
 
   // Deduplicate against reconciled history
@@ -553,58 +729,51 @@ export function recordTurnEvent(
 
   const nextBuckets: Record<string, BucketState> = { ...prevAcc.buckets };
 
-  // Ensure a session bucket exists
   if (!Object.values(nextBuckets).some((b) => b.kind === 'session')) {
     nextBuckets['five_hour'] = {
       bucketId: 'five_hour',
       kind: 'session',
       label: '5-Hour Session',
-      phase: 'running',
-      windowId: makeWindowId('five_hour', turn.t + FIVE_HOURS_MS, turn.t),
+      phase: 'unknown',
+      windowId: makeWindowId('five_hour', null, turn.t),
       pending: [],
       calib: createDefaultCalib(),
     };
   }
 
   for (const [id, bucket] of Object.entries(nextBuckets)) {
-    // Deduplicate in pending list
-    if (bucket.pending.some((t) => t.id === turn.id)) {
-      continue;
-    }
+    if (bucket.kind !== 'session') continue;
+    if (bucket.pending.some((t) => t.id === turn.id)) continue;
 
     let updatedBucket = { ...bucket };
 
-    // If session bucket was not_started or expired_idle, a new send starts a provisional window
-    if (bucket.kind === 'session') {
-      const isExpired = bucket.anchor?.resetsAt !== null &&
-        bucket.anchor?.resetsAt !== undefined &&
-        turn.t >= bucket.anchor.resetsAt;
-
-      if (bucket.phase === 'not_started' || bucket.phase === 'expired_idle' || isExpired) {
-        const provisionalReset = turn.t + FIVE_HOURS_MS;
-        updatedBucket = {
-          ...updatedBucket,
-          phase: 'running',
-          windowId: makeWindowId(id, provisionalReset, turn.t),
-          anchor: {
-            pct: 0,
-            rawPct: 0,
-            at: turn.t,
-            resetsAt: provisionalReset,
-            source: 'local',
-          },
-          pending: [],
-        };
-      }
+    // A send after the window ended (or before one started) begins a new window.
+    // The old percentage is obsolete and the new one is unknown until the provider reports it.
+    const isExpired =
+      bucket.anchor?.resetsAt !== null &&
+      bucket.anchor?.resetsAt !== undefined &&
+      turn.t >= bucket.anchor.resetsAt;
+    if (bucket.phase === 'not_started' || bucket.phase === 'expired_idle' || isExpired) {
+      updatedBucket = {
+        ...updatedBucket,
+        phase: 'running',
+        windowId: makeWindowId(id, null, turn.t),
+        anchor: undefined,
+        pending: [],
+      };
     }
 
     updatedBucket.pending = [...updatedBucket.pending, turn];
     nextBuckets[id] = updatedBucket;
   }
 
+  const keepActive =
+    state.activeAccountKey && state.activeAccountKey !== 'default' && state.accounts[state.activeAccountKey];
+
   return {
     ...state,
-    activeAccountKey: accountKey,
+    // Sending a message must never switch the displayed account to one that has no provider data
+    activeAccountKey: keepActive ? state.activeAccountKey : accountKey,
     accounts: {
       ...state.accounts,
       [accountKey]: {
@@ -615,41 +784,58 @@ export function recordTurnEvent(
   };
 }
 
+function estimateSinceAnchor(bucket: BucketState, now: number, anchorAt: number | null) {
+  const predictedUnits = bucket.pending.reduce((sum, t) => sum + computeTurnCost(t), 0);
+  const delta = predictedUnits * bucket.calib.perUnit;
+  const ageMs = anchorAt === null ? 0 : Math.max(0, now - anchorAt);
+  const stdDev = Math.sqrt(Math.max(1, bucket.calib.variance));
+  const halfWidth = Math.max(1, stdDev * Math.sqrt(bucket.pending.length) + (ageMs / 600_000) * 0.5);
+  return {
+    est: Math.round(delta * 10) / 10,
+    lo: Math.max(0, Math.round(delta - halfWidth)),
+    hi: Math.round(delta + halfWidth),
+  };
+}
+
 /**
- * Dynamically compute UI-ready bucket view (phase, freshness confidence, uncertainty band).
- * Does not mutate stored state.
+ * Compute the UI-ready view of one bucket. Does not mutate stored state.
+ *
+ * Rule: `pct` is ALWAYS the provider's number when a provider reading exists. Estimates are reported
+ * separately (`sinceUpdate`) and only for the session bucket after calibration, so the displayed percentage
+ * can always be compared one-to-one with Settings > Usage.
  */
 export function computeBucketView(
   bucket: BucketState,
   now: number = Date.now(),
 ): ComputedBucketView {
-  // Check if window is expired
+  const common = {
+    bucketId: bucket.bucketId,
+    kind: bucket.kind,
+    label: bucket.label,
+    lastAnomaly: bucket.lastAnomaly,
+  };
+
+  // Expired window: never show the old percentage as the current limit
   if (bucket.anchor?.resetsAt && now >= bucket.anchor.resetsAt) {
-    // If no turns occurred after resetsAt, window is expired_idle
     const turnsAfterReset = bucket.pending.filter((t) => t.t >= bucket.anchor!.resetsAt!);
     if (turnsAfterReset.length === 0) {
       return {
-        bucketId: bucket.bucketId,
-        kind: bucket.kind,
-        label: bucket.label,
+        ...common,
         phase: 'expired_idle',
-        pct: null, // Never show old expired percentage as current limit
+        pct: null,
         resetsAt: bucket.anchor.resetsAt,
         source: bucket.anchor.source,
         confidence: now - bucket.anchor.at < FRESH_TTL_MS ? 'exact_fresh' : 'exact_stale',
         fetchedAt: bucket.anchor.at,
         pendingTurnsCount: 0,
-        lastAnomaly: bucket.lastAnomaly,
       };
     }
   }
 
-  // Handle not_started or not_applicable without pending turns
+  // not_started / not_applicable with nothing pending
   if ((bucket.phase === 'not_started' || bucket.phase === 'not_applicable') && bucket.pending.length === 0) {
     return {
-      bucketId: bucket.bucketId,
-      kind: bucket.kind,
-      label: bucket.label,
+      ...common,
       phase: bucket.phase,
       pct: null,
       resetsAt: bucket.anchor?.resetsAt ?? null,
@@ -660,11 +846,11 @@ export function computeBucketView(
     };
   }
 
-  const basePct = bucket.anchor?.pct ?? 0;
   const pendingCount = bucket.pending.length;
+  const calibrated = bucket.calib.n >= MIN_CALIB_SAMPLES;
 
-  // Exact / stream snapshot with zero pending turns
-  if (bucket.anchor && bucket.anchor.source !== 'local' && pendingCount === 0) {
+  // Provider reading exists: show it as-is
+  if (bucket.anchor && bucket.anchor.source !== 'local') {
     const ageMs = now - bucket.anchor.at;
     const confidence: Confidence =
       bucket.anchor.source === 'banner'
@@ -675,47 +861,35 @@ export function computeBucketView(
         ? 'exact_fresh'
         : 'exact_stale';
 
-    return {
-      bucketId: bucket.bucketId,
-      kind: bucket.kind,
-      label: bucket.label,
+    const view: ComputedBucketView = {
+      ...common,
       phase: bucket.anchor.pct >= 100 ? 'limited' : 'running',
       pct: bucket.anchor.pct,
       resetsAt: bucket.anchor.resetsAt,
       source: bucket.anchor.source,
       confidence,
       fetchedAt: bucket.anchor.at,
-      pendingTurnsCount: 0,
-      lastAnomaly: bucket.lastAnomaly,
+      pendingTurnsCount: pendingCount,
     };
+    if (bucket.kind === 'session' && pendingCount > 0 && calibrated && bucket.anchor.pct < 100) {
+      view.sinceUpdate = estimateSinceAnchor(bucket, now, bucket.anchor.at);
+    }
+    return view;
   }
 
-  // Interpolated estimate (pending turns > 0 or local provisional window)
-  const predictedUnits = bucket.pending.reduce((sum, t) => sum + computeTurnCost(t), 0);
-  const predictedDelta = predictedUnits * bucket.calib.perUnit;
-  const est = clampPct(basePct + predictedDelta);
-
-  const ageMs = bucket.anchor ? Math.max(0, now - bucket.anchor.at) : 30 * 60_000;
-  // Uncertainty widens with BOTH pending turns and time elapsed since last snapshot
-  const stdDev = Math.sqrt(Math.max(1, bucket.calib.variance));
-  const halfWidth = Math.max(3, stdDev + pendingCount * 1.5 + (ageMs / 600_000) * 1.2);
-
-  const lo = Math.max(0, Math.round(est - halfWidth));
-  const hi = Math.min(100, Math.round(est + halfWidth));
-
-  return {
-    bucketId: bucket.bucketId,
-    kind: bucket.kind,
-    label: bucket.label,
-    phase: est >= 100 ? 'limited' : 'running',
-    pct: Math.round(est),
-    lo,
-    hi,
-    resetsAt: bucket.anchor?.resetsAt ?? null,
-    source: pendingCount > 0 || !bucket.anchor ? 'local' : bucket.anchor.source,
-    confidence: 'estimated',
-    fetchedAt: bucket.anchor?.at ?? null,
+  // Turns seen but no provider reading for this window: the percentage is UNKNOWN, not 0%
+  const view: ComputedBucketView = {
+    ...common,
+    phase: pendingCount > 0 ? 'running' : 'unknown',
+    pct: null,
+    resetsAt: null,
+    source: 'local',
+    confidence: 'unavailable',
+    fetchedAt: null,
     pendingTurnsCount: pendingCount,
-    lastAnomaly: bucket.lastAnomaly,
   };
+  if (bucket.kind === 'session' && pendingCount > 0 && calibrated) {
+    view.sinceUpdate = estimateSinceAnchor(bucket, now, null);
+  }
+  return view;
 }

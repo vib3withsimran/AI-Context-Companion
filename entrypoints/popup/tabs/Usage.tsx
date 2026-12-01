@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Bar, Btn, Card, Muted, useItem } from '../ui';
-import { DEFAULT_SETTINGS, eventsItem, sessionsItem, settingsItem } from '@/lib/storage';
+import { Bar, Card, Muted, useItem } from '../ui';
+import { DEFAULT_SETTINGS, DEFAULT_USAGE_ENGINE, eventsItem, sessionsItem, settingsItem, usageEngineItem } from '@/lib/storage';
 import { PROVIDERS, PROVIDER_IDS } from '@/lib/providers';
 import { formatReset, usageFor } from '@/lib/usage';
 import { estimateUsage, type LimitWindow } from '@/lib/estimator';
-import { activeProvider, activeTab, askTab } from '@/lib/tab';
-import { parseUsage, redactSchema } from '@/lib/usage-engine';
+import { activeProvider, askTab } from '@/lib/tab';
 import { browser } from '#imports';
 import type { LimitWarning, ProviderId } from '@/lib/types';
 import type { ComputedBucketView } from '@/lib/usage-types';
@@ -40,7 +39,7 @@ function formatLocalTime(epochMs: number | null): string {
   }
 }
 
-export default function Usage() {
+export default function Usage({ onOpenSettings }: { onOpenSettings?: () => void }) {
   const [settings] = useItem(settingsItem, DEFAULT_SETTINGS);
   const [events] = useItem(eventsItem, []);
   const [sessions] = useItem(sessionsItem, {});
@@ -49,27 +48,34 @@ export default function Usage() {
   const [claudeBuckets, setClaudeBuckets] = useState<ComputedBucketView[]>([]);
   const [claudeSyncAt, setClaudeSyncAt] = useState<number>(0);
   const [claudeError, setClaudeError] = useState<string | undefined>(undefined);
+  const [claudeOrgs, setClaudeOrgs] = useState<Array<{ id: string; label: string }>>([]);
+  const [pinnedOrgId, setPinnedOrgId] = useState<string | null>(null);
+  const [claudePlan, setClaudePlan] = useState<string | null>(null);
+  const [engine] = useItem(usageEngineItem, DEFAULT_USAGE_ENGINE);
   const [bannerWarning, setBannerWarning] = useState<LimitWarning | null>(null);
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
-  const [schemaMsg, setSchemaMsg] = useState('');
+
+  const applySummary = (res: any) => {
+    if (!res) return;
+    setClaudeBuckets(res.buckets || []);
+    setClaudeSyncAt(res.lastSyncAt || 0);
+    setClaudeError(res.error || res.lastError);
+    if (Array.isArray(res.orgs)) setClaudeOrgs(res.orgs);
+    if ('pinnedOrgId' in res) setPinnedOrgId(res.pinnedOrgId ?? null);
+    if ('plan' in res) setClaudePlan(res.plan ?? null);
+  };
 
   const loadClaude = async (autoSyncIfEnabled = false) => {
     try {
       const res: any = await browser.runtime.sendMessage({ type: 'GET_CLAUDE_BUCKETS' });
       if (res) {
-        setClaudeBuckets(res.buckets || []);
-        setClaudeSyncAt(res.lastSyncAt || 0);
-        setClaudeError(res.lastError);
+        applySummary(res);
 
         if (autoSyncIfEnabled && settings.claudeEndpointOptIn && Date.now() - (res.lastSyncAt || 0) > 60_000) {
           setSyncing(true);
           const syncRes: any = await browser.runtime.sendMessage({ type: 'SYNC_CLAUDE_USAGE', force: false });
-          if (syncRes) {
-            setClaudeBuckets(syncRes.buckets || []);
-            setClaudeSyncAt(syncRes.lastSyncAt || 0);
-            setClaudeError(syncRes.error || syncRes.lastError);
-          }
+          applySummary(syncRes);
           setSyncing(false);
         }
       }
@@ -77,6 +83,12 @@ export default function Usage() {
       setSyncing(false);
     }
   };
+
+  // The background now syncs on an alarm and after each reply. Refresh the view whenever the stored state changes
+  // so an open popup never keeps showing an older number.
+  useEffect(() => {
+    loadClaude(false);
+  }, [engine]);
 
   useEffect(() => {
     setLoading(true);
@@ -127,92 +139,13 @@ export default function Usage() {
     });
   }, [events, settings.claudeEndpointOptIn]);
 
-  const handleManualSync = async () => {
+  const handlePickOrg = async (orgId: string) => {
     setSyncing(true);
     try {
-      const res: any = await browser.runtime.sendMessage({ type: 'SYNC_CLAUDE_USAGE', force: true });
-      if (res) {
-        setClaudeBuckets(res.buckets || []);
-        setClaudeSyncAt(res.lastSyncAt || 0);
-        setClaudeError(res.error || res.lastError);
-      }
+      const res: any = await browser.runtime.sendMessage({ type: 'SET_CLAUDE_ORG', orgId });
+      applySummary(res);
     } finally {
       setSyncing(false);
-    }
-  };
-
-  const handleCopySchema = async () => {
-    setSchemaMsg('Fetching…');
-    try {
-      // 1. Try direct active-tab same-origin query first
-      const tab = await activeTab();
-      const tabRes = await askTab<any>('SYNC_CLAUDE_SAME_ORIGIN');
-      if (tabRes?.schemaReport) {
-        await navigator.clipboard.writeText(JSON.stringify(tabRes.schemaReport, null, 2));
-        setSchemaMsg('Copied!');
-        return;
-      }
-
-      // 2. Try background coordinator
-      const res: any = await browser.runtime.sendMessage({ type: 'GET_REDACTED_SCHEMA' }).catch((e: any) => ({ error: e?.message }));
-      if (res?.schemaReport) {
-        await navigator.clipboard.writeText(JSON.stringify(res.schemaReport, null, 2));
-        setSchemaMsg('Copied!');
-        return;
-      }
-
-      // 3. Direct fetch from popup itself (uses host_permissions *://claude.ai/*)
-      let popupReport: any = null;
-      try {
-        const orgRes = await fetch('https://claude.ai/api/organizations', {
-          credentials: 'include',
-          headers: { Accept: 'application/json' },
-        });
-        if (!orgRes.ok) {
-          popupReport = { popupOrgStatus: orgRes.status, popupOrgError: (await orgRes.text().catch(() => '')).slice(0, 120) };
-        } else {
-          const orgs = await orgRes.json();
-          const orgId = orgs?.[0]?.uuid || orgs?.[0]?.id;
-          if (!orgId) {
-            popupReport = { popupOrgError: 'No orgId in /api/organizations', orgCount: Array.isArray(orgs) ? orgs.length : typeof orgs };
-          } else {
-            const uRes = await fetch(`https://claude.ai/api/organizations/${orgId}/usage`, {
-              credentials: 'include',
-              headers: { Accept: 'application/json' },
-            });
-            if (!uRes.ok) {
-              popupReport = { popupUsageStatus: uRes.status, popupUsageError: (await uRes.text().catch(() => '')).slice(0, 120) };
-            } else {
-              const data = await uRes.json();
-              const parsed = parseUsage(data, orgId, Date.now());
-              popupReport = {
-                source: 'popup_direct',
-                shape: parsed.shape,
-                unknownKeys: parsed.unknownKeys,
-                schema: redactSchema(data),
-              };
-            }
-          }
-        }
-      } catch (e: any) {
-        popupReport = { popupFetchError: e?.message || String(e) };
-      }
-
-      const payload = popupReport?.schema
-        ? popupReport
-        : {
-            activeTabUrl: tab?.url ? new URL(tab.url).hostname : 'none',
-            tabError: tabRes?.error || 'No response from active tab',
-            bgError: res?.error || (res === undefined ? 'Background returned undefined' : 'No schema'),
-            popupDiag: popupReport,
-          };
-
-      await navigator.clipboard.writeText(JSON.stringify(payload, null, 2));
-      setSchemaMsg('Copied!');
-    } catch {
-      setSchemaMsg('Copy failed');
-    } finally {
-      setTimeout(() => setSchemaMsg(''), 2500);
     }
   };
 
@@ -228,7 +161,6 @@ export default function Usage() {
             ⚡ As of last reply ({formatAge(b.fetchedAt)})
           </span>
         );
-      case 'exact_fresh':
       case 'exact_fresh':
         return (
           <span className="rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
@@ -267,7 +199,9 @@ export default function Usage() {
     if (b.phase === 'not_started') phaseCopy = 'Window not started. Begins on your next message.';
     else if (b.phase === 'expired_idle') phaseCopy = 'Window expired. Resets on your next message.';
     else if (b.phase === 'not_applicable') phaseCopy = 'No limit applies to this tier.';
-    else if (b.confidence === 'unavailable' || b.phase === 'unknown') phaseCopy = 'Usage data unavailable.';
+    else if (b.pct === null && b.pendingTurnsCount > 0) {
+      phaseCopy = `Waiting for the first provider reading. ${b.pendingTurnsCount} ${b.pendingTurnsCount === 1 ? 'turn' : 'turns'} seen in this window.`;
+    } else if (b.confidence === 'unavailable' || b.phase === 'unknown') phaseCopy = 'Usage data unavailable.';
 
     return (
       <div
@@ -292,9 +226,9 @@ export default function Usage() {
                 <span className="text-[20px] font-bold tracking-tight text-white tabular-nums">
                   {b.pct ?? 0}%
                 </span>
-                {b.confidence === 'estimated' && b.lo !== undefined && b.hi !== undefined && (
-                  <span className="text-[10.5px] text-white/55 tabular-nums">
-                    ({b.lo}% – {b.hi}%)
+                {b.sinceUpdate && (
+                  <span className="text-[10.5px] text-white/55 tabular-nums" title="Estimated extra usage since the last provider reading">
+                    +~{b.sinceUpdate.est}% since update ({b.sinceUpdate.lo}–{b.sinceUpdate.hi}%)
                   </span>
                 )}
               </div>
@@ -324,32 +258,36 @@ export default function Usage() {
         b.confidence !== 'unavailable' &&
         !(b.confidence === 'estimated' && b.source === 'local'),
     );
-    const claudeTurns24h = events.filter((e) => e.provider === 'claude' && e.t > Date.now() - 24 * 3_600_000).length;
 
     return (
       <Card className="flex flex-col gap-2.5">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-[12.5px] font-semibold text-white">Claude Usage Radar</p>
-            <p className="text-[10px] text-white/50">
-              {claudeSyncAt > 0 ? `Synced ${formatAge(claudeSyncAt)}` : 'Awaiting first reply or sync'}
-            </p>
-          </div>
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
-            <Btn
-              onClick={handleCopySchema}
-              className="px-2 py-1 text-[10px] text-white/60"
-              title="Dev tool: copy redacted key names & types only"
-            >
-              {schemaMsg || 'Copy schema'}
-            </Btn>
-            <Btn
-              onClick={handleManualSync}
-              disabled={syncing}
-              className="px-2.5 py-1 text-[10.5px]"
-            >
-              {syncing ? 'Syncing…' : '↻ Sync'}
-            </Btn>
+            <p className="text-[12.5px] font-semibold text-white">Claude Usage Radar</p>
+            {claudePlan && (
+              <span className="rounded-full border border-white/15 bg-white/10 px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-white/70">
+                {claudePlan}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            {claudeOrgs.length > 1 && (
+              <select
+                value={pinnedOrgId ?? ''}
+                onChange={(e) => handlePickOrg(e.target.value)}
+                disabled={syncing}
+                className="max-w-[110px] rounded-lg border border-white/15 bg-slate-900 px-1.5 py-1 text-[10px] text-white/80"
+                title="Claude organization to track"
+              >
+                <option value="">Auto</option>
+                {claudeOrgs.map((o) => (
+                  <option key={o.id} value={o.id}>{o.label}</option>
+                ))}
+              </select>
+            )}
+            <span className="text-[10px] text-white/50">
+              {claudeSyncAt > 0 ? `Synced ${formatAge(claudeSyncAt)}` : 'Awaiting reply'}
+            </span>
           </div>
         </div>
 
@@ -359,19 +297,20 @@ export default function Usage() {
           </div>
         ) : (
           <div className="rounded-xl border border-white/10 bg-white/5 p-3 flex flex-col gap-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-[12px] font-medium text-white">
-                {claudeTurns24h} {claudeTurns24h === 1 ? 'turn' : 'turns'} seen (24h)
-              </span>
-              <span className="rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide bg-white/10 text-white/60 border border-white/15">
-                ? No quota data yet
-              </span>
-            </div>
-            <p className="text-[10.5px] text-white/55 leading-snug">
+            <p className="text-[11px] text-white/70 leading-snug">
               {settings.claudeStreamOptIn
-                ? 'Send a message on Claude and wait for the reply to see live limits.'
-                : 'On a Free Claude plan? Enable "Read Claude Free-tier limits from reply stream" in Settings to track limits on reply.'}
+                ? 'Send a message on claude.ai — your 5h & weekly limits will appear after the reply.'
+                : 'Enable Claude reply reader in Settings to track Free-plan limits.'}
             </p>
+            {!settings.claudeStreamOptIn && onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="self-start text-[10.5px] font-semibold text-indigo-300 hover:text-indigo-200 underline cursor-pointer"
+              >
+                Open Settings
+              </button>
+            )}
           </div>
         )}
 
@@ -495,15 +434,29 @@ export default function Usage() {
           {PROVIDER_IDS.filter((p) => p !== current).map((p) => {
             const lim = { ...DEFAULT_SETTINGS.limits[p], ...settings.limits?.[p] };
             const stat = usageFor(events, p, lim);
+            const claudeSession =
+              p === 'claude'
+                ? claudeBuckets.find(
+                    (b) =>
+                      (b.kind === 'session' || b.bucketId === 'five_hour') &&
+                      b.pct !== null &&
+                      b.phase !== 'expired_idle' &&
+                      !(b.confidence === 'estimated' && b.source === 'local'),
+                  )
+                : undefined;
+            const ratio = claudeSession ? (claudeSession.pct ?? 0) / 100 : stat.ratio;
+
             return (
               <div key={p} className="flex flex-col gap-1">
                 <div className="flex items-center justify-between text-[11.5px]">
                   <span className="text-white/80 font-medium">{PROVIDERS[p].name}</span>
                   <span className="text-white/50 tabular-nums">
-                    {stat.used}/{stat.limit} turns ({lim.windowHours}h)
+                    {claudeSession
+                      ? `${claudeSession.pct}% (5h)`
+                      : `${stat.used}/${stat.limit} turns (${lim.windowHours}h)`}
                   </span>
                 </div>
-                <Bar ratio={stat.ratio} danger={stat.ratio >= settings.threshold} />
+                <Bar ratio={ratio} danger={ratio >= settings.threshold} />
               </div>
             );
           })}
@@ -512,9 +465,6 @@ export default function Usage() {
           Local turn counts tracked in this browser. Limits can be adjusted in Settings.
         </Muted>
       </Card>
-
-      {/* Show Claude Radar below if user is on another site AND already has Claude buckets synced */}
-      {current !== 'claude' && claudeBuckets.length > 0 && renderClaudeRadar()}
 
       {recentSessions.length > 0 && (
         <Card className="flex flex-col gap-2">

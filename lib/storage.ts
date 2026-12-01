@@ -26,8 +26,10 @@ export const DEFAULT_SETTINGS: Settings = {
   } as Record<ProviderId, { messages: number; windowHours: number }>,
 };
 
+export const USAGE_ENGINE_SCHEMA_VERSION = 3;
+
 export const DEFAULT_USAGE_ENGINE: UsageEngineStorage = {
-  schemaVersion: 2,
+  schemaVersion: USAGE_ENGINE_SCHEMA_VERSION,
   accounts: {},
   activeAccountKey: 'default',
 };
@@ -41,6 +43,34 @@ export const warnedItem = storage.defineItem<Record<string, number>>('local:warn
 export const distinctIdItem = storage.defineItem<string>('local:distinctId', { fallback: '' });
 export const usageEngineItem = storage.defineItem<UsageEngineStorage>('local:usage_engine_v2', { fallback: DEFAULT_USAGE_ENGINE });
 export const usageLockItem = storage.defineItem<number>('local:usage_fetch_lock', { fallback: 0 });
+export const streamPromptDismissedItem = storage.defineItem<boolean>('local:stream_prompt_dismissed', { fallback: false });
+export interface StreamDiag {
+  updatedAt: number;
+  responses: number;
+  matchedReadings: number;
+  paths: string[];
+  eventTypes: string[];
+  frames: Array<{ event: string; type: string; matched: boolean; shape: unknown }>;
+  /** Claude routes the page used: method + id-free path + content type (names only) */
+  requests: string[];
+  /** Counts for the newer Connect/Protobuf reply route */
+  timeline: { frames: number; compressed: number; decoded: number; matched: number };
+}
+export const DEFAULT_STREAM_DIAG: StreamDiag = {
+  updatedAt: 0,
+  responses: 0,
+  matchedReadings: 0,
+  paths: [],
+  eventTypes: [],
+  frames: [],
+  requests: [],
+  timeline: { frames: 0, compressed: 0, decoded: 0, matched: 0 },
+};
+export const streamDiagItem = storage.defineItem<StreamDiag>('local:stream_diag', { fallback: DEFAULT_STREAM_DIAG });
+
+export interface StoredClaudeOrg { id: string; label: string; plan?: string | null }
+export const claudeOrgsItem = storage.defineItem<StoredClaudeOrg[]>('local:claude_orgs', { fallback: [] });
+export const claudeOrgPinnedItem = storage.defineItem<string | null>('local:claude_org_pinned', { fallback: null });
 export const userPlanItem = storage.defineItem<'free' | 'pro' | 'team'>('local:user_plan', { fallback: 'free' });
 
 export async function getSettings(): Promise<Settings> {
@@ -50,12 +80,13 @@ export async function getSettings(): Promise<Settings> {
 
 export async function getUsageEngineState(): Promise<UsageEngineStorage> {
   const state = await usageEngineItem.getValue();
-  if (!state || typeof state.schemaVersion !== 'number' || state.schemaVersion < 2) {
-    // Migrate or initialize cleanly
+  if (!state || typeof state.schemaVersion !== 'number' || state.schemaVersion < USAGE_ENGINE_SCHEMA_VERSION) {
+    // v3 changed bucket identity (canonical ids) and stopped inventing local estimates.
+    // Old bucket state can contain duplicate or colliding buckets, so rebuild from the next provider reading.
     return {
-      schemaVersion: 2,
-      accounts: state?.accounts ?? {},
-      activeAccountKey: state?.activeAccountKey ?? 'default',
+      schemaVersion: USAGE_ENGINE_SCHEMA_VERSION,
+      accounts: {},
+      activeAccountKey: 'default',
     };
   }
   return state;

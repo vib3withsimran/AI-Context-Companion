@@ -314,10 +314,23 @@ describe('Track 2 Usage Engine', () => {
       settled: true,
     });
 
+    // The displayed percentage is ALWAYS the provider's number; pending turns never change it.
     const viewEarly = computeBucketView(state.accounts['org-1'].buckets['five_hour'], 10_000);
-    const viewLate = computeBucketView(state.accounts['org-1'].buckets['five_hour'], 3_600_000);
-    expect(viewEarly.confidence).toBe('estimated');
-    expect((viewLate.hi! - viewLate.lo!)).toBeGreaterThan(viewEarly.hi! - viewEarly.lo!);
+    expect(viewEarly.pct).toBe(20);
+    expect(viewEarly.confidence).toBe('exact_fresh');
+    expect(viewEarly.pendingTurnsCount).toBe(1);
+    // Uncalibrated cost model: no estimate is shown at all
+    expect(viewEarly.sinceUpdate).toBeUndefined();
+
+    // Once calibrated against real provider readings, the estimate is shown SEPARATELY and widens with time
+    const calibrated = {
+      ...state.accounts['org-1'].buckets['five_hour'],
+      calib: { perUnit: 0.5, variance: 4, n: 3 },
+    };
+    const sinceEarly = computeBucketView(calibrated, 10_000).sinceUpdate!;
+    const sinceLate = computeBucketView(calibrated, 3_600_000).sinceUpdate!;
+    expect(computeBucketView(calibrated, 10_000).pct).toBe(20);
+    expect(sinceLate.hi - sinceLate.lo).toBeGreaterThan(sinceEarly.hi - sinceEarly.lo);
   });
 
   it('parses newer limits[] array shape, unknownKeys, and redacts schema values', () => {

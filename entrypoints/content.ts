@@ -14,6 +14,7 @@ import {
 import { getSettings, pendingItem, settingsItem } from '@/lib/storage';
 import { extractHandoffSections, renderCapsule } from '@/lib/handoff';
 import { countTokens } from '@/lib/tokens';
+import { pickClaudeOrg } from '@/lib/claude-org';
 import { parseUsage, redactSchema } from '@/lib/usage-engine';
 import type { Conversation, LimitWarning, ProviderId } from '@/lib/types';
 
@@ -405,9 +406,19 @@ export default defineContentScript({
         if (!streamEnabled) return;
         if (event.source !== window || event.origin !== window.location.origin) return;
         if (event.data?.source !== 'ai-cc-stream' || !Array.isArray(event.data?.readings)) return;
-        const accountKey = getClaudeOrgIdFromDom();
+        // The completion URL names the organization the limits belong to; fall back to the page's own hint
+        const urlOrg = typeof event.data.orgId === 'string' && /^[0-9a-f-]{36}$/i.test(event.data.orgId) ? event.data.orgId : null;
+        const accountKey = urlOrg ?? getClaudeOrgIdFromDom();
         const stamped = event.data.readings.map((r: any) => ({ ...r, accountKey }));
         browser.runtime.sendMessage({ type: 'STREAM_USAGE', readings: stamped }).catch(() => {});
+      });
+
+      // Reader diagnostics (structure only): lets the popup show whether the reader sees any limit frames
+      window.addEventListener('message', (event) => {
+        if (!streamEnabled) return;
+        if (event.source !== window || event.origin !== window.location.origin) return;
+        if (event.data?.source !== 'ai-cc-stream-diag' || typeof event.data?.diag !== 'object') return;
+        browser.runtime.sendMessage({ type: 'STREAM_DIAG', diag: event.data.diag }).catch(() => {});
       });
 
       let lastUiHash = '';
@@ -434,20 +445,19 @@ export default defineContentScript({
       if (msg?.type === 'SYNC_CLAUDE_SAME_ORIGIN' && provider === 'claude') {
         (async () => {
           try {
-            let orgId = getClaudeOrgIdFromDom();
-            let orgSource = orgId !== 'default' ? 'dom/cookie' : 'none';
-            let orgHttpStatus: number | null = null;
-            if (orgId === 'default') {
-              const r = await fetch('/api/organizations', { credentials: 'include', headers: { accept: 'application/json' } });
-              orgHttpStatus = r.status;
-              if (r.ok) {
-                const orgs = await r.json();
-                orgId = orgs?.[0]?.uuid || orgs?.[0]?.id || 'default';
-                if (orgId !== 'default') orgSource = 'api/organizations';
-              }
+            // Always read the organization list and choose deliberately. `orgs[0]` is wrong for accounts that belong
+            // to several organizations (each reports different usage). Preference: user pin, then the organization
+            // claude.ai itself is using (cookie/localStorage when readable), then the last synced one.
+            const domOrg = getClaudeOrgIdFromDom();
+            const r = await fetch('/api/organizations', { credentials: 'include', headers: { accept: 'application/json' } });
+            if (!r.ok) {
+              sendResponse({ ok: false, error: `No organization found (orgStatus=${r.status})` });
+              return;
             }
-            if (!orgId || orgId === 'default') {
-              sendResponse({ ok: false, error: `No organization found (orgSource=${orgSource}, orgStatus=${orgHttpStatus})` });
+            const pick = pickClaudeOrg(await r.json(), [msg.pinnedOrgId, domOrg, msg.stickyOrgId]);
+            const orgId = pick.id;
+            if (!orgId) {
+              sendResponse({ ok: false, error: 'No organization found' });
               return;
             }
             const uRes = await fetch(`/api/organizations/${orgId}/usage`, {
@@ -456,7 +466,7 @@ export default defineContentScript({
             });
             if (!uRes.ok) {
               const errBody = await uRes.text().catch(() => '');
-              sendResponse({ ok: false, error: `HTTP ${uRes.status} from /usage`, orgSource, bodyPreview: errBody.slice(0, 120) });
+              sendResponse({ ok: false, error: `HTTP ${uRes.status} from /usage`, orgSource: pick.reason, bodyPreview: errBody.slice(0, 120) });
               return;
             }
             const data = await uRes.json();
@@ -464,10 +474,19 @@ export default defineContentScript({
             const schemaReport = {
               shape: parsed.shape,
               unknownKeys: parsed.unknownKeys,
-              orgSource,
+              orgSource: pick.reason,
+              orgCount: pick.orgs.length,
+              orgPick: { reason: pick.reason, ambiguous: pick.ambiguous },
               schema: redactSchema(data),
             };
-            sendResponse({ ok: true, readings: parsed.buckets, orgId, schemaReport });
+            sendResponse({
+              ok: true,
+              readings: parsed.buckets,
+              shape: parsed.shape,
+              orgId,
+              orgs: pick.orgs.map((o) => ({ id: o.id, label: o.label, plan: o.plan })),
+              schemaReport,
+            });
           } catch (e: any) {
             sendResponse({ ok: false, error: e?.message || 'Fetch failed' });
           }

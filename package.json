@@ -1,7 +1,7 @@
 {
   "name": "ai-context-companion",
   "description": "Never lose your AI workflow.",
-  "version": "1.0.1",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "scripts": {

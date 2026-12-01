@@ -4,7 +4,8 @@ import Usage from './tabs/Usage';
 import Handoff from './tabs/Handoff';
 import Settings from './tabs/Settings';
 import { useItem } from './ui';
-import { userPlanItem } from '@/lib/storage';
+import { DEFAULT_SETTINGS, settingsItem, streamPromptDismissedItem, userPlanItem } from '@/lib/storage';
+import { enableStreamReader, hasStreamPermission } from '@/lib/stream-permission';
 import { supabase } from '@/lib/supabase';
 import { browser } from '#imports';
 
@@ -14,6 +15,13 @@ type Tab = (typeof TABS)[number];
 export default function App() {
   const [tab, setTab] = useState<Tab>('Improve');
   const [userPlan, setUserPlan] = useItem<'free' | 'pro' | 'team'>(userPlanItem, 'free');
+  const [settings] = useItem(settingsItem, DEFAULT_SETTINGS);
+  const [promptDismissed, setPromptDismissed] = useItem<boolean>(streamPromptDismissedItem, false);
+  const [scriptingGranted, setScriptingGranted] = useState(true);
+
+  useEffect(() => {
+    hasStreamPermission().then(setScriptingGranted);
+  }, [settings.claudeStreamOptIn]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -83,8 +91,35 @@ export default function App() {
       </nav>
 
       <main className="popup-main pr-1 pb-3">
+        {!promptDismissed && !scriptingGranted && !settings.claudeStreamOptIn && (
+          <div className="mb-2.5 rounded-2xl border border-indigo-400/25 bg-indigo-500/10 p-2.5 flex flex-col gap-2">
+            <p className="text-[11px] text-white/85 leading-snug">
+              Allow optional <span className="font-semibold text-white">scripting</span> permission to read Free-plan Claude usage limits from replies (numbers only, never chats)?
+            </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const ok = await enableStreamReader(settings);
+                  setScriptingGranted(ok);
+                  await setPromptDismissed(true);
+                }}
+                className="rounded-lg bg-indigo-500/80 hover:bg-indigo-500 text-white px-2.5 py-1 text-[10.5px] font-semibold transition cursor-pointer"
+              >
+                Allow
+              </button>
+              <button
+                type="button"
+                onClick={() => setPromptDismissed(true)}
+                className="rounded-lg bg-white/10 hover:bg-white/15 text-white/70 px-2.5 py-1 text-[10.5px] font-medium transition cursor-pointer"
+              >
+                Not now
+              </button>
+            </div>
+          </div>
+        )}
         {tab === 'Improve' && <Improve />}
-        {tab === 'Usage' && <Usage />}
+        {tab === 'Usage' && <Usage onOpenSettings={() => setTab('Settings')} />}
         {tab === 'Handoff' && <Handoff />}
         {tab === 'Settings' && <Settings />}
       </main>

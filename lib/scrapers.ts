@@ -348,62 +348,97 @@ export function detectLimitWarning(p: ProviderId): LimitWarning | null {
 }
 
 /**
+ * Pure: map the text of ONE usage row to a canonical bucket. Specific model words win over generic ones,
+ * so a "Sonnet only" row can never be mistaken for the all-models weekly row.
+ * Returns null for rows we cannot identify (they are skipped instead of guessed).
+ */
+export function classifyClaudeUsageLabel(
+  text: string,
+): { bucketId: string; kind: BucketKind; label: string } | null {
+  const lower = text.toLowerCase();
+  if (lower.includes('sonnet')) return { bucketId: 'seven_day_sonnet', kind: 'weekly_model', label: 'Sonnet Weekly' };
+  if (lower.includes('opus')) return { bucketId: 'seven_day_opus', kind: 'weekly_model', label: 'Opus Weekly' };
+  if (lower.includes('fable')) return { bucketId: 'seven_day_fable', kind: 'other', label: 'Weekly Fable Limit' };
+  if (lower.includes('design')) return { bucketId: 'seven_day_design', kind: 'weekly_model', label: 'Claude Design Weekly' };
+  if (/session|5[\s-]?hour|five[\s-]?hour/.test(lower)) return { bucketId: 'five_hour', kind: 'session', label: '5-Hour Session' };
+  if (/weekly|all models|7[\s-]?day|seven[\s-]?day/.test(lower)) {
+    return { bucketId: 'seven_day', kind: 'weekly_all', label: 'Weekly Limit (All Models)' };
+  }
+  return null;
+}
+
+/**
+ * Pure: read a percentage from row text, understanding "used" vs "remaining/left" wording.
+ * "42% used" -> 42, "58% remaining" -> 42, bare "42%" -> 42.
+ */
+export function pctFromUsageText(text: string): number | null {
+  const re = /(\d{1,3}(?:\.\d+)?)\s*%\s*(used|remaining|left)?/gi;
+  let first: number | null = null;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    const n = Number(m[1]);
+    if (!Number.isFinite(n) || n > 100) continue;
+    const word = (m[2] || '').toLowerCase();
+    if (word === 'used') return n;
+    if (word === 'remaining' || word === 'left') return 100 - n;
+    if (first === null) first = n;
+  }
+  return first;
+}
+
+/** Smallest enclosing row that contains exactly ONE progress bar (so labels from other rows are never mixed in). */
+function usageRowFor(bar: Element): HTMLElement {
+  let best = bar as HTMLElement;
+  let cur: HTMLElement | null = bar.parentElement;
+  for (let depth = 0; cur && depth < 6; depth++, cur = cur.parentElement) {
+    if (cur.querySelectorAll('[role="progressbar"]').length !== 1) break;
+    best = cur;
+  }
+  return best;
+}
+
+/**
  * Passive DOM reader for https://claude.ai/settings/usage
- * Extracts visible progress bars and labels into BucketReading[] without hardcoding plan names.
+ * One reading per progress bar, each classified from its OWN row only.
  */
 export function scrapeClaudeUsagePage(accountKey: string, fetchedAt: number = Date.now()): BucketReading[] {
   const readings: BucketReading[] = [];
   if (!location.pathname.includes('/settings/usage')) return readings;
 
-  const bars = all('[role="progressbar"]');
-  bars.forEach((bar, idx) => {
-    const container = bar.closest('section, div[class*="border"], div[class*="rounded"], li') as HTMLElement | null;
-    const text = (container?.innerText || container?.textContent || '').trim();
-    const ariaNow = bar.getAttribute('aria-valuenow');
-    const pctMatch = text.match(/(\d{1,3})\s*%/);
-    const pct = ariaNow ? Number(ariaNow) : pctMatch ? Number(pctMatch[1]) : null;
+  const seen = new Set<string>();
+  for (const bar of all('[role="progressbar"]')) {
+    const row = usageRowFor(bar);
+    const text = (row.innerText || row.textContent || '').trim();
+    const bucket = classifyClaudeUsageLabel(text);
+    if (!bucket || seen.has(bucket.bucketId)) continue;
 
-    if (pct === null || Number.isNaN(pct)) return;
-
-    const lower = text.toLowerCase();
-    let kind: BucketKind = 'other';
-    let bucketId = `ui_bucket_${idx}`;
-    let label = 'Usage Limit';
-
-    if (lower.includes('session') || lower.includes('5-hour') || lower.includes('current session')) {
-      kind = 'session';
-      bucketId = 'five_hour';
-      label = '5-Hour Session';
-    } else if (lower.includes('sonnet')) {
-      kind = 'weekly_model';
-      bucketId = 'seven_day_sonnet';
-      label = 'Sonnet Weekly';
-    } else if (lower.includes('opus')) {
-      kind = 'weekly_model';
-      bucketId = 'seven_day_opus';
-      label = 'Opus Weekly';
-    } else if (lower.includes('fable')) {
-      kind = 'other';
-      bucketId = 'seven_day_fable';
-      label = 'Weekly Fable Limit';
-    } else if (lower.includes('weekly') || lower.includes('all models')) {
-      kind = 'weekly_all';
-      bucketId = 'seven_day';
-      label = 'Weekly Limit (All Models)';
+    // Prefer explicit "N% used" wording; otherwise the ARIA value scaled by its own min/max.
+    let pct = /%\s*used/i.test(text) ? pctFromUsageText(text) : null;
+    if (pct === null) {
+      const now = Number(bar.getAttribute('aria-valuenow'));
+      const min = Number(bar.getAttribute('aria-valuemin') ?? 0);
+      const max = Number(bar.getAttribute('aria-valuemax') ?? 100);
+      if (bar.hasAttribute('aria-valuenow') && Number.isFinite(now) && Number.isFinite(min) && Number.isFinite(max) && max > min) {
+        pct = ((now - min) / (max - min)) * 100;
+      } else {
+        pct = pctFromUsageText(text);
+      }
     }
+    if (pct === null || !Number.isFinite(pct)) continue;
 
+    seen.add(bucket.bucketId);
     readings.push({
       accountKey,
-      bucketId,
-      kind,
-      label,
+      bucketId: bucket.bucketId,
+      kind: bucket.kind,
+      label: bucket.label,
       pct: Math.min(100, Math.max(0, Math.round(pct))),
       rawPct: pct,
-      resetsAt: null, // Never parse ambiguous localized banner text into epoch ms
+      resetsAt: null, // Never parse ambiguous localized text into epoch ms
       source: 'provider_ui',
       fetchedAt,
     });
-  });
+  }
 
   return readings;
 }

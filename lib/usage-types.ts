@@ -102,6 +102,12 @@ export interface ComputedBucketView {
   confidence: Confidence;     // Dynamically computed on read
   fetchedAt: number | null;
   pendingTurnsCount: number;
+  /**
+   * Estimated EXTRA usage since the last provider reading. Only present for the session bucket,
+   * only once the cost model has been calibrated against real provider readings.
+   * The main `pct` is always the provider's number, never an estimate mixed into it.
+   */
+  sinceUpdate?: { est: number; lo: number; hi: number };
   lastAnomaly?: string;
   limitedWithCredits?: boolean;
 }
