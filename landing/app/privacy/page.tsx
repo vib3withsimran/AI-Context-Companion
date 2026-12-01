@@ -94,7 +94,7 @@ export default function PrivacyPage() {
               <div className="p-3.5 rounded-xl bg-white border border-stone-200 text-xs space-y-1">
                 <strong className="text-zinc-900 block font-semibold">D. Rate Limit &amp; Quota Telemetry</strong>
                 <p className="text-zinc-600">
-                  For Claude.ai, the extension reads your session organization identifier to query remaining 5-hour quota statistics directly from Claude&apos;s own endpoint. For ChatGPT and Gemini, turn counts are estimated using local DOM observers and exponential moving average calculations without remote calls.
+                  For Claude.ai, when opted in, the extension queries Claude&apos;s own usage endpoint for your active organization to show 5-hour and weekly limits. For Free-plan accounts, an optional reply reader (off by default, gated behind the optional <code>scripting</code> permission) reads only numeric utilization and reset timestamps from Claude&apos;s reply stream—never prompts or reply text. For ChatGPT and other assistants, turn counts are tracked locally without remote calls.
                 </p>
               </div>
 
@@ -118,7 +118,7 @@ export default function PrivacyPage() {
               <li><strong>storage:</strong> Storing local user preferences, custom instructions, and offline capsules on your machine (`chrome.storage.local`).</li>
               <li><strong>clipboardWrite:</strong> Allowing 1-click copying of sanitized Context Capsules to your system clipboard.</li>
               <li><strong>alarms:</strong> Refreshing quota countdown indicators and session timers in the background.</li>
-              <li><strong>cookies:</strong> Reading your active organization ID on `claude.ai` to query remaining 5-hour quota reset times.</li>
+              <li><strong>scripting (Optional):</strong> Requested at runtime only when you enable the optional Claude Free-plan reply reader; extracts only numeric limit percentages and reset timestamps (never chat text), and unregisters immediately when turned off.</li>
             </ul>
           </section>
 

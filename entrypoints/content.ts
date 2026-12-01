@@ -1,16 +1,21 @@
 import { browser, defineContentScript } from '#imports';
 import { MATCHES, PROVIDER_IDS, PROVIDERS, detectProvider } from '@/lib/providers';
 import {
+  detectClaudeTurnFeatures,
   detectLimitWarning,
   detectModel,
   findInput,
   getInputText,
+  scrapeClaudeUsagePage,
   scrapeMessages,
   setInputText,
   userMessageCount,
 } from '@/lib/scrapers';
-import { getSettings, pendingItem } from '@/lib/storage';
+import { getSettings, pendingItem, settingsItem } from '@/lib/storage';
 import { extractHandoffSections, renderCapsule } from '@/lib/handoff';
+import { countTokens } from '@/lib/tokens';
+import { pickClaudeOrg } from '@/lib/claude-org';
+import { parseUsage, redactSchema } from '@/lib/usage-engine';
 import type { Conversation, LimitWarning, ProviderId } from '@/lib/types';
 
 function toast(text: string, onUndo?: () => void) {
@@ -40,154 +45,54 @@ function toast(text: string, onUndo?: () => void) {
   setTimeout(() => host.remove(), onUndo ? 8000 : 6000);
 }
 
-async function fetchRealQuota(provider: ProviderId): Promise<LimitWarning | null> {
-  // ---- Strategy ----
-  // 1. Content script same-origin fetch (cookies auto-sent for same-origin)
-  // 2. If that fails, ask background worker (which uses chrome.cookies.getAll
-  //    to manually build Cookie headers — works for httpOnly cookies)
-  // 3. Final fallback: DOM text pattern matching
-
-  // ---- CLAUDE (content script same-origin) ----
-  if (provider === 'claude') {
-    try {
-      // Get org ID — try multiple sources
-      let orgId: string | null = null;
-
-      // 1a. Non-httpOnly cookie
-      const cookieMatch = document.cookie.match(/(?:^|;\s*)lastActiveOrg=([a-zA-Z0-9_-]+)/);
-      if (cookieMatch) orgId = cookieMatch[1];
-
-      // 1b. localStorage
-      if (!orgId) {
-        try {
-          orgId =
-            localStorage.getItem('lastActiveOrg') ||
-            localStorage.getItem('currentOrganizationId') ||
-            localStorage.getItem('activeOrgId');
-        } catch { /* sandboxed */ }
-      }
-
-      // 1c. __NEXT_DATA__
-      if (!orgId) {
-        try {
-          const nextData = (window as any).__NEXT_DATA__;
-          orgId = nextData?.props?.pageProps?.organizationId || nextData?.query?.orgId || null;
-        } catch { /* ignore */ }
-      }
-
-      // 1d. Same-origin fetch to /api/organizations (cookies auto-sent)
-      // CRITICAL: MUST use `uuid` (UUID string), NOT numeric `id`!
-      if (!orgId) {
-        try {
-          const r = await fetch('/api/organizations', { credentials: 'include', headers: { accept: 'application/json' } });
-          if (r.ok) {
-            const orgs = await r.json();
-            orgId = orgs?.[0]?.uuid || orgs?.[0]?.id || null;
-          }
-        } catch { /* ignore */ }
-      }
-
-      if (orgId) {
-        const r = await fetch(`/api/organizations/${orgId}/usage`, {
-          credentials: 'include',
-          headers: { accept: 'application/json' },
-        });
-        if (r.ok) {
-          const data = await r.json();
-          const win = data?.five_hour || data?.session;
-          const weekly = data?.seven_day;
-          const opus = data?.seven_day_opus;
-          const sonnet = data?.seven_day_sonnet;
-
-          const target =
-            win?.utilization != null
-              ? win
-              : weekly?.utilization != null
-              ? weekly
-              : opus?.utilization != null
-              ? opus
-              : sonnet?.utilization != null
-              ? sonnet
-              : null;
-
-          if (target && typeof target.utilization === 'number') {
-            const pct = Math.min(100, Math.max(0, Math.round(target.utilization)));
-            return {
-              detected: true,
-              message: pct >= 80 ? `Claude at ${pct}% — limit approaching` : `Claude session: ${pct}% used`,
-              resetsIn: buildResetString(target.resets_at),
-              percentage: pct,
-              isRealQuota: true,
-              confidence: 'exact',
-              source: 'api',
-            };
-          }
-        }
-      }
-    } catch { /* ignore */ }
-  }
-
-  // ---- CHATGPT (content script same-origin) ----
-  if (provider === 'chatgpt') {
-    // Try multiple known endpoints — ChatGPT changes these frequently
-    for (const path of [
-      '/backend-api/accounts/check/v4-2023-04-27',
-      '/backend-api/sentinel/chat-requirements',
-      '/backend-api/wham/usage',
-    ]) {
-      try {
-        const r = await fetch(path, {
-          credentials: 'include',
-          headers: { accept: 'application/json' },
-        });
-        if (r.ok) {
-          const data = await r.json();
-          const result = parseChatGPTLimitResponse(data);
-          if (result) return result;
-        }
-      } catch { /* try next */ }
-    }
-  }
-
-  // ---- BACKGROUND WORKER FALLBACK ----
-  // Background has chrome.cookies access and can build manual Cookie headers
-  // for httpOnly cookies that content scripts can't read via document.cookie
-  if (provider === 'claude' || provider === 'chatgpt') {
-    try {
-      const bgRes: any = await browser.runtime.sendMessage({ type: 'GET_REAL_QUOTA', provider });
-      if (bgRes?.quota?.detected) return bgRes.quota;
-    } catch { /* ignore */ }
-  }
-
-  // ---- Final fallback: DOM text pattern matching ----
-  return detectLimitWarning(provider);
+function getClaudeOrgIdFromDom(): string {
+  const cookieMatch = document.cookie.match(/(?:^|;\s*)lastActiveOrg=([a-zA-Z0-9_-]+)/);
+  if (cookieMatch) return cookieMatch[1];
+  try {
+    const ls =
+      localStorage.getItem('lastActiveOrg') ||
+      localStorage.getItem('currentOrganizationId') ||
+      localStorage.getItem('activeOrgId');
+    if (ls) return ls;
+  } catch { /* sandboxed */ }
+  return 'default';
 }
 
-/** Parse the various ChatGPT rate limit response shapes into a LimitWarning */
+function buildResetStringLocal(epochMs: number): string | null {
+  try {
+    const d = new Date(epochMs);
+    const diffMs = epochMs - Date.now();
+    const timeStr = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(d);
+    if (diffMs <= 0) return `Resets at ${timeStr}`;
+    const mins = Math.round(diffMs / 60000);
+    const hrs = Math.floor(mins / 60);
+    const rem = mins % 60;
+    const dur = hrs > 0 ? `${hrs}h ${rem}m` : `${rem}m`;
+    return `Resets at ${timeStr} (in ${dur})`;
+  } catch { return null; }
+}
+
 function parseChatGPTLimitResponse(data: any): LimitWarning | null {
   if (!data) return null;
 
-  // Shape 1: { message_limit: { remaining, cap, reset_time } }
   const ml = data?.message_limit;
   if (ml && (ml.cap || ml.remaining !== undefined)) {
     const cap = ml.cap ?? 80;
     const remaining = ml.remaining ?? cap;
     const used = cap - remaining;
     const pct = Math.round((used / cap) * 100);
-    let resetsIn: string | null = null;
-    if (ml.reset_time) {
-      resetsIn = buildResetString(new Date(ml.reset_time * 1000).toISOString());
-    }
     return {
       detected: true,
       message: `ChatGPT: ${remaining} messages left of ${cap}`,
-      resetsIn,
+      resetsIn: ml.reset_time ? buildResetStringLocal(ml.reset_time * 1000) : null,
       percentage: pct,
       isRealQuota: true,
+      confidence: 'exact',
+      source: 'api',
+      remaining,
     };
   }
 
-  // Shape 2: { rate_limits: [{ message_window: { capacity, used } }] }
   const rl = data?.rate_limits;
   if (Array.isArray(rl) && rl.length > 0) {
     const first = rl[0];
@@ -196,51 +101,69 @@ function parseChatGPTLimitResponse(data: any): LimitWarning | null {
       const used = mw.used ?? 0;
       const cap = mw.capacity;
       const pct = Math.round((used / cap) * 100);
-      let resetsIn: string | null = null;
-      if (first?.reset_after_seconds) {
-        resetsIn = buildResetString(new Date(Date.now() + first.reset_after_seconds * 1000).toISOString());
-      }
       return {
         detected: true,
         message: `ChatGPT: ${used}/${cap} used (${first?.model_slug ?? 'gpt-4o'})`,
-        resetsIn,
+        resetsIn: first?.reset_after_seconds ? buildResetStringLocal(Date.now() + first.reset_after_seconds * 1000) : null,
         percentage: pct,
         isRealQuota: true,
+        confidence: 'exact',
+        source: 'api',
       };
     }
   }
 
-  // Shape 3: { remaining_message_count, message_cap }
   if (data?.remaining_message_count !== undefined) {
     const remaining = data.remaining_message_count;
     const cap = data.message_cap ?? 80;
     const used = cap - remaining;
-    const pct = Math.round((used / cap) * 100);
     return {
       detected: true,
       message: `ChatGPT: ${remaining} messages left of ${cap}`,
-      percentage: pct,
+      percentage: Math.round((used / cap) * 100),
       isRealQuota: true,
+      confidence: 'exact',
+      source: 'api',
     };
   }
 
   return null;
 }
 
-function buildResetString(resetsAt: string | null | undefined): string | null {
-  if (!resetsAt) return null;
-  try {
-    const d = new Date(resetsAt);
-    const now = new Date();
-    const diffMs = d.getTime() - now.getTime();
-    const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    if (diffMs <= 0) return `Resets at ${timeStr}`;
-    const mins = Math.round(diffMs / 60000);
-    const hrs = Math.floor(mins / 60);
-    const rem = mins % 60;
-    const dur = hrs > 0 ? `${hrs}h ${rem}m` : `${rem}m`;
-    return `Resets at ${timeStr} (in ${dur})`;
-  } catch { return null; }
+async function checkQuotaViaBackgroundOrBanner(provider: ProviderId): Promise<LimitWarning | null> {
+  // 1. Check targeted DOM banner first (fastest, observed signal)
+  const banner = detectLimitWarning(provider);
+  if (banner?.detected) return banner;
+
+  // 2. ChatGPT same-origin quota endpoints + background fallback
+  if (provider === 'chatgpt') {
+    for (const path of [
+      '/backend-api/accounts/check/v4-2023-04-27',
+      '/backend-api/sentinel/chat-requirements',
+      '/backend-api/wham/usage',
+    ]) {
+      try {
+        const r = await fetch(path, { credentials: 'include', headers: { accept: 'application/json' } });
+        if (r.ok) {
+          const parsed = parseChatGPTLimitResponse(await r.json());
+          if (parsed) return parsed;
+        }
+      } catch { /* try next */ }
+    }
+    try {
+      const bgRes: any = await browser.runtime.sendMessage({ type: 'GET_REAL_QUOTA', provider: 'chatgpt' });
+      if (bgRes?.quota?.detected) return bgRes.quota;
+    } catch { /* ignore */ }
+  }
+
+  // 3. Claude engine summary
+  if (provider === 'claude') {
+    try {
+      const bgRes: any = await browser.runtime.sendMessage({ type: 'GET_CLAUDE_STATUS' });
+      if (bgRes?.summary) return bgRes.summary;
+    } catch { /* ignore */ }
+  }
+  return null;
 }
 
 async function triggerInlineImprove(provider: ProviderId) {
@@ -454,6 +377,12 @@ export default defineContentScript({
       if (now - lastSentTime < 1500) return; // debounce duplicate trigger
       lastSentTime = now;
       const key = location.pathname;
+      const { messages } = scrapeMessages(provider);
+      const userCount = messages.filter((m) => m.role === 'user').length || userMessageCount(provider);
+      const ctxTok = messages.reduce((acc, m) => acc + countTokens(m.text), 0);
+      const features = provider === 'claude' ? detectClaudeTurnFeatures() : { attachments: 0 };
+      const accountKey = provider === 'claude' ? getClaudeOrgIdFromDom() : 'default';
+
       browser.runtime
         .sendMessage({
           type: 'MSG_SENT',
@@ -461,6 +390,11 @@ export default defineContentScript({
           model: detectModel(provider),
           sessionId: `${provider}:${key}`,
           title: document.title,
+          turnId: `${provider}:${key}:${userCount}`,
+          accountKey,
+          ctxTok,
+          attachments: features.attachments,
+          effort: features.effort,
         })
         .catch((error) => {
           console.error('[AI-CC] Background message failed:', error);
@@ -534,11 +468,111 @@ export default defineContentScript({
     setTimeout(check, 1500); // baseline
     new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
 
+    // ---- Passive UI capture on claude.ai/settings/usage + MAIN-world stream bridge ----
+    if (provider === 'claude') {
+      let streamEnabled = false;
+      const pushStreamCtrl = (on: boolean) => {
+        streamEnabled = on;
+        window.postMessage({ source: 'ai-cc-stream-ctrl', enabled: on }, window.location.origin);
+      };
+      getSettings().then((s) => pushStreamCtrl(!!s.claudeStreamOptIn));
+      settingsItem.watch((s) => pushStreamCtrl(!!s?.claudeStreamOptIn));
+
+      window.addEventListener('message', (event) => {
+        if (!streamEnabled) return;
+        if (event.source !== window || event.origin !== window.location.origin) return;
+        if (event.data?.source !== 'ai-cc-stream' || !Array.isArray(event.data?.readings)) return;
+        // The completion URL names the organization the limits belong to; fall back to the page's own hint
+        const urlOrg = typeof event.data.orgId === 'string' && /^[0-9a-f-]{36}$/i.test(event.data.orgId) ? event.data.orgId : null;
+        const accountKey = urlOrg ?? getClaudeOrgIdFromDom();
+        const stamped = event.data.readings.map((r: any) => ({ ...r, accountKey }));
+        browser.runtime.sendMessage({ type: 'STREAM_USAGE', readings: stamped }).catch(() => {});
+      });
+
+      // Reader diagnostics (structure only): lets the popup show whether the reader sees any limit frames
+      window.addEventListener('message', (event) => {
+        if (!streamEnabled) return;
+        if (event.source !== window || event.origin !== window.location.origin) return;
+        if (event.data?.source !== 'ai-cc-stream-diag' || typeof event.data?.diag !== 'object') return;
+        browser.runtime.sendMessage({ type: 'STREAM_DIAG', diag: event.data.diag }).catch(() => {});
+      });
+
+      let lastUiHash = '';
+      const scanUsageUi = () => {
+        if (!location.pathname.includes('/settings/usage')) return;
+        const accountKey = getClaudeOrgIdFromDom();
+        const readings = scrapeClaudeUsagePage(accountKey);
+        if (readings.length > 0) {
+          const hash = readings.map((r) => `${r.bucketId}:${r.pct}`).join('|');
+          if (hash !== lastUiHash) {
+            lastUiHash = hash;
+            browser.runtime.sendMessage({ type: 'INGEST_READINGS', readings }).catch(() => { });
+          }
+        }
+      };
+      setTimeout(scanUsageUi, 1200);
+      new MutationObserver(() => {
+        if (location.pathname.includes('/settings/usage')) setTimeout(scanUsageUi, 500);
+      }).observe(document.body, { childList: true, subtree: true });
+    }
+
     // ---- popup requests ----
     browser.runtime.onMessage.addListener((msg: any, _s, sendResponse) => {
+      if (msg?.type === 'SYNC_CLAUDE_SAME_ORIGIN' && provider === 'claude') {
+        (async () => {
+          try {
+            // Always read the organization list and choose deliberately. `orgs[0]` is wrong for accounts that belong
+            // to several organizations (each reports different usage). Preference: user pin, then the organization
+            // claude.ai itself is using (cookie/localStorage when readable), then the last synced one.
+            const domOrg = getClaudeOrgIdFromDom();
+            const r = await fetch('/api/organizations', { credentials: 'include', headers: { accept: 'application/json' } });
+            if (!r.ok) {
+              sendResponse({ ok: false, error: `No organization found (orgStatus=${r.status})` });
+              return;
+            }
+            const pick = pickClaudeOrg(await r.json(), [msg.pinnedOrgId, domOrg, msg.stickyOrgId]);
+            const orgId = pick.id;
+            if (!orgId) {
+              sendResponse({ ok: false, error: 'No organization found' });
+              return;
+            }
+            const uRes = await fetch(`/api/organizations/${orgId}/usage`, {
+              credentials: 'include',
+              headers: { accept: 'application/json' },
+            });
+            if (!uRes.ok) {
+              const errBody = await uRes.text().catch(() => '');
+              sendResponse({ ok: false, error: `HTTP ${uRes.status} from /usage`, orgSource: pick.reason, bodyPreview: errBody.slice(0, 120) });
+              return;
+            }
+            const data = await uRes.json();
+            const parsed = parseUsage(data, orgId, Date.now());
+            const schemaReport = {
+              shape: parsed.shape,
+              unknownKeys: parsed.unknownKeys,
+              orgSource: pick.reason,
+              orgCount: pick.orgs.length,
+              orgPick: { reason: pick.reason, ambiguous: pick.ambiguous },
+              schema: redactSchema(data),
+            };
+            sendResponse({
+              ok: true,
+              readings: parsed.buckets,
+              shape: parsed.shape,
+              orgId,
+              orgs: pick.orgs.map((o) => ({ id: o.id, label: o.label, plan: o.plan })),
+              schemaReport,
+            });
+          } catch (e: any) {
+            sendResponse({ ok: false, error: e?.message || 'Fetch failed' });
+          }
+        })();
+        return true;
+      }
+
       if (msg?.type === 'CHECK_LIMIT') {
         const userMessages = userMessageCount(provider);
-        fetchRealQuota(provider).then((limitWarning) => {
+        checkQuotaViaBackgroundOrBanner(provider).then((limitWarning) => {
           sendResponse({ limitWarning, userMessages });
         });
         return true;
@@ -546,7 +580,7 @@ export default defineContentScript({
 
       if (msg?.type === 'GET_CONVERSATION') {
         const { messages, structured } = scrapeMessages(provider);
-        fetchRealQuota(provider).then((limitWarning) => {
+        checkQuotaViaBackgroundOrBanner(provider).then((limitWarning) => {
           sendResponse({
             provider,
             title: document.title.replace(/\s*[-|–].*$/, '') || 'Untitled',

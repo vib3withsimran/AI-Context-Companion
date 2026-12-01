@@ -60,6 +60,16 @@ If you voluntarily authenticate with a Supabase account to sync your capsules ac
 
 ---
 
+### Optional: Claude reply reader (off by default)
+
+If you turn on **Read Claude limits from replies** in Settings, the extension asks for the optional `scripting` permission and then runs a small script on claude.ai. It only looks for the usage-limit values Claude includes with its replies:
+
+- For classic chat streams, only short lines that belong to a limit event (or name `message_limit`) are parsed. All other reply lines are skipped without being parsed or stored, and lines longer than 64 KB are ignored.
+- For the newer chat route, only frames that contain the window labels `5h` or `7d` are decoded, and compressed frames are never decoded.
+- Only numbers are kept: utilization, reset time, and the organization id taken from the request URL. Prompts and replies are never stored or sent anywhere.
+- For troubleshooting, the extension keeps the names of the Claude routes the page uses (identifiers removed) and the structure of limit frames (field names and types only). This stays on your device and is only shared if you copy it yourself.
+- Turning the setting off, or revoking the permission, unregisters the script immediately.
+
 ## 4. Chrome Web Store Compliance Warranties
 
 In accordance with the Google Chrome Web Store Developer Program Policies:

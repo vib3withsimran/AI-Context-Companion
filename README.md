@@ -24,7 +24,7 @@ When working with AI assistants—especially for coding, debugging, or complex r
 - **⚡ 1-Click Cross-Model Auto-Transfer**: Copies your curated handoff, launches your target AI assistant (Claude, ChatGPT, Gemini, DeepSeek), and automatically injects the context into the prompt box.
 - **✨ In-Chat Floating Quick-Handoff Pill (`🧠 Quick Handoff`)**: Sleek, non-intrusive floating pill mounted via Shadow DOM directly inside Claude, ChatGPT, Gemini, and DeepSeek for 1-click context copying and instant cross-model transfers without opening the popup.
 - **📊 Multi-Tier Anchored Usage Engine**:
-  - **Exact Telemetry**: Reads Claude rolling 5-hour and 7-day API quotas with exact reset countdowns when available.
+  - **Claude Usage Radar**: Tracks 5-hour session, 7-day weekly, and per-model limits with multi-organization support. Reads paid `/usage` APIs automatically when opted in, and supports Free-plan accounts via an optional runtime-registered reply reader (`As of last reply`) that extracts only numeric utilization & reset timestamps.
   - **Observed Banner Radar**: Instantly catches limit-hit banners, model downgrade warnings, and message remaining alerts.
   - **Calibrated Anchored Estimation**: Projects session progress using an EWMA learning rate per turn with confidence intervals (`lo% – hi%`).
 - **⚡ Live Token Estimator**: Analyzes scraped chat conversations with weighted prose/code heuristics, alerting you to context window pressure before handoffs.
@@ -48,25 +48,31 @@ When working with AI assistants—especially for coding, debugging, or complex r
 ```
 ai-context-companion/
 ├── entrypoints/
-│   ├── background.ts       # Service worker for lifecycle, quota telemetry, and alarms
-│   ├── content.ts          # Content script injected on supported AI web apps (scrapers, floating pill)
-│   └── popup/              # Minimal glassmorphism React popup UI
-│       ├── App.tsx         # Tab navigation (Handoff, Usage, Improve, Settings)
-│       └── tabs/           # Feature view controllers
+│   ├── background.ts             # Service worker for lifecycle, quota telemetry, and alarms
+│   ├── content.ts                # Content script injected on supported AI web apps (scrapers, floating pill)
+│   ├── claude-stream.content.ts  # Optional runtime-registered MAIN-world reader for Claude Free-plan limits
+│   └── popup/                    # Minimal glassmorphism React popup UI
+│       ├── App.tsx               # Tab navigation (Handoff, Usage, Improve, Settings)
+│       └── tabs/                 # Feature view controllers
 ├── lib/
-│   ├── analytics.ts        # Opt-in PostHog & Sentry telemetry controller
-│   ├── estimator.ts        # Anchored usage projection & EWMA calibration engine
-│   ├── handoff.ts          # Context Capsule builder & secret sanitizer
-│   ├── improve.ts          # Prompt enhancement & structuring engine
-│   ├── llm.ts              # Multi-provider BYOK client (Anthropic / OpenAI / Gemini / Groq)
-│   ├── providers.ts        # Target provider definitions & URL match patterns
-│   ├── scrapers.ts         # Resilient DOM scrapers & banner detectors
-│   ├── storage.ts          # chrome.storage.local wrapper & reactive settings
-│   ├── supabase.ts         # Supabase client & session persistence
-│   ├── tab.ts              # activeTab communication bridge
-│   ├── tokens.ts           # Token estimation heuristics
-│   ├── types.ts            # Shared domain types & model configurations
-│   └── usage.ts            # Sliding window usage calculator
+│   ├── analytics.ts              # Opt-in PostHog & Sentry telemetry controller
+│   ├── claude-org.ts             # Multi-organization picker & pinning for Claude accounts
+│   ├── estimator.ts              # Anchored usage projection & EWMA calibration engine
+│   ├── handoff.ts                # Context Capsule builder & secret sanitizer
+│   ├── improve.ts                # Prompt enhancement & structuring engine
+│   ├── llm.ts                    # Multi-provider BYOK client (Anthropic / OpenAI / Gemini / Groq)
+│   ├── providers.ts              # Target provider definitions & URL match patterns
+│   ├── scrapers.ts               # Resilient DOM scrapers & banner detectors
+│   ├── storage.ts                # chrome.storage.local wrapper & reactive settings
+│   ├── stream-permission.ts      # Runtime optional `scripting` permission helper
+│   ├── stream-proto.ts           # Connect/Protobuf timeline decoder for Claude limit windows
+│   ├── supabase.ts               # Supabase client & session persistence
+│   ├── tab.ts                    # activeTab communication bridge
+│   ├── tokens.ts                 # Token estimation heuristics
+│   ├── types.ts                  # Shared domain types & model configurations
+│   ├── usage-engine.ts           # Multi-bucket usage engine, tolerant parser, and EWA calibration
+│   ├── usage-types.ts            # Usage engine domain types
+│   └── usage.ts                  # Sliding window usage calculator
 ├── tests/                  # Comprehensive Vitest test suite
 ├── landing/                # Next.js 14 marketing & Razorpay checkout application
 └── supabase/
@@ -118,8 +124,10 @@ pnpm run zip
 ## 🔒 Privacy & Permissions
 
 AI Context Companion adheres to strict Chrome Web Store security guidelines:
-- **`storage` / `unlimitedStorage`**: To persist your saved handoffs, custom limits, and preferences locally on your machine.
-- **`cookies`**: Read-only access to active session cookies to query quota endpoints without asking you to sign in to the extension.
+- **`storage`**: To persist your saved handoffs, custom limits, and preferences locally on your machine.
+- **`activeTab` & `clipboardWrite`**: To extract context on user action and copy sanitized Context Capsules to your clipboard.
+- **`alarms`**: To refresh background usage timers and toolbar badge indicators.
+- **`scripting` (Optional)**: Requested at runtime only if you opt in to the Claude Free-plan reply reader. Registers a lightweight reader that extracts only numeric utilization and reset timestamps (never prompt or reply text), and unregisters immediately when disabled.
 - **Host Permissions**: Restricted strictly to supported AI chat domains (`chatgpt.com`, `claude.ai`, `gemini.google.com`, `chat.deepseek.com`, etc.) and optional BYOK AI gateways.
 - **Zero Content Telemetry**: Your conversations, prompts, code snippets, and handoffs never leave your browser unless you explicitly provide your own LLM API key.
 

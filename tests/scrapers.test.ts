@@ -37,6 +37,7 @@ describe('Provider DOM Scrapers & Radar', () => {
       expect(warning).not.toBeNull();
       expect(warning?.detected).toBe(true);
       expect(warning?.percentage).toBe(100);
+      expect(warning?.resetsIn).toBe('Resets at 3:30 PM');
     });
   });
 
@@ -56,9 +57,9 @@ describe('Provider DOM Scrapers & Radar', () => {
       expect(messages[1].role).toBe('assistant');
     });
 
-    it('detects Claude message countdown warning', () => {
+    it('detects Claude message countdown warning in banner', () => {
       document.body.innerHTML = `
-        <div>You have 5 messages remaining until 6:00 PM</div>
+        <div role="alert">You have 5 messages remaining until 6:00 PM</div>
       `;
 
       const warning = detectLimitWarning('claude');
@@ -66,6 +67,18 @@ describe('Provider DOM Scrapers & Radar', () => {
       expect(warning?.detected).toBe(true);
       expect(warning?.message).toContain('5 messages remaining');
       expect(warning?.resetsIn).toBe('Resets at 6:00 PM');
+      expect(warning?.percentage).toBeNull();
+    });
+
+    it('never triggers limit warning from assistant response text', () => {
+      document.body.innerHTML = `
+        <div data-testid="assistant-message">
+          <div class="banner">You have 5 messages remaining until 6:00 PM</div>
+        </div>
+      `;
+
+      const warning = detectLimitWarning('claude');
+      expect(warning).toBeNull();
     });
   });
 
