@@ -4,7 +4,7 @@ import Usage from './tabs/Usage';
 import Handoff from './tabs/Handoff';
 import Settings from './tabs/Settings';
 import { useItem } from './ui';
-import { DEFAULT_SETTINGS, settingsItem, streamPromptDismissedItem, userPlanItem } from '@/lib/storage';
+import { DEFAULT_SETTINGS, settingsItem, streamPromptDismissedItem, updateBannerItem, userPlanItem, type UpdateBannerState } from '@/lib/storage';
 import { enableStreamReader, hasStreamPermission } from '@/lib/stream-permission';
 import { supabase } from '@/lib/supabase';
 import { browser } from '#imports';
@@ -17,7 +17,13 @@ export default function App() {
   const [userPlan, setUserPlan] = useItem<'free' | 'pro' | 'team'>(userPlanItem, 'free');
   const [settings] = useItem(settingsItem, DEFAULT_SETTINGS);
   const [promptDismissed, setPromptDismissed] = useItem<boolean>(streamPromptDismissedItem, false);
+  const [updateBanner, setUpdateBanner] = useItem<UpdateBannerState | null>(updateBannerItem, null);
   const [scriptingGranted, setScriptingGranted] = useState(true);
+
+  const showUpdateBanner =
+    !!updateBanner &&
+    !updateBanner.dismissed &&
+    Date.now() - updateBanner.updatedAt < 24 * 3_600_000;
 
   useEffect(() => {
     hasStreamPermission().then(setScriptingGranted);
@@ -91,6 +97,28 @@ export default function App() {
       </nav>
 
       <main className="popup-main pr-1 pb-3">
+        {showUpdateBanner && updateBanner && (
+          <div className="mb-2.5 rounded-2xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={async () => {
+                await setUpdateBanner({ ...updateBanner, dismissed: true });
+                browser.tabs.create({ url: 'https://ai-context-companion.vercel.app/changelog' });
+              }}
+              className="text-[11px] font-medium text-emerald-200 hover:text-emerald-100 text-left cursor-pointer"
+            >
+              ✨ Updated to v{updateBanner.version} — See what&apos;s new ↗
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss update banner"
+              onClick={() => setUpdateBanner({ ...updateBanner, dismissed: true })}
+              className="text-white/40 hover:text-white/80 text-[11px] cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        )}
         {!promptDismissed && !scriptingGranted && !settings.claudeStreamOptIn && (
           <div className="mb-2.5 rounded-2xl border border-indigo-400/25 bg-indigo-500/10 p-2.5 flex flex-col gap-2">
             <p className="text-[11px] text-white/85 leading-snug">
@@ -120,7 +148,7 @@ export default function App() {
         )}
         {tab === 'Improve' && <Improve onOpenSettings={() => setTab('Settings')} />}
         {tab === 'Usage' && <Usage onOpenSettings={() => setTab('Settings')} />}
-        {tab === 'Handoff' && <Handoff />}
+        {tab === 'Handoff' && <Handoff onOpenSettings={() => setTab('Settings')} />}
         {tab === 'Settings' && <Settings />}
       </main>
     </div>

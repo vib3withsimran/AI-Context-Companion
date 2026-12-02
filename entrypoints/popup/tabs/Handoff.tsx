@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Btn, Card, Muted, useFlash, useItem } from '../ui';
 import { askTab } from '@/lib/tab';
-import { getSettings, handoffsItem, pendingItem } from '@/lib/storage';
+import { accountHintDismissedItem, getSettings, handoffsItem, pendingItem } from '@/lib/storage';
+import { supabase } from '@/lib/supabase';
 import { buildHandoff, renderCapsule, sanitizeSecrets, type HandoffSections } from '@/lib/handoff';
 import { PROVIDERS, PROVIDER_IDS } from '@/lib/providers';
 import { formatTokenCount, estimateConversationTokens } from '@/lib/tokens';
@@ -15,7 +16,7 @@ import {
   type ProviderId,
 } from '@/lib/types';
 
-export default function Handoff() {
+export default function Handoff({ onOpenSettings }: { onOpenSettings?: () => void }) {
   const [text, setText] = useState('');
   const [conv, setConv] = useState<Conversation | null>(null);
   const [sections, setSections] = useState<HandoffSections | null>(null);
@@ -26,6 +27,15 @@ export default function Handoff() {
   const [err, setErr] = useState('');
   const [flash, setFlash] = useFlash();
   const [history, setHistory] = useItem<H[]>(handoffsItem, []);
+  const [hintDismissed, setHintDismissed] = useItem<boolean>(accountHintDismissedItem, false);
+  const [signedIn, setSignedIn] = useState(true);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getUser().then(({ data, error }) => {
+      if (!error) setSignedIn(!!data.user);
+    });
+  }, []);
 
   const capture = async () => {
     setBusy(true);
@@ -239,6 +249,31 @@ export default function Handoff() {
             </div>
           ))}
         </Card>
+      )}
+
+      {!signedIn && !hintDismissed && (
+        <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+          <span className="text-white/70">
+            Want handoffs backed up across devices?{' '}
+            {onOpenSettings && (
+              <button
+                type="button"
+                onClick={onOpenSettings}
+                className="text-indigo-300 hover:text-indigo-200 font-semibold underline cursor-pointer"
+              >
+                Sign in in Settings
+              </button>
+            )}
+          </span>
+          <button
+            type="button"
+            aria-label="Dismiss"
+            onClick={() => setHintDismissed(true)}
+            className="text-white/35 hover:text-white/70 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
       )}
 
       <div className="flex items-center justify-center gap-1.5 py-1 text-[11px] text-white/40">

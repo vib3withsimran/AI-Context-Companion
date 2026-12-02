@@ -9,6 +9,7 @@ import {
   getUsageEngineState,
   sessionsItem,
   settingsItem,
+  updateBannerItem,
   usageEngineItem,
   usageLockItem,
   usageWasActiveItem,
@@ -850,10 +851,17 @@ export default defineBackground(() => {
   });
   browser.permissions?.onAdded?.addListener(() => void syncStreamScript());
   browser.permissions?.onRemoved?.addListener(() => void syncStreamScript());
-  browser.runtime.onInstalled.addListener((details) => {
+  browser.runtime.onInstalled.addListener(async (details) => {
     updateBadge();
     if (details?.reason === 'install') {
       browser.tabs.create({ url: 'https://ai-context-companion.vercel.app/' });
+    } else if (details?.reason === 'update') {
+      const version = browser.runtime.getManifest().version;
+      await updateBannerItem.setValue({
+        version,
+        updatedAt: Date.now(),
+        dismissed: false,
+      });
     }
   });
   browser.alarms?.create?.('badge', { periodInMinutes: 5 });

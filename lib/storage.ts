@@ -75,6 +75,13 @@ export interface StoredClaudeOrg { id: string; label: string; plan?: string | nu
 export const claudeOrgsItem = storage.defineItem<StoredClaudeOrg[]>('local:claude_orgs', { fallback: [] });
 export const claudeOrgPinnedItem = storage.defineItem<string | null>('local:claude_org_pinned', { fallback: null });
 export const userPlanItem = storage.defineItem<'free' | 'pro' | 'team'>('local:user_plan', { fallback: 'free' });
+export interface UpdateBannerState {
+  version: string;
+  updatedAt: number;
+  dismissed: boolean;
+}
+export const updateBannerItem = storage.defineItem<UpdateBannerState | null>('local:update_banner', { fallback: null });
+export const accountHintDismissedItem = storage.defineItem<boolean>('local:account_hint_dismissed', { fallback: false });
 
 export async function getSettings(): Promise<Settings> {
   const s = await settingsItem.getValue();
