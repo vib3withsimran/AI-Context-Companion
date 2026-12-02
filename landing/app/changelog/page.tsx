@@ -44,6 +44,9 @@ export default function ChangelogPage() {
             <ul className="list-disc pl-5 space-y-1.5 text-xs text-zinc-700 leading-relaxed">
               <li>Added a 24-hour &quot;What&apos;s new&quot; banner in the popup after extension updates linking directly to the changelog.</li>
               <li>Added a subtle, dismissible sign-in hint in the Handoff tab so users can discover optional cloud backup.</li>
+              <li>Faster popup load: lazy-loaded secondary tabs and removed unused Sentry/PostHog SDKs and host permission.</li>
+              <li>Lighter in-chat observer: throttled DOM message checks with <code>requestIdleCallback</code> during streaming replies.</li>
+              <li>Faster website mobile load: skipped downloading hidden desktop hero images on mobile and added dynamic code-splitting for below-the-fold sections.</li>
             </ul>
           </div>
 

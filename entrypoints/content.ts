@@ -463,7 +463,15 @@ export default defineContentScript({
     };
     const schedule = () => {
       clearTimeout(timer);
-      timer = window.setTimeout(check, 600);
+      timer = window.setTimeout(() => {
+        if (Date.now() - lastSentTime < 1500) return;
+        const run = () => check();
+        if (typeof (window as any).requestIdleCallback === 'function') {
+          (window as any).requestIdleCallback(run, { timeout: 500 });
+        } else {
+          run();
+        }
+      }, 600);
     };
     setTimeout(check, 1500); // baseline
     new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
@@ -510,9 +518,12 @@ export default defineContentScript({
           }
         }
       };
+      let uiTimer: number | undefined;
       setTimeout(scanUsageUi, 1200);
       new MutationObserver(() => {
-        if (location.pathname.includes('/settings/usage')) setTimeout(scanUsageUi, 500);
+        if (!location.pathname.includes('/settings/usage')) return;
+        clearTimeout(uiTimer);
+        uiTimer = window.setTimeout(scanUsageUi, 500);
       }).observe(document.body, { childList: true, subtree: true });
     }
 

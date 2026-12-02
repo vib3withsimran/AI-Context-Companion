@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import Improve from './tabs/Improve';
-import Usage from './tabs/Usage';
-import Handoff from './tabs/Handoff';
-import Settings from './tabs/Settings';
 import { useItem } from './ui';
 import { DEFAULT_SETTINGS, settingsItem, streamPromptDismissedItem, updateBannerItem, userPlanItem, type UpdateBannerState } from '@/lib/storage';
 import { enableStreamReader, hasStreamPermission } from '@/lib/stream-permission';
 import { supabase } from '@/lib/supabase';
 import { browser } from '#imports';
+
+const Usage = lazy(() => import('./tabs/Usage'));
+const Handoff = lazy(() => import('./tabs/Handoff'));
+const Settings = lazy(() => import('./tabs/Settings'));
 
 const TABS = ['Improve', 'Usage', 'Handoff', 'Settings'] as const;
 type Tab = (typeof TABS)[number];
@@ -147,9 +148,11 @@ export default function App() {
           </div>
         )}
         {tab === 'Improve' && <Improve onOpenSettings={() => setTab('Settings')} />}
-        {tab === 'Usage' && <Usage onOpenSettings={() => setTab('Settings')} />}
-        {tab === 'Handoff' && <Handoff onOpenSettings={() => setTab('Settings')} />}
-        {tab === 'Settings' && <Settings />}
+        <Suspense fallback={<div className="p-4 text-[12px] text-white/50">Loading…</div>}>
+          {tab === 'Usage' && <Usage onOpenSettings={() => setTab('Settings')} />}
+          {tab === 'Handoff' && <Handoff onOpenSettings={() => setTab('Settings')} />}
+          {tab === 'Settings' && <Settings />}
+        </Suspense>
       </main>
     </div>
   );

@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ShieldCheck,
@@ -27,10 +28,10 @@ import {
 import IntroAnimation from "@/components/ui/scroll-morph-hero";
 import ScatteredAbout from "@/components/ui/scattered-about";
 import { BentoGrid, BentoCard } from "@/components/ui/bento-grid";
-import { Compare } from "@/components/ui/compare";
-import Testimonials3D from "@/components/ui/3d-testimonials";
-import Pricing from "@/components/ui/pricing";
-import DotMatrixFeatureAccordion from "@/components/ui/dot-matrix-feature-accordion";
+const Compare = dynamic(() => import("@/components/ui/compare").then((m) => m.Compare), { ssr: false });
+const Testimonials3D = dynamic(() => import("@/components/ui/3d-testimonials"), { ssr: false });
+const Pricing = dynamic(() => import("@/components/ui/pricing"), { ssr: false });
+const DotMatrixFeatureAccordion = dynamic(() => import("@/components/ui/dot-matrix-feature-accordion"), { ssr: false });
 import {
   Table,
   TableBody,

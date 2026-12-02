@@ -18,7 +18,6 @@ export default defineConfig({
       'https://api.openai.com/*',
       'https://api.anthropic.com/*',
       'https://*.supabase.co/*',
-      'https://us.i.posthog.com/*',
     ],
     commands: {
       'capture-handoff': {
