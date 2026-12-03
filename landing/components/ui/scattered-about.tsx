@@ -40,7 +40,7 @@ function Photo({ src, slot, progress, index, still }: { src: string; slot: (type
       viewport={{ once: true, amount: 0.3 }}
       transition={{ duration: 1, ease: [0.42, 0, 0, 1], delay: 0.08 * index }}
     >
-      <img src={src} alt="" className="h-full w-full object-cover" />
+      <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" />
     </motion.div>
   )
 }
@@ -76,7 +76,7 @@ export function ScatteredAbout({
         <div className="mt-8 grid grid-cols-2 gap-3">
           {images.slice(0, 2).map((src) => (
             <div key={src} className="overflow-hidden rounded-2xl bg-[#eceae4] shadow-sm border border-stone-200/70">
-              <img src={src} alt="" className="aspect-[4/3] w-full object-cover" />
+              <img src={src} alt="" loading="lazy" className="aspect-[4/3] w-full object-cover" />
             </div>
           ))}
         </div>
