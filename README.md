@@ -22,11 +22,11 @@ When working with AI assistants—especially for coding, debugging, or complex r
 
 - **🔄 Modular Context Handoff**: Captures your current thread and generates a clean, structured Markdown **Context Capsule** with selective toggles (Goal, Decisions, What Failed, Relevant Code, Next Actions).
 - **⚡ 1-Click Cross-Model Auto-Transfer**: Copies your curated handoff, launches your target AI assistant (Claude, ChatGPT, Gemini, DeepSeek), and automatically injects the context into the prompt box.
-- **✨ In-Chat Floating Quick-Handoff Pill (`🧠 Quick Handoff`)**: Sleek, non-intrusive floating pill mounted via Shadow DOM directly inside Claude, ChatGPT, Gemini, and DeepSeek for 1-click context copying and instant cross-model transfers without opening the popup.
-- **📊 Multi-Tier Anchored Usage Engine**:
+- **✨ In-Chat Split Floating Bar (`✨ Improve | 🧠 Companion ▾`)**: Non-intrusive Shadow DOM bar inside Claude, ChatGPT, Gemini, and DeepSeek for 1-click in-place prompt rewriting (`Alt+I` with instant Undo), Context Capsule copying, and cross-model transfers.
+- **🪄 Prompt Improver v2**: 4 rewrite presets (`Clear`, `Code`, `Structured`, `Concise`), model-aware formatting (Claude XML vs. Markdown), automatic unformatted code fencing, and pre-call secret redaction before BYOK requests.
+- **📊 Claude Usage Radar & Smart Alerts**:
   - **Claude Usage Radar**: Tracks 5-hour session, 7-day weekly, and per-model limits with multi-organization support. Reads paid `/usage` APIs automatically when opted in, and supports Free-plan accounts via an optional runtime-registered reply reader (`As of last reply`) that extracts only numeric utilization & reset timestamps.
-  - **Observed Banner Radar**: Instantly catches limit-hit banners, model downgrade warnings, and message remaining alerts.
-  - **Calibrated Anchored Estimation**: Projects session progress using an EWMA learning rate per turn with confidence intervals (`lo% – hi%`).
+  - **Claude-Only Toolbar Badge & Alerts**: Displays the percentage strictly when `claude.ai` is active with 3-tier colors, plus customizable threshold and automatic `0%` window-reset notifications for all supported tools.
 - **⚡ Live Token Estimator**: Analyzes scraped chat conversations with weighted prose/code heuristics, alerting you to context window pressure before handoffs.
 - **🛡️ Local-First & Privacy Conscious**: 
   - Works 100% locally out-of-the-box without requiring an account or email signup.
@@ -51,11 +51,12 @@ ai-context-companion/
 │   ├── background.ts             # Service worker for lifecycle, quota telemetry, and alarms
 │   ├── content.ts                # Content script injected on supported AI web apps (scrapers, floating pill)
 │   ├── claude-stream.content.ts  # Optional runtime-registered MAIN-world reader for Claude Free-plan limits
-│   └── popup/                    # Minimal glassmorphism React popup UI
-│       ├── App.tsx               # Tab navigation (Handoff, Usage, Improve, Settings)
+│   ├── welcome/                  # Interactive step-by-step onboarding page opened on install
+│   └── popup/                    # Minimal glassmorphism React popup UI (lazy-loaded tabs)
+│       ├── App.tsx               # Tab navigation, version pill, & 24h "What's new" badge
 │       └── tabs/                 # Feature view controllers
 ├── lib/
-│   ├── analytics.ts              # Opt-in PostHog & Sentry telemetry controller
+│   ├── analytics.ts              # Lightweight no-op hooks (zero third-party telemetry)
 │   ├── claude-org.ts             # Multi-organization picker & pinning for Claude accounts
 │   ├── estimator.ts              # Anchored usage projection & EWMA calibration engine
 │   ├── handoff.ts                # Context Capsule builder & secret sanitizer

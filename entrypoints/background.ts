@@ -320,7 +320,7 @@ async function getClaudeLimitSummary(): Promise<LimitWarning | null> {
 
 async function isActiveTabClaude(): Promise<boolean> {
   try {
-    const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+    const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
     if (!tab?.url) return false;
     return new URL(tab.url).hostname === 'claude.ai';
   } catch {
@@ -377,10 +377,8 @@ async function updateBadge() {
   const warnPct = s.threshold * 100;
 
   let lead = session;
-  let prefix = '';
   if (weeklyTop && (!session || ((weeklyTop.pct as number) >= warnPct && (weeklyTop.pct as number) > (session.pct as number)))) {
     lead = weeklyTop;
-    prefix = 'W';
   }
 
   if (!lead) {
@@ -394,7 +392,7 @@ async function updateBadge() {
   }
 
   const pct = lead.pct as number;
-  const badgeText = `${prefix}${pct}%`.slice(0, 4);
+  const badgeText = `${pct}%`;
   await browser.action.setBadgeText({ text: badgeText });
   await browser.action.setBadgeBackgroundColor({
     color:
@@ -849,12 +847,15 @@ export default defineBackground(() => {
   browser.tabs?.onUpdated?.addListener((_tabId, info) => {
     if (info.url || info.status === 'complete') void updateBadge();
   });
+  browser.windows?.onFocusChanged?.addListener(() => void updateBadge());
   browser.permissions?.onAdded?.addListener(() => void syncStreamScript());
   browser.permissions?.onRemoved?.addListener(() => void syncStreamScript());
+  browser.runtime.setUninstallURL?.('https://ai-context-companion.vercel.app/uninstall').catch(() => {});
   browser.runtime.onInstalled.addListener(async (details) => {
     updateBadge();
+    browser.runtime.setUninstallURL?.('https://ai-context-companion.vercel.app/uninstall').catch(() => {});
     if (details?.reason === 'install') {
-      browser.tabs.create({ url: 'https://ai-context-companion.vercel.app/' });
+      browser.tabs.create({ url: browser.runtime.getURL('/welcome.html') });
     } else if (details?.reason === 'update') {
       const version = browser.runtime.getManifest().version;
       await updateBannerItem.setValue({

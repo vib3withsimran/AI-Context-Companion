@@ -30,10 +30,10 @@ export const defaultPlans: PricingPlan[] = [
     isPopular: false,
     features: [
       "Unlimited 1-Click Context Capsules across all models",
-      "In-Chat Floating Quick Action Pill + Alt+H shortcut",
+      "In-Chat ✨ Improve | 🧠 Companion Bar (Alt+I & Alt+H)",
       "Client-Side Secret Sanitizer (12+ credential scrubbers)",
-      "Live Usage Radar & Quota Reset Timers",
-      "Prompt Improver & Structuring Engine",
+      "Claude Usage Radar (Paid API + Free Reply Reader) & 0% Reset Alerts",
+      "Prompt Improver v2 (4 Presets, Model-Aware & Secret Guard)",
       "Bring-Your-Own-Key (BYOK) AI Summaries (Gemini, Groq, OpenAI, Claude)",
       "100% Local In-Browser Processing (Client-First Privacy)",
     ],

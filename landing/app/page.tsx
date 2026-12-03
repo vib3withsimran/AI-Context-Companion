@@ -46,60 +46,60 @@ import TechText from "@/components/ui/TechText";
 const rawMessySvg = `data:image/svg+xml;utf8,${encodeURIComponent(`
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600" fill="#18181b">
   <rect width="800" height="600" rx="20" fill="#18181b"/>
-  <rect x="20" y="20" width="760" height="40" rx="8" fill="#27272a"/>
-  <circle cx="45" cy="40" r="6" fill="#ef4444"/>
-  <circle cx="65" cy="40" r="6" fill="#eab308"/>
-  <circle cx="85" cy="40" r="6" fill="#22c55e"/>
-  <text x="110" y="45" fill="#a1a1aa" font-family="monospace" font-size="13">Raw Chat Dump — 42 Messages (9,410 Tokens) ❌</text>
+  <rect x="20" y="20" width="760" height="44" rx="8" fill="#27272a"/>
+  <circle cx="45" cy="42" r="6" fill="#ef4444"/>
+  <circle cx="65" cy="42" r="6" fill="#eab308"/>
+  <circle cx="85" cy="42" r="6" fill="#22c55e"/>
+  <text x="110" y="48" fill="#d4d4d8" font-family="monospace" font-size="16" font-weight="bold">Raw Chat Dump — 42 Messages (9,410 Tokens)</text>
   
-  <rect x="30" y="80" width="740" height="70" rx="8" fill="#27272a" opacity="0.6"/>
-  <text x="45" y="105" fill="#f87171" font-family="monospace" font-size="12">[LEAKED API KEY DETECTED] Authorization: Bearer sk-proj-9923849182394...</text>
-  <text x="45" y="130" fill="#71717a" font-family="monospace" font-size="11">User: "Hey try to run this curl command with the prod secret key..."</text>
+  <rect x="30" y="80" width="740" height="80" rx="8" fill="#27272a" opacity="0.6"/>
+  <text x="45" y="110" fill="#f87171" font-family="monospace" font-size="15" font-weight="bold">[LEAKED API KEY] Authorization: Bearer sk-proj-9923849...</text>
+  <text x="45" y="140" fill="#a1a1aa" font-family="monospace" font-size="14">User: "Try running this curl command with the prod secret key..."</text>
 
-  <rect x="30" y="165" width="740" height="90" rx="8" fill="#27272a" opacity="0.6"/>
-  <text x="45" y="190" fill="#a1a1aa" font-family="monospace" font-size="12">Assistant: "I apologize, but that threw an unhandled TypeError in bundle.js:4192"</text>
-  <text x="45" y="215" fill="#71717a" font-family="monospace" font-size="11">&gt;&gt; Repeated stack trace (2,400 wasted tokens) &lt;&lt;</text>
-  <text x="45" y="235" fill="#71717a" font-family="monospace" font-size="11">Attempt 1: FAILED • Attempt 2: FAILED • Attempt 3: Out of context window</text>
+  <rect x="30" y="175" width="740" height="100" rx="8" fill="#27272a" opacity="0.6"/>
+  <text x="45" y="205" fill="#d4d4d8" font-family="monospace" font-size="15">Assistant: "Sorry, that threw TypeError in bundle.js:4192"</text>
+  <text x="45" y="233" fill="#a1a1aa" font-family="monospace" font-size="14">&gt;&gt; Repeated stack trace (2,400 wasted tokens) &lt;&lt;</text>
+  <text x="45" y="260" fill="#a1a1aa" font-family="monospace" font-size="14">Attempt 1: FAILED • Attempt 2: FAILED • Context full</text>
 
-  <rect x="30" y="270" width="740" height="180" rx="8" fill="#27272a" opacity="0.4"/>
-  <text x="45" y="300" fill="#f87171" font-family="monospace" font-size="12">⚠️ 9,410 Tokens Consumed • Claude 5-Hour Limit Reached (4h 52m remaining)</text>
-  <text x="45" y="330" fill="#71717a" font-family="monospace" font-size="11">Pasting this whole dump into ChatGPT will confuse it with outdated failed fixes.</text>
-  <text x="45" y="360" fill="#71717a" font-family="monospace" font-size="11">Requires manual editing, re-reading, and scrubbing secrets...</text>
+  <rect x="30" y="290" width="740" height="165" rx="8" fill="#27272a" opacity="0.4"/>
+  <text x="45" y="325" fill="#f87171" font-family="monospace" font-size="15" font-weight="bold">9,410 Tokens Used • Claude 5h Limit Reached</text>
+  <text x="45" y="360" fill="#a1a1aa" font-family="monospace" font-size="14">Pasting this whole dump into ChatGPT confuses it with</text>
+  <text x="45" y="385" fill="#a1a1aa" font-family="monospace" font-size="14">outdated failed fixes and requires manual secret scrubbing.</text>
   
-  <rect x="30" y="470" width="740" height="90" rx="8" fill="#3f1c1c"/>
-  <text x="45" y="505" fill="#fca5a5" font-family="monospace" font-size="13" font-weight="bold">❌ Hallucination Risk: HIGH • Secret Exposure: CRITICAL</text>
-  <text x="45" y="535" fill="#f87171" font-family="monospace" font-size="12">Token cost: ~\$0.14 per turn | Cluttered engineering context</text>
+  <rect x="30" y="470" width="740" height="95" rx="8" fill="#3f1c1c"/>
+  <text x="45" y="508" fill="#fca5a5" font-family="monospace" font-size="16" font-weight="bold">Hallucination Risk: HIGH • Secret Exposure: CRITICAL</text>
+  <text x="45" y="542" fill="#f87171" font-family="monospace" font-size="15">Token cost: ~$0.14 per turn | Cluttered engineering context</text>
 </svg>
 `)}`;
 
 const cleanCapsuleSvg = `data:image/svg+xml;utf8,${encodeURIComponent(`
 <svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600" fill="#fafaf8">
   <rect width="800" height="600" rx="20" fill="#fafaf8"/>
-  <rect x="20" y="20" width="760" height="40" rx="8" fill="#f4f4f5"/>
-  <rect x="35" y="30" width="16" height="16" rx="4" fill="#18181b"/>
-  <text x="60" y="43" fill="#18181b" font-family="system-ui" font-size="13" font-weight="bold">⚡ AI Context Capsule (280 Tokens • 97% Compression) ✅</text>
-  <rect x="620" y="28" width="145" height="24" rx="12" fill="#dcfce7"/>
-  <text x="635" y="44" fill="#15803d" font-family="system-ui" font-size="11" font-weight="bold">100% SANITIZED</text>
+  <rect x="20" y="20" width="760" height="44" rx="8" fill="#f4f4f5"/>
+  <rect x="35" y="33" width="18" height="18" rx="4" fill="#18181b"/>
+  <text x="62" y="48" fill="#18181b" font-family="system-ui" font-size="16" font-weight="bold">AI Context Capsule (280 Tokens • 97% Saved)</text>
+  <rect x="615" y="29" width="150" height="26" rx="13" fill="#dcfce7"/>
+  <text x="632" y="47" fill="#15803d" font-family="system-ui" font-size="13" font-weight="bold">100% SANITIZED</text>
 
-  <rect x="30" y="80" width="740" height="85" rx="10" fill="#ffffff" stroke="#e4e4e7" stroke-width="1.5"/>
-  <text x="50" y="110" fill="#18181b" font-family="system-ui" font-size="14" font-weight="bold">🎯 Primary Objective &amp; Architecture</text>
-  <text x="50" y="135" fill="#52525b" font-family="system-ui" font-size="12">Migrate authentication session handling from localStorage to HTTP-only cookies with Next.js 14 App Router.</text>
+  <rect x="30" y="80" width="740" height="90" rx="10" fill="#ffffff" stroke="#e4e4e7" stroke-width="1.5"/>
+  <text x="50" y="113" fill="#18181b" font-family="system-ui" font-size="17" font-weight="bold">Primary Objective &amp; Architecture</text>
+  <text x="50" y="145" fill="#52525b" font-family="system-ui" font-size="15">Migrate auth session handling from localStorage to HTTP-only cookies.</text>
 
-  <rect x="30" y="180" width="740" height="95" rx="10" fill="#ffffff" stroke="#e4e4e7" stroke-width="1.5"/>
-  <text x="50" y="210" fill="#18181b" font-family="system-ui" font-size="14" font-weight="bold">🛠️ Attempted Fixes &amp; Outcomes</text>
-  <text x="50" y="235" fill="#52525b" font-family="system-ui" font-size="12">1. Custom middleware proxy: Failed with CORS redirect loop.</text>
-  <text x="50" y="255" fill="#15803d" font-family="system-ui" font-size="12">2. Route Handler with Server Action: SUCCESS — Session verified in &lt;12ms.</text>
+  <rect x="30" y="185" width="740" height="100" rx="10" fill="#ffffff" stroke="#e4e4e7" stroke-width="1.5"/>
+  <text x="50" y="218" fill="#18181b" font-family="system-ui" font-size="17" font-weight="bold">Attempted Fixes &amp; Outcomes</text>
+  <text x="50" y="246" fill="#52525b" font-family="system-ui" font-size="15">1. Custom middleware proxy: Failed with CORS redirect loop.</text>
+  <text x="50" y="271" fill="#15803d" font-family="system-ui" font-size="15" font-weight="600">2. Route Handler + Server Action: SUCCESS (&lt;12ms).</text>
 
-  <rect x="30" y="290" width="740" height="130" rx="10" fill="#ffffff" stroke="#e4e4e7" stroke-width="1.5"/>
-  <text x="50" y="320" fill="#18181b" font-family="system-ui" font-size="14" font-weight="bold">🔒 Redacted Secrets &amp; Current Code</text>
-  <text x="50" y="345" fill="#0284c7" font-family="monospace" font-size="12">Authorization: Bearer [REDACTED_API_KEY] (Local client scrubbed)</text>
-  <rect x="50" y="360" width="700" height="45" rx="6" fill="#f4f4f5"/>
-  <text x="65" y="388" fill="#18181b" font-family="monospace" font-size="12">export async function authSession() { return cookies().get('sb-auth') }</text>
+  <rect x="30" y="300" width="740" height="130" rx="10" fill="#ffffff" stroke="#e4e4e7" stroke-width="1.5"/>
+  <text x="50" y="332" fill="#18181b" font-family="system-ui" font-size="17" font-weight="bold">Redacted Secrets &amp; Current Code</text>
+  <text x="50" y="362" fill="#0284c7" font-family="monospace" font-size="15">Authorization: Bearer [REDACTED_API_KEY] (Scrubbed)</text>
+  <rect x="50" y="376" width="700" height="42" rx="6" fill="#f4f4f5"/>
+  <text x="65" y="403" fill="#18181b" font-family="monospace" font-size="14">export async function authSession() { return cookies().get('sb-auth') }</text>
 
-  <rect x="30" y="440" width="740" height="120" rx="10" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1.5"/>
-  <text x="50" y="475" fill="#166534" font-family="system-ui" font-size="14" font-weight="bold">🚀 Ready for 1-Click Injection</text>
-  <text x="50" y="505" fill="#15803d" font-family="system-ui" font-size="12">Compatible with: ChatGPT (o1/o3/4o) • Claude 3.7 • Gemini 2.0 Flash • DeepSeek-R1</text>
-  <text x="50" y="530" fill="#166534" font-family="system-ui" font-size="12" font-weight="bold">Instant handoff with zero hallucinations or duplicate tokens.</text>
+  <rect x="30" y="445" width="740" height="120" rx="10" fill="#f0fdf4" stroke="#bbf7d0" stroke-width="1.5"/>
+  <text x="50" y="482" fill="#166534" font-family="system-ui" font-size="17" font-weight="bold">Ready for 1-Click Injection</text>
+  <text x="50" y="514" fill="#15803d" font-family="system-ui" font-size="15">Works with: ChatGPT • Claude • Gemini • DeepSeek</text>
+  <text x="50" y="542" fill="#166534" font-family="system-ui" font-size="15" font-weight="bold">Instant handoff with zero hallucinations or leaked keys.</text>
 </svg>
 `)}`;
 
@@ -177,7 +177,7 @@ export default function LandingPage() {
       <div className="bg-emerald-500/10 border-b border-emerald-500/20 text-emerald-950 text-xs py-2 px-4 text-center font-medium flex items-center justify-center gap-2">
         <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
         <span>
-          🎉 <strong>Officially Live on Chrome Web Store!</strong> Install AI Context Companion v1.2.1 directly into Chrome.
+          <strong>Live on Chrome Web Store</strong> — Install AI Context Companion v1.2.2 for Chrome.
         </span>
         <a
           href={CHROME_STORE_URL}
@@ -204,7 +204,7 @@ export default function LandingPage() {
               <span className="font-bold text-sm tracking-tight text-zinc-900 flex items-center gap-1.5">
                 AI Context Companion
                 <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-stone-200/70 text-zinc-700">
-                  v1.2.1
+                  v1.2.2
                 </span>
               </span>
               <span className="text-[11px] text-zinc-500 font-medium">Cross-Model Workflow Engine</span>
@@ -294,7 +294,7 @@ export default function LandingPage() {
             <div>
               <div className="flex items-center justify-between mb-4">
                 <span className="text-xs font-bold uppercase tracking-wider text-rose-700 bg-rose-100 px-2.5 py-1 rounded-md">
-                  ❌ Raw Chat Copy
+                  Raw Chat Copy
                 </span>
                 <span className="text-xs font-mono text-rose-600">~9,400 Tokens Consumed</span>
               </div>
@@ -324,7 +324,7 @@ export default function LandingPage() {
             <div>
               <div className="flex items-center justify-between mb-4">
                 <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-2.5 py-1 rounded-md">
-                  ✅ Context Capsule
+                  Context Capsule
                 </span>
                 <span className="text-xs font-mono text-emerald-700 font-semibold">~280 Tokens (97% Saved)</span>
               </div>
@@ -362,71 +362,71 @@ export default function LandingPage() {
       <section id="features" className="py-20 px-4 max-w-6xl mx-auto border-b border-stone-200/80">
         <div className="text-center space-y-3 mb-14">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-stone-100 text-zinc-800 border border-stone-200 mb-1">
-            Engineered For Frictionless Handoffs
+            Built for Daily AI Workflows
           </div>
           <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl text-zinc-900">
-            Core Features Bento Grid
+            Core Features
           </h2>
           <p className="text-zinc-600 text-sm max-w-xl mx-auto">
-            Everything you need to orchestrate frontier models without tab clutter or token loss.
+            Stop copy-pasting 40 messages into a new chat or getting blindsided by session limits.
           </p>
         </div>
 
         <BentoGrid>
           {/* Card 1: Floating In-Chat Quick Handoff Pill */}
           <BentoCard
-            name="In-Chat Floating Action Pill"
-            description="A non-intrusive floating pill mounted directly inside Claude & ChatGPT DOM. Detects message completion and enables 1-click capsule copying or target injection."
+            name="In-Chat Floating Bar"
+            description="A compact bar inside Claude, ChatGPT, Gemini, and DeepSeek. Rewrite your prompt in place with 1-click Undo or copy a Context Capsule without opening the popup."
             Icon={Zap}
             className="md:col-span-2"
-            cta="Explore In-Chat Trigger"
-            href="#features"
+            cta="See Live Capsule"
+            href="#compare"
             background={
               <div className="w-full max-w-sm rounded-xl border border-stone-200/90 bg-stone-50/70 p-3.5 shadow-xs space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-mono text-zinc-500">Claude 3.7 Sonnet (Active)</span>
                   <span className="text-[10px] bg-emerald-100 text-emerald-800 font-semibold px-2 py-0.5 rounded-full">
-                    Pill Mounted
+                    Bar Mounted
                   </span>
                 </div>
                 <div className="flex items-center gap-2 p-2 rounded-lg bg-zinc-900 text-white text-xs font-semibold shadow-xs">
                   <Zap className="size-3.5 text-amber-400 fill-amber-400" />
-                  <span>Quick Handoff → OpenAI o3-mini</span>
-                  <span className="ml-auto text-[10px] opacity-75 font-mono">⌘ + K</span>
+                  <span>Quick Handoff → ChatGPT</span>
+                  <span className="ml-auto text-[10px] opacity-75 font-mono">Alt + H</span>
                 </div>
               </div>
             }
           />
 
-          {/* Card 2: Anchored Multi-Tier Quota Radar */}
+          {/* Card 2: Claude & AI Usage Radar */}
           <BentoCard
-            name="Multi-Tier Quota Radar"
-            description="Tri-level telemetry engine that tracks rate limits using internal cookies, observed DOM banners, and EWMA turn decay with confidence bounds."
+            name="Claude & AI Usage Radar"
+            description="See your 5-hour and weekly Claude limits before you get blocked—using your authenticated session or the optional Free-plan reply reader, plus 0% reset alerts."
             Icon={Gauge}
             className="md:col-span-1"
-            cta="See Estimator Math"
-            href="#features"
+            cta="How Limits Work"
+            href="#how-we-are-different"
             background={
               <div className="w-full max-w-xs rounded-xl border border-stone-200/90 bg-stone-50/70 p-3.5 shadow-xs space-y-2.5">
                 <div className="flex justify-between items-center text-[11px] font-bold text-zinc-700">
-                  <span>Claude 5h Reset</span>
-                  <span className="text-amber-700 font-mono">1h 42m</span>
+                  <span>Claude 5h Session</span>
+                  <span className="text-amber-700 font-mono">Resets in 1h 42m</span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-stone-200/70 overflow-hidden">
                   <div className="h-full bg-amber-500 rounded-full w-[72%]" />
                 </div>
                 <div className="text-[10px] text-zinc-500 font-mono flex items-center justify-between">
-                  <span>Confidence: 94%</span>
-                  <span>~14 turns left</span>
+                  <span>As of last reply</span>
+                  <span>72% used</span>
                 </div>
               </div>
             }
           />
 
-          {/* Card 3: Multi-Model BYOK Synthesis */}
+          {/* Card 3: Bring Your Own Key (BYOK) */}
           <BentoCard
-            name="Multi-Model BYOK Synthesis"
-            description="Bring your own API keys for Groq, Gemini 2.0 Flash, Claude 3.7, or OpenAI. Generate ultra-fast capsule summaries via direct client dispatch in 300ms."
+            name="Bring Your Own Key (BYOK)"
+            description="Use your own Groq, Gemini, Claude, or OpenAI key for prompt rewrites and summaries. Requests go straight from your browser to the provider—never through our server."
             Icon={Cpu}
             className="md:col-span-1"
             cta="View BYOK Security"
@@ -448,8 +448,8 @@ export default function LandingPage() {
             description="Fine-tune what gets preserved before sending: Goal, Tried Solutions, Decisions, Code Diffs, and Custom Instructions. Full granular control."
             Icon={Layers}
             className="md:col-span-2"
-            cta="Configure Modules"
-            href="#features"
+            cta="Compare Output"
+            href="#compare"
             background={
               <div className="grid grid-cols-2 gap-2 w-full max-w-sm">
                 {[
@@ -503,7 +503,7 @@ export default function LandingPage() {
                   : "text-zinc-600 hover:text-zinc-900"
               }`}
             >
-              ❌ Raw Dump (9,410 tok)
+              Raw Dump (9,410 tok)
             </button>
             <button
               type="button"
@@ -514,7 +514,7 @@ export default function LandingPage() {
                   : "text-zinc-600 hover:text-zinc-900"
               }`}
             >
-              ✅ Capsule (280 tok)
+              Capsule (280 tok)
             </button>
           </div>
 
@@ -538,25 +538,25 @@ export default function LandingPage() {
           ) : (
             <div className="rounded-2xl bg-[#FAFAF8] text-zinc-900 p-4 border border-stone-300 shadow-md space-y-3 text-xs">
               <div className="flex items-center justify-between border-b border-stone-200 pb-2">
-                <span className="font-bold">⚡ AI Context Capsule (280 Tokens)</span>
+                <span className="font-bold">AI Context Capsule (280 Tokens)</span>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
                   100% SANITIZED
                 </span>
               </div>
               <div className="p-2.5 rounded-xl bg-white border border-stone-200 space-y-1">
-                <p className="font-bold text-zinc-900">🎯 Primary Objective</p>
+                <p className="font-bold text-zinc-900">Primary Objective</p>
                 <p className="text-zinc-600 leading-relaxed">
                   Migrate auth session handling from localStorage to HTTP-only cookies with Next.js 14 App Router.
                 </p>
               </div>
               <div className="p-2.5 rounded-xl bg-white border border-stone-200 space-y-1">
-                <p className="font-bold text-zinc-900">🔒 Redacted Secrets</p>
+                <p className="font-bold text-zinc-900">Redacted Secrets</p>
                 <p className="font-mono text-sky-700 break-all">
                   Authorization: Bearer [REDACTED_API_KEY]
                 </p>
               </div>
               <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 font-semibold">
-                🚀 Ready for 1-Click Injection across ChatGPT, Claude &amp; Gemini
+                Ready for 1-Click Injection across ChatGPT, Claude &amp; Gemini
               </div>
             </div>
           )}
@@ -646,7 +646,7 @@ export default function LandingPage() {
             What People Are Saying
           </h2>
           <p className="text-zinc-600 text-sm max-w-xl mx-auto">
-            From developers debugging complex systems to engineers orchestrating multi-model architectures, see how AI Context Companion eliminates workflow friction.
+            Developers and builders using AI Context Companion across Claude, ChatGPT, and Gemini every day.
           </p>
         </div>
 

@@ -30,14 +30,30 @@ export default function ChangelogPage() {
         </div>
 
         <div className="space-y-8">
-          {/* Release v1.2.1 */}
+          {/* Release v1.2.2 */}
           <div className="border border-stone-200 bg-white rounded-2xl p-6 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <span className="font-bold text-base text-zinc-900 flex items-center gap-2">
-                Version 1.2.1 — Update Banner &amp; Sync Discovery
+                Version 1.2.2 — Onboarding, Exit Survey &amp; Badge Polish
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                   Latest
                 </span>
+              </span>
+              <span className="text-xs text-zinc-500 font-mono">December 3, 2026</span>
+            </div>
+            <ul className="list-disc pl-5 space-y-1.5 text-xs text-zinc-700 leading-relaxed">
+              <li>Added an interactive, step-by-step Welcome Setup page on install (<code>welcome.html</code>) with 1-click permission setup, toolbar pin check, and quick launch buttons for Claude, ChatGPT, Gemini, and DeepSeek.</li>
+              <li>Moved the 24-hour &quot;What&apos;s new&quot; indicator into a compact top-bar badge and added the extension version tag next to the header title.</li>
+              <li>Refined the toolbar badge to show only the percentage (no <code>W</code> prefix) strictly on <code>claude.ai</code>, clearing cleanly when switching tabs or browser windows.</li>
+              <li>Added an anonymous exit-feedback survey (<code>/uninstall</code>) with a direct Chrome Web Store reinstall link.</li>
+            </ul>
+          </div>
+
+          {/* Release v1.2.1 */}
+          <div className="border border-stone-200 bg-white/80 rounded-2xl p-6 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-base text-zinc-900 flex items-center gap-2">
+                Version 1.2.1 — Update Banner &amp; Sync Discovery
               </span>
               <span className="text-xs text-zinc-500 font-mono">December 3, 2026</span>
             </div>

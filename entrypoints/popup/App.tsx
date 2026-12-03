@@ -25,6 +25,7 @@ export default function App() {
     !!updateBanner &&
     !updateBanner.dismissed &&
     Date.now() - updateBanner.updatedAt < 24 * 3_600_000;
+  const appVersion = browser.runtime.getManifest().version;
 
   useEffect(() => {
     hasStreamPermission().then(setScriptingGranted);
@@ -65,20 +66,39 @@ export default function App() {
 
   return (
     <div className="flex h-[580px] w-[380px] max-h-[580px] flex-col p-3.5 gap-2.5 overflow-hidden box-border">
-      <header className="flex items-center justify-between shrink-0">
-        <div className="flex items-center gap-2">
-          <img src="/icon/32.png" alt="Logo" className="size-5 rounded-md object-contain" />
-          <h1 className="text-[14px] font-semibold tracking-tight">Context Companion</h1>
+      <header className="flex items-center justify-between gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <img src="/icon/32.png" alt="Logo" className="size-5 rounded-md object-contain shrink-0" />
+          <h1 className="text-[14px] font-semibold tracking-tight truncate">Context Companion</h1>
+          <span className="text-[9.5px] font-medium text-white/45 bg-white/5 border border-white/10 rounded px-1 py-0.5 shrink-0">
+            v{appVersion}
+          </span>
         </div>
-        {userPlan === 'free' && (
-          <button
-            type="button"
-            onClick={openPricing}
-            className="flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 font-semibold px-2 py-0.5 text-[10.5px] hover:bg-amber-500/25 transition cursor-pointer"
-          >
-            <span>⚡ Upgrade Pro</span>
-          </button>
-        )}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {showUpdateBanner && updateBanner && (
+            <button
+              type="button"
+              onClick={async () => {
+                await setUpdateBanner({ ...updateBanner, dismissed: true });
+                browser.tabs.create({ url: 'https://ai-context-companion.vercel.app/changelog' });
+              }}
+              className="flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-semibold px-2 py-0.5 text-[10px] hover:bg-emerald-500/30 transition cursor-pointer"
+              title={`Updated to v${updateBanner.version} — View changelog`}
+            >
+              <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span>What&apos;s new</span>
+            </button>
+          )}
+          {userPlan === 'free' && (
+            <button
+              type="button"
+              onClick={openPricing}
+              className="flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 font-semibold px-2 py-0.5 text-[10.5px] hover:bg-amber-500/25 transition cursor-pointer"
+            >
+              <span>⚡ Pro</span>
+            </button>
+          )}
+        </div>
       </header>
 
       <nav className="glass flex rounded-2xl p-1 shrink-0" role="tablist">
@@ -98,28 +118,6 @@ export default function App() {
       </nav>
 
       <main className="popup-main pr-1 pb-3">
-        {showUpdateBanner && updateBanner && (
-          <div className="mb-2.5 rounded-2xl border border-emerald-400/25 bg-emerald-500/10 px-3 py-2 flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={async () => {
-                await setUpdateBanner({ ...updateBanner, dismissed: true });
-                browser.tabs.create({ url: 'https://ai-context-companion.vercel.app/changelog' });
-              }}
-              className="text-[11px] font-medium text-emerald-200 hover:text-emerald-100 text-left cursor-pointer"
-            >
-              ✨ Updated to v{updateBanner.version} — See what&apos;s new ↗
-            </button>
-            <button
-              type="button"
-              aria-label="Dismiss update banner"
-              onClick={() => setUpdateBanner({ ...updateBanner, dismissed: true })}
-              className="text-white/40 hover:text-white/80 text-[11px] cursor-pointer"
-            >
-              ✕
-            </button>
-          </div>
-        )}
         {!promptDismissed && !scriptingGranted && !settings.claudeStreamOptIn && (
           <div className="mb-2.5 rounded-2xl border border-indigo-400/25 bg-indigo-500/10 p-2.5 flex flex-col gap-2">
             <p className="text-[11px] text-white/85 leading-snug">
