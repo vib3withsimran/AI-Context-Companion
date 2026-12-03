@@ -57,3 +57,20 @@ create trigger on_auth_user_created after insert on auth.users
 insert into public.profiles (id)
 select id from auth.users
 on conflict (id) do nothing;
+
+-- Anonymous uninstall exit-survey responses (separate table)
+create table if not exists public.uninstall_feedback (
+  id uuid primary key default gen_random_uuid(),
+  reason text not null,
+  details text,
+  version text,
+  created_at timestamptz not null default now()
+);
+
+alter table public.uninstall_feedback enable row level security;
+
+drop policy if exists "anyone can insert uninstall feedback" on public.uninstall_feedback;
+create policy "anyone can insert uninstall feedback"
+  on public.uninstall_feedback
+  for insert
+  with check (length(reason) <= 200 and (details is null or length(details) <= 5000));

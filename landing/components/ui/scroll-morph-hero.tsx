@@ -291,7 +291,7 @@ export default function IntroAnimation() {
             <div className="md:hidden flex flex-col items-center justify-center px-5 py-14 text-center">
                 <div className="flex flex-col items-center">
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-900 border border-amber-200/80 mb-4 shadow-sm">
-                        🛡️ Client-First • 100% Prompt Privacy
+                        Client-First • 100% Prompt Privacy
                     </div>
                     <p className="text-[11px] font-bold tracking-[0.18em] text-zinc-500 uppercase mb-2">
                         The future of AI workflows is multi-model
@@ -347,7 +347,7 @@ export default function IntroAnimation() {
                     className="absolute top-[8%] z-20 flex flex-col items-center justify-center text-center pointer-events-none px-4"
                 >
                     <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200/80 mb-3 shadow-sm">
-                        🛡️ Client-First Architecture • 100% Prompt Privacy
+                        Client-First Architecture • 100% Prompt Privacy
                     </div>
                     <h2 className="text-4xl lg:text-6xl font-black text-zinc-900 tracking-tight mb-3">
                         Never lose your AI workflow.
@@ -375,7 +375,6 @@ export default function IntroAnimation() {
                     {/* Positioned comfortably lower below the buttons */}
                     <div className="mt-8 flex items-center justify-center pointer-events-auto">
                         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium bg-stone-100/90 text-stone-700 border border-stone-200/90 shadow-2xs">
-                            <span className="text-amber-600 font-bold">⚡</span>
                             <span>1-Click Multi-Model Context Handoffs</span>
                         </div>
                     </div>
