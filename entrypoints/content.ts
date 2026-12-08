@@ -405,7 +405,7 @@ export default defineContentScript({
     window.addEventListener(
       'keydown',
       (e) => {
-        if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'i') {
+        if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyI') {
           e.preventDefault();
           triggerInlineImprove(provider);
           return;
@@ -528,7 +528,11 @@ export default defineContentScript({
     }
 
     // ---- popup requests ----
-    browser.runtime.onMessage.addListener((msg: any, _s, sendResponse) => {
+    browser.runtime.onMessage.addListener((msg: any, sender, sendResponse) => {
+      if (sender.id !== browser.runtime.id) {
+        sendResponse({ ok: false, error: 'Unauthorized sender' });
+        return false;
+      }
       if (msg?.type === 'SYNC_CLAUDE_SAME_ORIGIN' && provider === 'claude') {
         (async () => {
           try {
@@ -612,14 +616,22 @@ export default defineContentScript({
           break;
         }
         case 'SET_INPUT': {
+          if (typeof msg.text !== 'string' || msg.text.length > 200_000) {
+            sendResponse({ ok: false });
+            break;
+          }
           const el = findInput();
           if (el) setInputText(el, msg.text);
           sendResponse({ ok: !!el });
           break;
         }
         case 'TOAST':
-          toast(msg.text);
-          sendResponse({ ok: true });
+          if (typeof msg.text === 'string' && msg.text.length <= 500) {
+            toast(msg.text);
+            sendResponse({ ok: true });
+          } else {
+            sendResponse({ ok: false });
+          }
           break;
       }
     });

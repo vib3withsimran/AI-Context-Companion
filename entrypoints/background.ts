@@ -610,6 +610,11 @@ async function doSyncStreamScript() {
 
 export default defineBackground(() => {
   browser.runtime.onMessage.addListener((msg: any, sender, sendResponse) => {
+    if (sender.id !== browser.runtime.id) {
+      sendResponse({ ok: false, error: 'Unauthorized sender' });
+      return false;
+    }
+
     if (msg?.type === 'MSG_SENT') {
       onMessageSent(msg, sender.tab?.id).then(() => sendResponse({ ok: true }));
       return true;

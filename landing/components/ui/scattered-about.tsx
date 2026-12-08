@@ -53,7 +53,10 @@ export function ScatteredAbout({
   className,
 }: ScatteredAboutProps) {
   const ref = React.useRef<HTMLElement>(null)
-  const reduce = useReducedMotion() ?? false
+  const [mounted, setMounted] = React.useState(false)
+  React.useEffect(() => setMounted(true), [])
+  const prefersReduced = useReducedMotion() ?? false
+  const reduce = mounted && prefersReduced
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] })
 
   return (
