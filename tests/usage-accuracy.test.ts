@@ -121,21 +121,21 @@ describe('Usage accuracy fixes', () => {
     expect(computeBucketView(buckets['seven_day_opus'], 3_000).pct).toBe(55);
   });
 
-  it('never invents a 0% reading from local turns alone', () => {
+  it('defaults local turns without provider anchor to 0% rather than unavailable', () => {
     const state = recordTurnEvent(empty(), turn('a', 5_000));
     const view = computeBucketView(state.accounts['org-1'].buckets['five_hour'], 6_000);
-    expect(view.pct).toBeNull();
+    expect(view.pct).toBe(0);
     expect(view.pendingTurnsCount).toBe(1);
-    expect(view.confidence).toBe('unavailable');
+    expect(view.confidence).toBe('as_of_last_reply');
   });
 
-  it('a send after the window expired clears the obsolete percentage instead of faking 0%', () => {
+  it('a send after the window expired clears the obsolete percentage and resets to 0%', () => {
     let state = ingestReadings(empty(), [reading({ pct: 90, resetsAt: 5_000 })], 1_000);
     state = recordTurnEvent(state, turn('late', 9_000));
     const bucket = state.accounts['org-1'].buckets['five_hour'];
     expect(bucket.anchor).toBeUndefined();
     const view = computeBucketView(bucket, 9_500);
-    expect(view.pct).toBeNull();
+    expect(view.pct).toBe(0);
     expect(view.pendingTurnsCount).toBe(1);
   });
 

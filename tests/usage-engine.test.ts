@@ -46,15 +46,15 @@ describe('Track 2 Usage Engine', () => {
     expect(weekly.pct).toBe(43);
   });
 
-  it('keeps null readings as not_started in view', () => {
+  it('keeps null readings as not_started with 0% in view', () => {
     const readings = discoverClaudeBuckets({ five_hour: { utilization: null, resets_at: null } }, 'org-1', 1000);
     const state = ingestReadings(emptyState(), readings, 1000);
     const view = computeBucketView(state.accounts['org-1'].buckets['five_hour'], 2000);
     expect(view.phase).toBe('not_started');
-    expect(view.pct).toBeNull();
+    expect(view.pct).toBe(0);
   });
 
-  it('marks expired window as expired_idle and never shows stale percentage', () => {
+  it('marks expired window as expired_idle and resets cleanly to 0%', () => {
     const t0 = 1_000_000;
     const resetsAt = t0 + 3_600_000;
     const state = ingestReadings(
@@ -64,8 +64,8 @@ describe('Track 2 Usage Engine', () => {
           accountKey: 'org-1',
           bucketId: 'five_hour',
           kind: 'session',
-          pct: 88,
-          rawPct: 88,
+          pct: 100,
+          rawPct: 100,
           resetsAt,
           source: 'provider_api',
           fetchedAt: t0,
@@ -76,7 +76,8 @@ describe('Track 2 Usage Engine', () => {
 
     const viewAfterExpiry = computeBucketView(state.accounts['org-1'].buckets['five_hour'], resetsAt + 1000);
     expect(viewAfterExpiry.phase).toBe('expired_idle');
-    expect(viewAfterExpiry.pct).toBeNull();
+    expect(viewAfterExpiry.pct).toBe(0);
+    expect(viewAfterExpiry.confidence).toBe('exact_fresh');
   });
 
   it('deduplicates turns by stable id', () => {

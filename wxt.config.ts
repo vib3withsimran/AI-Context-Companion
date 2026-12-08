@@ -8,9 +8,8 @@ export default defineConfig({
     description: 'Never lose your AI workflow. Improve prompts, track usage, hand off context across AI tools.',
     homepage_url: 'https://ai-context-companion.vercel.app',
     minimum_chrome_version: '127',
-    permissions: ['storage', 'activeTab', 'clipboardWrite', 'alarms'],
-    // Requested at runtime, only when the user turns on the Claude reply reader or optional Cloud Sync
-    optional_permissions: ['scripting'],
+    permissions: ['storage', 'activeTab', 'clipboardWrite', 'alarms', 'scripting'],
+    // Requested at runtime only when optional Cloud Sync is enabled
     optional_host_permissions: ['https://*.supabase.co/*'],
     host_permissions: [
       ...MATCHES,

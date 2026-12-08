@@ -28,7 +28,7 @@ function formatLocalTime(epochMs: number | null): string {
       hour: '2-digit',
       minute: '2-digit',
     }).format(d);
-    if (diffMs <= 0) return `at ${timeStr}`;
+    if (diffMs <= 0) return 'Resetting…';
     const mins = Math.round(diffMs / 60_000);
     const hrs = Math.floor(mins / 60);
     const rem = mins % 60;
@@ -154,11 +154,18 @@ export default function Usage({ onOpenSettings }: { onOpenSettings?: () => void 
     .slice(0, 5);
 
   const renderConfidenceBadge = (b: ComputedBucketView) => {
+    if (b.phase === 'expired_idle' || b.phase === 'not_started') {
+      return (
+        <span className="rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+          ✓ Ready
+        </span>
+      );
+    }
     switch (b.confidence) {
       case 'as_of_last_reply':
         return (
           <span className="rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide bg-sky-500/20 text-sky-200 border border-sky-400/30">
-            ⚡ As of last reply ({formatAge(b.fetchedAt)})
+            {b.fetchedAt ? `⚡ As of last reply (${formatAge(b.fetchedAt)})` : '⚡ Active'}
           </span>
         );
       case 'exact_fresh':
@@ -195,13 +202,13 @@ export default function Usage({ onOpenSettings }: { onOpenSettings?: () => void 
   };
 
   const renderBucketRow = (b: ComputedBucketView) => {
-    let phaseCopy = '';
-    if (b.phase === 'not_started') phaseCopy = 'Window not started. Begins on your next message.';
-    else if (b.phase === 'expired_idle') phaseCopy = 'Window expired. Resets on your next message.';
-    else if (b.phase === 'not_applicable') phaseCopy = 'No limit applies to this tier.';
-    else if (b.pct === null && b.pendingTurnsCount > 0) {
-      phaseCopy = `Waiting for the first provider reading. ${b.pendingTurnsCount} ${b.pendingTurnsCount === 1 ? 'turn' : 'turns'} seen in this window.`;
-    } else if (b.confidence === 'unavailable' || b.phase === 'unknown') phaseCopy = 'Usage data unavailable.';
+    let helperCopy = '';
+    if (b.phase === 'not_started') helperCopy = 'Window not started — begins on your next message.';
+    else if (b.phase === 'expired_idle') helperCopy = 'Window reset — begins on your next message.';
+    else if (b.phase === 'not_applicable') helperCopy = 'No limit applies to this tier.';
+    else if (b.source === 'local' && b.pendingTurnsCount > 0) {
+      helperCopy = `${b.pendingTurnsCount} ${b.pendingTurnsCount === 1 ? 'turn' : 'turns'} seen — syncs on next reply.`;
+    }
 
     return (
       <div
@@ -217,8 +224,8 @@ export default function Usage({ onOpenSettings }: { onOpenSettings?: () => void 
           {renderConfidenceBadge(b)}
         </div>
 
-        {phaseCopy ? (
-          <p className="mt-1.5 text-[11px] text-white/60 italic">{phaseCopy}</p>
+        {b.phase === 'not_applicable' ? (
+          <p className="mt-1.5 text-[11px] text-white/60 italic">{helperCopy}</p>
         ) : (
           <>
             <div className="mt-2 flex items-baseline justify-between">
@@ -232,7 +239,7 @@ export default function Usage({ onOpenSettings }: { onOpenSettings?: () => void 
                   </span>
                 )}
               </div>
-              {b.resetsAt && (
+              {b.resetsAt && b.phase !== 'expired_idle' && (
                 <span className="text-[10.5px] text-white/65">
                   Resets {formatLocalTime(b.resetsAt)}
                 </span>
@@ -241,6 +248,9 @@ export default function Usage({ onOpenSettings }: { onOpenSettings?: () => void 
             <div className="mt-1.5">
               <Bar ratio={(b.pct ?? 0) / 100} danger={(b.pct ?? 0) >= settings.threshold * 100} />
             </div>
+            {helperCopy && (
+              <p className="mt-1.5 text-[10.5px] text-white/55">{helperCopy}</p>
+            )}
           </>
         )}
 
