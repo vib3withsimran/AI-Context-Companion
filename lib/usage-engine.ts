@@ -815,21 +815,36 @@ export function computeBucketView(
     lastAnomaly: bucket.lastAnomaly,
   };
 
-  // Expired window: never show the old percentage as the current limit
+  // Expired window: reset cleanly to 0% when idle, or ignore stale pre-reset anchor if turns happened
   if (bucket.anchor?.resetsAt && now >= bucket.anchor.resetsAt) {
     const turnsAfterReset = bucket.pending.filter((t) => t.t >= bucket.anchor!.resetsAt!);
     if (turnsAfterReset.length === 0) {
       return {
         ...common,
         phase: 'expired_idle',
-        pct: null,
+        pct: 0,
         resetsAt: bucket.anchor.resetsAt,
         source: bucket.anchor.source,
-        confidence: now - bucket.anchor.at < FRESH_TTL_MS ? 'exact_fresh' : 'exact_stale',
+        confidence: 'exact_fresh',
         fetchedAt: bucket.anchor.at,
         pendingTurnsCount: 0,
       };
     }
+    // Turns occurred after reset before a new provider reading arrived: never leak expired %
+    const calibrated = bucket.calib.n >= MIN_CALIB_SAMPLES;
+    const est = calibrated ? estimateSinceAnchor(bucket, now, bucket.anchor.resetsAt) : undefined;
+    const view: ComputedBucketView = {
+      ...common,
+      phase: 'running',
+      pct: est ? est.est : 0,
+      resetsAt: null,
+      source: 'local',
+      confidence: est ? 'estimated' : 'as_of_last_reply',
+      fetchedAt: bucket.anchor.at,
+      pendingTurnsCount: turnsAfterReset.length,
+    };
+    if (est) view.sinceUpdate = est;
+    return view;
   }
 
   // not_started / not_applicable with nothing pending
@@ -837,10 +852,10 @@ export function computeBucketView(
     return {
       ...common,
       phase: bucket.phase,
-      pct: null,
+      pct: bucket.phase === 'not_applicable' ? null : 0,
       resetsAt: bucket.anchor?.resetsAt ?? null,
       source: bucket.anchor?.source ?? 'local',
-      confidence: bucket.anchor ? (now - bucket.anchor.at < FRESH_TTL_MS ? 'exact_fresh' : 'exact_stale') : 'unavailable',
+      confidence: bucket.anchor ? 'exact_fresh' : 'as_of_last_reply',
       fetchedAt: bucket.anchor?.at ?? null,
       pendingTurnsCount: 0,
     };
@@ -877,19 +892,20 @@ export function computeBucketView(
     return view;
   }
 
-  // Turns seen but no provider reading for this window: the percentage is UNKNOWN, not 0%
+  // Turns seen (or fresh window) with no provider reading yet: show 0% or local estimate, never "Unavailable"
+  const est = pendingCount > 0 && calibrated ? estimateSinceAnchor(bucket, now, null) : undefined;
   const view: ComputedBucketView = {
     ...common,
-    phase: pendingCount > 0 ? 'running' : 'unknown',
-    pct: null,
+    phase: pendingCount > 0 ? 'running' : 'not_started',
+    pct: est ? est.est : 0,
     resetsAt: null,
     source: 'local',
-    confidence: 'unavailable',
+    confidence: est ? 'estimated' : 'as_of_last_reply',
     fetchedAt: null,
     pendingTurnsCount: pendingCount,
   };
-  if (bucket.kind === 'session' && pendingCount > 0 && calibrated) {
-    view.sinceUpdate = estimateSinceAnchor(bucket, now, null);
+  if (est) {
+    view.sinceUpdate = est;
   }
   return view;
 }

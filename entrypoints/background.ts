@@ -362,41 +362,32 @@ async function updateBadge() {
     return;
   }
 
-  const { buckets, plan } = await getClaudeBucketsSummary();
+  const { buckets, lastError } = await getClaudeBucketsSummary();
 
-  // Badge shows ONLY provider-reported Claude numbers.
-  const usable = buckets.filter(
-    (b) =>
-      b.pct !== null &&
-      (b.confidence === 'exact_fresh' || b.confidence === 'exact_stale' || b.confidence === 'as_of_last_reply'),
-  );
-  const session = usable.find((b) => b.kind === 'session');
-  const weeklyTop = usable
-    .filter((b) => b.kind !== 'session')
-    .sort((a, b) => (b.pct as number) - (a.pct as number))[0];
+  // Extension icon badge shows ONLY the 5-Hour (daily/session) limit, never weekly limits.
+  const session = buckets.find((b) => b.kind === 'session');
   const warnPct = s.threshold * 100;
 
-  let lead = session;
-  if (weeklyTop && (!session || ((weeklyTop.pct as number) >= warnPct && (weeklyTop.pct as number) > (session.pct as number)))) {
-    lead = weeklyTop;
-  }
-
-  if (!lead) {
-    if (plan === 'Free') {
+  if (!session || session.pct === null) {
+    const isAuthErr = typeof lastError === 'string' && /401|403|unauthorized|signed in/i.test(lastError);
+    if (isAuthErr) {
       await browser.action.setBadgeText({ text: '?' });
       await browser.action.setBadgeBackgroundColor({ color: '#6b7280' });
     } else {
-      await browser.action.setBadgeText({ text: '' });
+      await browser.action.setBadgeText({ text: '0%' });
+      await browser.action.setBadgeBackgroundColor({ color: '#10b981' });
     }
     return;
   }
 
-  const pct = lead.pct as number;
+  const pct = session.pct;
   const badgeText = `${pct}%`;
   await browser.action.setBadgeText({ text: badgeText });
   await browser.action.setBadgeBackgroundColor({
     color:
-      lead.confidence === 'exact_stale'
+      session.phase === 'expired_idle' || session.phase === 'not_started' || pct === 0
+        ? '#10b981'
+        : session.confidence === 'exact_stale'
         ? '#6b7280'
         : pct >= warnPct
         ? '#f43f5e'
