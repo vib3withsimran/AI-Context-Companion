@@ -12,63 +12,64 @@ import { Cursor, type CursorKeyframe } from '../components/Cursor';
 import {
   COLORS,
   FONT_MONO,
+  FONT_SANS,
   GridBackdrop,
   SPRING_SMOOTH,
   SPRING_SNAPPY,
-  fullBleedCenter,
 } from '../theme';
 
+// Local frames: 0 -> 148 (global 577 -> 725, ~4.9s)
 const CURSOR_PATH: CursorKeyframe[] = [
-  { frame: 10, x: 1380, y: 420 },
-  { frame: 45, x: 1278, y: 406, click: true }, // Chrome toolbar extension icon
-  { frame: 105, x: 1120, y: 520 },
+  { frame: 8, x: 1620, y: 420 },
+  { frame: 32, x: 1782, y: 342, click: true },
+  { frame: 75, x: 1500, y: 520 },
 ];
 
 export const RadarScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  const enterOpacity = interpolate(frame, [0, 12], [0, 1], {
+  const enterOpacity = interpolate(frame, [0, 8], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
-  const exitOpacity = interpolate(frame, [204, 220], [1, 0], {
+  const exitOpacity = interpolate(frame, [136, 148], [1, 0], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
 
-  const headerIn = spring({ frame, fps, config: SPRING_SMOOTH });
-  const toolbarIn = spring({ frame: frame - 8, fps, config: SPRING_SMOOTH });
-  const popupOpen = spring({ frame: frame - 48, fps, config: SPRING_SNAPPY });
+  const leftIn = spring({ frame, fps, config: SPRING_SMOOTH });
+  const toolbarIn = spring({ frame: frame - 4, fps, config: SPRING_SMOOTH });
+  const popupOpen = spring({ frame: frame - 34, fps, config: SPRING_SNAPPY });
 
   let usagePct = 20;
-  if (frame >= 15 && frame < 120) {
+  if (frame >= 10 && frame < 85) {
     usagePct = Math.round(
-      interpolate(frame, [15, 90], [20, 80], {
+      interpolate(frame, [10, 65], [20, 80], {
         extrapolateLeft: 'clamp',
         extrapolateRight: 'clamp',
       })
     );
-  } else if (frame >= 120 && frame < 155) {
+  } else if (frame >= 85 && frame < 110) {
     usagePct = Math.round(
-      interpolate(frame, [120, 148], [80, 0], {
+      interpolate(frame, [85, 105], [80, 0], {
         extrapolateLeft: 'clamp',
         extrapolateRight: 'clamp',
       })
     );
-  } else if (frame >= 155) {
+  } else if (frame >= 110) {
     usagePct = 0;
   }
 
   const badgeColor =
     usagePct >= 75
-      ? COLORS.rose
+      ? COLORS.roseBright
       : usagePct >= 50
         ? COLORS.amber
-        : COLORS.emerald;
+        : COLORS.emeraldBright;
 
   const statusLabel =
-    usagePct === 0 && frame >= 135
+    usagePct === 0 && frame >= 95
       ? 'Window reset · 0%'
       : usagePct >= 75
         ? 'High usage · Pace replies'
@@ -77,90 +78,122 @@ export const RadarScene: React.FC = () => {
   return (
     <AbsoluteFill
       style={{
-        ...fullBleedCenter,
-        backgroundColor: COLORS.bgLight,
-        color: COLORS.ink,
+        backgroundColor: COLORS.bgObsidian,
+        color: COLORS.white,
+        fontFamily: FONT_SANS,
+        padding: '64px 88px',
+        display: 'flex',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 64,
         opacity: enterOpacity * exitOpacity,
       }}
     >
       <GridBackdrop />
 
-      {/* Header */}
       <div
         style={{
-          textAlign: 'center',
-          marginBottom: 28,
+          flex: 1,
           zIndex: 2,
-          opacity: headerIn,
-          transform: `translateY(${interpolate(headerIn, [0, 1], [18, 0])}px)`,
+          opacity: leftIn,
+          transform: `translateX(${interpolate(leftIn, [0, 1], [-36, 0])}px)`,
         }}
       >
-        <span
+        <div
           style={{
             display: 'inline-block',
-            padding: '7px 16px',
+            padding: '10px 20px',
             borderRadius: 999,
-            backgroundColor: COLORS.indigoSoft,
-            color: COLORS.indigo,
-            fontSize: 16,
-            fontWeight: 700,
-            letterSpacing: '0.05em',
+            backgroundColor: COLORS.indigoGlow,
+            border: `1.5px solid ${COLORS.indigoBright}55`,
+            color: COLORS.indigoBright,
+            fontSize: 20,
+            fontWeight: 800,
+            letterSpacing: '0.04em',
             textTransform: 'uppercase',
-            marginBottom: 10,
+            marginBottom: 22,
           }}
         >
           Claude Usage Radar
-        </span>
+        </div>
+
         <h2
           style={{
-            fontSize: 48,
-            fontWeight: 800,
-            letterSpacing: '-0.03em',
+            fontSize: 86,
+            fontWeight: 900,
+            letterSpacing: '-0.045em',
+            lineHeight: 1.0,
             margin: 0,
-            color: COLORS.ink,
+            marginBottom: 34,
           }}
         >
-          Live 5-hour &amp; weekly limits right in your toolbar
+          Never get
+          <br />
+          blindsided.
         </h2>
+
+        <div
+          style={{
+            display: 'inline-flex',
+            alignItems: 'baseline',
+            gap: 20,
+            padding: '24px 36px',
+            borderRadius: 24,
+            backgroundColor: COLORS.bgSurface,
+            border: `2.5px solid ${badgeColor}`,
+            boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
+          }}
+        >
+          <span
+            style={{
+              fontFamily: FONT_MONO,
+              fontSize: 80,
+              fontWeight: 900,
+              color: badgeColor,
+            }}
+          >
+            {usagePct}%
+          </span>
+          <span style={{ fontSize: 28, fontWeight: 700, color: COLORS.textSoft }}>
+            {statusLabel}
+          </span>
+        </div>
       </div>
 
-      {/* Light Chrome Toolbar + Dark-Glass Extension Popup */}
       <div
         style={{
-          width: 720,
+          width: 680,
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'flex-end',
-          gap: 16,
+          gap: 18,
           zIndex: 2,
         }}
       >
-        {/* Light Chrome Address + Extension Toolbar */}
         <div
           style={{
             width: '100%',
-            borderRadius: 18,
-            backgroundColor: COLORS.white,
-            border: `1.5px solid ${COLORS.borderLight}`,
-            boxShadow: '0 16px 40px -12px rgba(24,24,27,0.12)',
-            padding: '14px 22px',
+            borderRadius: 20,
+            backgroundColor: COLORS.bgElevated,
+            border: `2px solid ${COLORS.borderBright}`,
+            padding: '16px 24px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             opacity: toolbarIn,
-            transform: `translateY(${interpolate(toolbarIn, [0, 1], [-16, 0])}px)`,
           }}
         >
           <div
             style={{
               flex: 1,
-              marginRight: 20,
-              padding: '9px 18px',
+              marginRight: 22,
+              padding: '11px 20px',
               borderRadius: 999,
-              backgroundColor: '#F4F4F5',
+              backgroundColor: COLORS.bgObsidian,
               fontFamily: FONT_MONO,
-              fontSize: 16,
-              color: COLORS.inkMuted,
+              fontSize: 20,
+              color: COLORS.textSoft,
             }}
           >
             claude.ai/new
@@ -171,31 +204,30 @@ export const RadarScene: React.FC = () => {
               position: 'relative',
               display: 'flex',
               alignItems: 'center',
-              transform: `scale(${frame >= 45 && frame <= 51 ? 0.92 : frame >= 36 && frame < 45 ? 1.06 : 1})`,
+              transform: `scale(${frame >= 32 && frame <= 38 ? 0.92 : 1})`,
             }}
           >
             <Img
               src={staticFile('icon.png')}
               style={{
-                width: 38,
-                height: 38,
-                borderRadius: 9,
-                border: `1px solid ${COLORS.borderLight}`,
+                width: 46,
+                height: 46,
+                borderRadius: 11,
+                border: `1.5px solid ${COLORS.borderBright}`,
               }}
             />
             <span
               style={{
                 position: 'absolute',
-                right: -12,
-                bottom: -7,
+                right: -14,
+                bottom: -8,
                 fontFamily: FONT_MONO,
-                fontSize: 13,
-                fontWeight: 800,
-                padding: '3px 7px',
-                borderRadius: 7,
+                fontSize: 16,
+                fontWeight: 900,
+                padding: '3px 8px',
+                borderRadius: 8,
                 backgroundColor: badgeColor,
-                color: COLORS.white,
-                boxShadow: '0 3px 10px rgba(0,0,0,0.28)',
+                color: COLORS.bgObsidian,
               }}
             >
               {usagePct}%
@@ -203,20 +235,18 @@ export const RadarScene: React.FC = () => {
           </div>
         </div>
 
-        {/* Real Dark-Glass Extension Popup floating on Light Canvas */}
         <div
           style={{
-            width: 480,
-            borderRadius: 24,
+            width: 540,
+            borderRadius: 28,
             backgroundColor: COLORS.popupBg,
             color: COLORS.white,
-            border: `1.5px solid rgba(255,255,255,0.16)`,
-            boxShadow:
-              '0 34px 90px -20px rgba(14, 16, 31, 0.45), 0 0 0 1px rgba(14,16,31,0.08)',
-            padding: 30,
+            border: `2px solid ${COLORS.borderBright}`,
+            boxShadow: '0 40px 100px -20px rgba(0, 0, 0, 0.85)',
+            padding: 34,
             transformOrigin: 'top right',
             opacity: popupOpen,
-            transform: `perspective(1200px) rotateX(${interpolate(popupOpen, [0, 1], [-8, 0])}deg) scale(${interpolate(popupOpen, [0, 1], [0.88, 1])})`,
+            transform: `scale(${interpolate(popupOpen, [0, 1], [0.88, 1])})`,
           }}
         >
           <div
@@ -224,19 +254,19 @@ export const RadarScene: React.FC = () => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              marginBottom: 22,
+              marginBottom: 24,
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
               <Img
                 src={staticFile('icon.png')}
-                style={{ width: 34, height: 34, borderRadius: 8 }}
+                style={{ width: 40, height: 40, borderRadius: 10 }}
               />
               <div>
-                <div style={{ fontSize: 19, fontWeight: 700 }}>
+                <div style={{ fontSize: 22, fontWeight: 800 }}>
                   AI Context Companion
                 </div>
-                <div style={{ fontSize: 14, color: '#A1A1AA' }}>
+                <div style={{ fontSize: 16, color: COLORS.textMuted }}>
                   Claude Usage Radar
                 </div>
               </div>
@@ -245,11 +275,12 @@ export const RadarScene: React.FC = () => {
             <div
               style={{
                 fontFamily: FONT_MONO,
-                fontSize: 17,
-                fontWeight: 800,
-                padding: '6px 13px',
-                borderRadius: 10,
+                fontSize: 20,
+                fontWeight: 900,
+                padding: '7px 15px',
+                borderRadius: 12,
                 backgroundColor: badgeColor,
+                color: COLORS.bgObsidian,
               }}
             >
               {usagePct}%
@@ -259,32 +290,29 @@ export const RadarScene: React.FC = () => {
           <div
             style={{
               backgroundColor: COLORS.popupCard,
-              borderRadius: 16,
-              padding: 20,
-              border: `1px solid ${COLORS.popupBorder}`,
-              marginBottom: 16,
+              borderRadius: 18,
+              padding: 24,
+              border: `1px solid ${COLORS.borderDark}`,
+              marginBottom: 18,
             }}
           >
             <div
               style={{
                 display: 'flex',
                 justifyContent: 'space-between',
-                fontSize: 17,
-                color: COLORS.white,
-                fontWeight: 600,
-                marginBottom: 12,
+                fontSize: 20,
+                fontWeight: 700,
+                marginBottom: 14,
               }}
             >
               <span>5-Hour Session Limit</span>
-              <span style={{ fontFamily: FONT_MONO, fontWeight: 800 }}>
-                {usagePct}%
-              </span>
+              <span style={{ fontFamily: FONT_MONO }}>{usagePct}%</span>
             </div>
             <div
               style={{
-                height: 12,
+                height: 14,
                 borderRadius: 999,
-                backgroundColor: 'rgba(255,255,255,0.1)',
+                backgroundColor: 'rgba(255,255,255,0.12)',
                 overflow: 'hidden',
               }}
             >
@@ -297,37 +325,33 @@ export const RadarScene: React.FC = () => {
                 }}
               />
             </div>
-            <div style={{ marginTop: 10, fontSize: 15, color: '#D4D4D8' }}>
-              {statusLabel}
-            </div>
           </div>
 
           <div
             style={{
               backgroundColor: COLORS.popupCard,
-              borderRadius: 16,
-              padding: 20,
-              border: `1px solid ${COLORS.popupBorder}`,
+              borderRadius: 18,
+              padding: 24,
+              border: `1px solid ${COLORS.borderDark}`,
             }}
           >
             <div
               style={{
                 display: 'flex',
                 justifyContent: 'space-between',
-                fontSize: 17,
-                color: COLORS.white,
-                fontWeight: 600,
-                marginBottom: 12,
+                fontSize: 20,
+                fontWeight: 700,
+                marginBottom: 14,
               }}
             >
               <span>Weekly Quota</span>
-              <span style={{ fontFamily: FONT_MONO, fontWeight: 800 }}>34%</span>
+              <span style={{ fontFamily: FONT_MONO }}>34%</span>
             </div>
             <div
               style={{
-                height: 10,
+                height: 12,
                 borderRadius: 999,
-                backgroundColor: 'rgba(255,255,255,0.1)',
+                backgroundColor: 'rgba(255,255,255,0.12)',
                 overflow: 'hidden',
               }}
             >
@@ -336,18 +360,15 @@ export const RadarScene: React.FC = () => {
                   width: '34%',
                   height: '100%',
                   borderRadius: 999,
-                  backgroundColor: COLORS.indigo,
+                  backgroundColor: COLORS.indigoBright,
                 }}
               />
-            </div>
-            <div style={{ marginTop: 10, fontSize: 15, color: '#D4D4D8' }}>
-              100% local · Zero external API calls
             </div>
           </div>
         </div>
       </div>
 
-      <Cursor keyframes={CURSOR_PATH} fadeOutAt={202} />
+      <Cursor keyframes={CURSOR_PATH} fadeOutAt={134} />
     </AbsoluteFill>
   );
 };

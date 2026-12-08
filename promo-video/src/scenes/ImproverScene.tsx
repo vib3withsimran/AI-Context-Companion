@@ -10,10 +10,10 @@ import { Cursor, type CursorKeyframe } from '../components/Cursor';
 import {
   COLORS,
   FONT_MONO,
+  FONT_SANS,
   GridBackdrop,
   SPRING_SMOOTH,
   SPRING_SNAPPY,
-  fullBleedCenter,
 } from '../theme';
 
 const ORIGINAL_PROMPT =
@@ -21,84 +21,68 @@ const ORIGINAL_PROMPT =
 
 const PRESET_OUTPUTS: Record<
   'Clear' | 'Code' | 'Concise',
-  { label: string; badge: string; text: string }
+  { label: string; text: string }
 > = {
   Clear: {
-    label: 'Clear — Structured explanation & steps',
-    badge: 'Readable & thorough',
-    text: 'Explain why my Next.js middleware is causing an infinite auth redirect loop. Break down the root cause in cookie/route matching and list step-by-step fixes.',
+    label: '⚡ Local Heuristics · Clear',
+    text: 'Explain why my Next.js middleware causes an infinite auth redirect loop and outline step-by-step cookie & route-exclusion fixes.',
   },
   Code: {
-    label: 'Code — Technical spec & diff constraints',
-    badge: 'Developer-ready',
-    text: 'Debug Next.js Edge middleware.ts auth redirect loop. Requirements: preserve sameSite=lax session cookie, bypass /api/auth/* routes, and return a minimal TypeScript diff.',
+    label: '🔑 BYOK · Code Spec',
+    text: 'Debug Next.js Edge middleware.ts redirect loop. Preserve sameSite=lax cookie, bypass /api/auth/*, return minimal TypeScript diff.',
   },
   Concise: {
-    label: 'Concise — High-signal 1-line prompt',
-    badge: '62% fewer tokens',
+    label: '🔑 BYOK · Concise (-62% tokens)',
     text: 'Fix Next.js Edge middleware.ts auth redirect loop (sameSite=lax, exclude /api/auth). Return minimal diff only.',
   },
 };
 
-const PRESETS: Array<'Clear' | 'Code' | 'Concise' | 'Structured'> = [
-  'Clear',
-  'Code',
-  'Concise',
-  'Structured',
-];
+const PRESETS: Array<'Clear' | 'Code' | 'Concise'> = ['Clear', 'Code', 'Concise'];
 
-// Local frames: 0 -> 370 (global 110 -> 480)
-// Calculated center coordinates on 1920x1080 canvas:
-// Card width 1240 -> left edge 340, padding 32 -> content left 372
-// Preset chips row center y ≈ 466
-// 65: click Clear (global 175)
-// 160: click Code (global 270)
-// 255: click Concise (global 365)
+// Local frames: 0 -> 188 (global 397 -> 585, ~6.3s)
+// 45: Click BYOK card (global 442)
+// 95: Click Code preset (global 492)
+// 140: Click Concise preset (global 537)
 const CURSOR_PATH: CursorKeyframe[] = [
-  { frame: 15, x: 1320, y: 790 },
-  { frame: 65, x: 420, y: 504, click: true }, // Clear
-  { frame: 160, x: 520, y: 504, click: true }, // Code
-  { frame: 255, x: 632, y: 504, click: true }, // Concise
-  { frame: 315, x: 465, y: 785 },
+  { frame: 10, x: 960, y: 760 },
+  { frame: 45, x: 380, y: 745, click: true },
+  { frame: 95, x: 935, y: 432, click: true },
+  { frame: 140, x: 1070, y: 432, click: true },
+  { frame: 170, x: 940, y: 775 },
 ];
 
 export const ImproverScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  const enterOpacity = interpolate(frame, [0, 12], [0, 1], {
+  const enterOpacity = interpolate(frame, [0, 8], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
-  const exitOpacity = interpolate(frame, [354, 370], [1, 0], {
+  const exitOpacity = interpolate(frame, [176, 188], [1, 0], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
 
   const stageIn = spring({ frame, fps, config: SPRING_SMOOTH });
-
+  const isByok = frame >= 45;
   const activePreset: 'Clear' | 'Code' | 'Concise' =
-    frame >= 255 ? 'Concise' : frame >= 160 ? 'Code' : 'Clear';
+    frame >= 140 ? 'Concise' : frame >= 95 ? 'Code' : 'Clear';
 
-  const presetStartFrame =
-    activePreset === 'Concise' ? 255 : activePreset === 'Code' ? 160 : 65;
-
-  const isImproved = frame >= 65;
+  const startFrame =
+    activePreset === 'Concise' ? 140 : activePreset === 'Code' ? 95 : 10;
   const output = PRESET_OUTPUTS[activePreset];
-
-  const typeProgress = isImproved
-    ? interpolate(frame, [presetStartFrame + 2, presetStartFrame + 38], [0, 1], {
-        extrapolateLeft: 'clamp',
-        extrapolateRight: 'clamp',
-      })
-    : 0;
-
-  const displayedOutput = isImproved
-    ? output.text.slice(0, Math.floor(typeProgress * output.text.length))
-    : 'Click ✨ Improve (or Alt + I) and pick a preset to rewrite your draft...';
+  const typeProgress = interpolate(frame, [startFrame, startFrame + 24], [0, 1], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  const displayedOutput = output.text.slice(
+    0,
+    Math.floor(typeProgress * output.text.length)
+  );
 
   const undoToastIn = spring({
-    frame: frame - 305,
+    frame: frame - 155,
     fps,
     config: SPRING_SNAPPY,
   });
@@ -106,226 +90,199 @@ export const ImproverScene: React.FC = () => {
   return (
     <AbsoluteFill
       style={{
-        ...fullBleedCenter,
-        backgroundColor: COLORS.bgLight,
-        color: COLORS.ink,
+        backgroundColor: COLORS.bgObsidian,
+        color: COLORS.white,
+        fontFamily: FONT_SANS,
+        padding: '64px 72px',
+        display: 'flex',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 54,
         opacity: enterOpacity * exitOpacity,
       }}
     >
       <GridBackdrop />
 
-      {/* Header */}
+      {/* Left Column */}
       <div
         style={{
-          marginBottom: 24,
-          textAlign: 'center',
+          width: 590,
           zIndex: 2,
           opacity: stageIn,
-          transform: `translateY(${interpolate(stageIn, [0, 1], [18, 0])}px)`,
+          transform: `translateX(${interpolate(stageIn, [0, 1], [-36, 0])}px)`,
         }}
       >
-        <span
+        <div
           style={{
             display: 'inline-block',
-            padding: '7px 16px',
+            padding: '10px 20px',
             borderRadius: 999,
-            backgroundColor: COLORS.indigoSoft,
-            color: COLORS.indigo,
-            fontSize: 16,
-            fontWeight: 700,
-            letterSpacing: '0.05em',
+            backgroundColor: COLORS.indigoGlow,
+            border: `1.5px solid ${COLORS.indigoBright}55`,
+            color: COLORS.indigoBright,
+            fontSize: 20,
+            fontWeight: 800,
+            letterSpacing: '0.04em',
             textTransform: 'uppercase',
-            marginBottom: 10,
+            marginBottom: 20,
           }}
         >
           Prompt Improver v2
-        </span>
+        </div>
+
         <h2
           style={{
-            fontSize: 46,
-            fontWeight: 800,
-            letterSpacing: '-0.03em',
+            fontSize: 74,
+            fontWeight: 900,
+            letterSpacing: '-0.045em',
+            lineHeight: 1.02,
             margin: 0,
+            marginBottom: 30,
           }}
         >
-          Same messy draft. Different outputs per preset.
+          Zero bloat.
+          <br />
+          Your choice of engine.
         </h2>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div
+            style={{
+              padding: '22px 26px',
+              borderRadius: 20,
+              backgroundColor: !isByok ? COLORS.bgElevated : COLORS.bgSurface,
+              border: `2.5px solid ${!isByok ? COLORS.indigoBright : COLORS.borderDark}`,
+              boxShadow: !isByok ? '0 16px 44px rgba(99,102,241,0.22)' : 'none',
+            }}
+          >
+            <div style={{ fontSize: 28, fontWeight: 900, marginBottom: 4 }}>
+              ⚡ Local Heuristics
+            </div>
+            <div style={{ fontSize: 20, color: COLORS.textSoft, fontWeight: 600 }}>
+              Free · 0ms · 100% Offline
+            </div>
+          </div>
+
+          <div
+            style={{
+              padding: '22px 26px',
+              borderRadius: 20,
+              backgroundColor: isByok ? COLORS.indigo : COLORS.bgSurface,
+              border: `2.5px solid ${isByok ? COLORS.indigoBright : COLORS.borderDark}`,
+              boxShadow: isByok ? '0 20px 50px rgba(99,102,241,0.35)' : 'none',
+              transform: `scale(${frame >= 45 && frame <= 51 ? 0.97 : 1})`,
+            }}
+          >
+            <div style={{ fontSize: 28, fontWeight: 900, marginBottom: 4 }}>
+              🔑 BYOK (Your Key)
+            </div>
+            <div
+              style={{
+                fontSize: 20,
+                color: isByok ? '#E0E7FF' : COLORS.textMuted,
+                fontWeight: 600,
+              }}
+            >
+              OpenAI · Anthropic · Gemini direct
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* Browser Card */}
+      {/* Right Column: Dark Composer */}
       <div
         style={{
-          width: 1240,
-          borderRadius: 26,
-          backgroundColor: COLORS.white,
-          border: `1.5px solid ${COLORS.borderLight}`,
-          boxShadow:
-            '0 36px 90px -24px rgba(24, 24, 27, 0.18), 0 0 0 1px rgba(24,24,27,0.04)',
-          padding: 32,
+          flex: 1,
+          borderRadius: 28,
+          backgroundColor: COLORS.bgSurface,
+          border: `2px solid ${COLORS.borderBright}`,
+          boxShadow: '0 40px 100px -20px rgba(0, 0, 0, 0.8)',
+          padding: 36,
           zIndex: 2,
-          transform: `perspective(1400px) rotateX(${interpolate(stageIn, [0, 1], [4, 1])}deg) scale(${interpolate(stageIn, [0, 1], [0.95, 1])})`,
           opacity: stageIn,
+          transform: `translateX(${interpolate(stageIn, [0, 1], [40, 0])}px)`,
         }}
       >
-        {/* Pinned Original Draft (Always Visible for Before/After Contrast) */}
         <div
           style={{
             borderRadius: 16,
-            backgroundColor: '#F4F4F5',
-            border: '1px solid rgba(24,24,27,0.08)',
+            backgroundColor: COLORS.bgElevated,
+            border: `1px solid ${COLORS.borderDark}`,
             padding: '16px 22px',
-            marginBottom: 20,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: 20,
+            marginBottom: 22,
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <span
-              style={{
-                fontSize: 14,
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                letterSpacing: '0.04em',
-                color: '#71717A',
-                backgroundColor: COLORS.white,
-                padding: '5px 12px',
-                borderRadius: 999,
-                border: '1px solid rgba(24,24,27,0.08)',
-              }}
-            >
-              Original Draft
-            </span>
-            <span
-              style={{
-                fontSize: 22,
-                color: '#3F3F46',
-                fontWeight: 500,
-              }}
-            >
-              &ldquo;{ORIGINAL_PROMPT}&rdquo;
-            </span>
-          </div>
-
-          <span
-            style={{
-              fontFamily: FONT_MONO,
-              fontSize: 15,
-              fontWeight: 700,
-              color: COLORS.inkMuted,
-            }}
-          >
-            Alt + I
-          </span>
-        </div>
-
-        {/* Preset Chips Row */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: 16,
-          }}
-        >
-          <div style={{ display: 'flex', gap: 10 }}>
-            {PRESETS.map((preset) => {
-              const active = isImproved && preset === activePreset;
-              const clickFrame =
-                preset === 'Clear'
-                  ? 65
-                  : preset === 'Code'
-                    ? 160
-                    : preset === 'Concise'
-                      ? 255
-                      : -999;
-              const isPressing = frame >= clickFrame && frame <= clickFrame + 6;
-              const isHovering =
-                frame >= clickFrame - 10 && frame < clickFrame;
-              return (
-                <div
-                  key={preset}
-                  style={{
-                    padding: '9px 22px',
-                    borderRadius: 999,
-                    fontSize: 18,
-                    fontWeight: 700,
-                    backgroundColor: active
-                      ? COLORS.indigo
-                      : isHovering
-                        ? '#E4E4E7'
-                        : '#F4F4F5',
-                    color: active ? COLORS.white : COLORS.inkMuted,
-                    border: `1px solid ${active ? COLORS.indigo : 'rgba(24,24,27,0.08)'}`,
-                    boxShadow: active
-                      ? '0 8px 20px rgba(99,102,241,0.28)'
-                      : 'none',
-                    transform: `scale(${isPressing ? 0.95 : isHovering ? 1.03 : 1})`,
-                  }}
-                >
-                  {preset}
-                </div>
-              );
-            })}
-          </div>
-
-          {isImproved && (
-            <div
-              style={{
-                fontSize: 17,
-                fontWeight: 700,
-                color: COLORS.emerald,
-                backgroundColor: COLORS.emeraldSoft,
-                padding: '7px 16px',
-                borderRadius: 999,
-              }}
-            >
-              {output.badge}
-            </div>
-          )}
-        </div>
-
-        {/* Improved Output Box */}
-        <div
-          style={{
-            minHeight: 190,
-            borderRadius: 18,
-            backgroundColor: '#FAFAFA',
-            border: `2px solid ${isImproved ? COLORS.indigo : 'rgba(24,24,27,0.1)'}`,
-            padding: 26,
-          }}
-        >
-          {isImproved && (
-            <div
-              style={{
-                fontSize: 15,
-                fontWeight: 700,
-                color: COLORS.indigo,
-                textTransform: 'uppercase',
-                letterSpacing: '0.04em',
-                marginBottom: 10,
-              }}
-            >
-              {output.label}
-            </div>
-          )}
           <div
             style={{
-              fontSize: 26,
-              lineHeight: 1.48,
-              color: isImproved ? COLORS.ink : '#71717A',
-              fontWeight: isImproved ? 500 : 400,
+              fontFamily: FONT_MONO,
+              fontSize: 16,
+              fontWeight: 800,
+              color: COLORS.textMuted,
+              marginBottom: 6,
             }}
           >
+            ORIGINAL DRAFT · ALT + I
+          </div>
+          <div style={{ fontSize: 24, fontWeight: 600, color: COLORS.textSoft }}>
+            &ldquo;{ORIGINAL_PROMPT}&rdquo;
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', gap: 14, marginBottom: 22 }}>
+          {PRESETS.map((preset) => {
+            const active = preset === activePreset;
+            const clickFrame = preset === 'Code' ? 95 : preset === 'Concise' ? 140 : -999;
+            const isPressing = frame >= clickFrame && frame <= clickFrame + 6;
+            return (
+              <div
+                key={preset}
+                style={{
+                  padding: '12px 28px',
+                  borderRadius: 999,
+                  fontSize: 22,
+                  fontWeight: 800,
+                  backgroundColor: active ? COLORS.indigo : COLORS.bgElevated,
+                  color: active ? COLORS.white : COLORS.textMuted,
+                  border: `1.5px solid ${active ? COLORS.indigoBright : COLORS.borderDark}`,
+                  transform: `scale(${isPressing ? 0.95 : 1})`,
+                }}
+              >
+                {preset}
+              </div>
+            );
+          })}
+        </div>
+
+        <div
+          style={{
+            minHeight: 220,
+            borderRadius: 20,
+            backgroundColor: COLORS.bgObsidian,
+            border: `2.5px solid ${COLORS.indigoBright}`,
+            padding: 28,
+          }}
+        >
+          <div
+            style={{
+              fontSize: 19,
+              fontWeight: 800,
+              color: COLORS.indigoBright,
+              textTransform: 'uppercase',
+              letterSpacing: '0.04em',
+              marginBottom: 12,
+            }}
+          >
+            {output.label}
+          </div>
+          <div style={{ fontSize: 28, lineHeight: 1.45, fontWeight: 600 }}>
             {displayedOutput}
           </div>
         </div>
 
-        {/* Bottom Action Bar */}
         <div
           style={{
-            marginTop: 22,
+            marginTop: 24,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -337,68 +294,46 @@ export const ImproverScene: React.FC = () => {
               alignItems: 'center',
               borderRadius: 999,
               backgroundColor: COLORS.popupBg,
+              border: `1.5px solid ${COLORS.borderBright}`,
               color: COLORS.white,
-              padding: 5,
-              boxShadow: '0 14px 32px rgba(99, 102, 241, 0.3)',
+              padding: 6,
             }}
           >
             <div
               style={{
-                padding: '10px 22px',
+                padding: '12px 26px',
                 borderRadius: 999,
                 background: 'linear-gradient(135deg, #6366F1 0%, #4F46E5 100%)',
-                fontSize: 19,
-                fontWeight: 700,
+                fontSize: 22,
+                fontWeight: 800,
               }}
             >
               ✨ Improve
             </div>
-            <div
-              style={{
-                width: 1,
-                height: 22,
-                backgroundColor: 'rgba(255,255,255,0.18)',
-                margin: '0 6px',
-              }}
-            />
-            <div style={{ padding: '10px 20px', fontSize: 19, fontWeight: 600 }}>
+            <div style={{ padding: '12px 24px', fontSize: 22, fontWeight: 700 }}>
               🧠 Companion ▾
             </div>
           </div>
 
           <div
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 12,
-              padding: '11px 20px',
+              padding: '12px 24px',
               borderRadius: 14,
-              backgroundColor: COLORS.ink,
-              color: COLORS.white,
-              fontSize: 18,
-              fontWeight: 500,
+              backgroundColor: COLORS.emeraldGlow,
+              border: `1.5px solid ${COLORS.emeraldBright}`,
+              color: COLORS.emeraldBright,
+              fontSize: 22,
+              fontWeight: 800,
               opacity: undoToastIn,
-              transform: `translateY(${interpolate(undoToastIn, [0, 1], [14, 0])}px)`,
+              transform: `translateY(${interpolate(undoToastIn, [0, 1], [12, 0])}px)`,
             }}
           >
-            <span style={{ color: COLORS.emerald, fontWeight: 800 }}>✓</span>
-            Replaced in-place
-            <span
-              style={{
-                padding: '4px 12px',
-                borderRadius: 8,
-                backgroundColor: 'rgba(255,255,255,0.16)',
-                fontWeight: 700,
-                color: '#A5B4FC',
-              }}
-            >
-              1-Click Undo
-            </span>
+            ✓ 1-Click Undo
           </div>
         </div>
       </div>
 
-      <Cursor keyframes={CURSOR_PATH} fadeOutAt={352} />
+      <Cursor keyframes={CURSOR_PATH} fadeOutAt={174} />
     </AbsoluteFill>
   );
 };

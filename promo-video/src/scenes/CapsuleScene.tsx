@@ -14,43 +14,51 @@ import {
   GridBackdrop,
   SPRING_SMOOTH,
   SPRING_SNAPPY,
-  fullBleedCenter,
 } from '../theme';
 
+// Local frames: 0 -> 198 (global 207 -> 405, ~6.6s)
+// 80: Click Compress & Copy Capsule (global 287)
+// 130: Click ChatGPT · New Chat tab (global 337)
 const CURSOR_PATH: CursorKeyframe[] = [
-  { frame: 20, x: 1320, y: 805 },
-  { frame: 145, x: 1380, y: 785, click: true }, // Compress & Copy Capsule
-  { frame: 215, x: 880, y: 388, click: true }, // ChatGPT tab
-  { frame: 270, x: 900, y: 540 },
+  { frame: 12, x: 1580, y: 840 },
+  { frame: 80, x: 1640, y: 722, click: true },
+  { frame: 130, x: 1270, y: 274, click: true },
+  { frame: 165, x: 1320, y: 540 },
 ];
 
 export const CapsuleScene: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
-  const enterOpacity = interpolate(frame, [0, 12], [0, 1], {
+  const enterOpacity = interpolate(frame, [0, 8], [0, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
-  const exitOpacity = interpolate(frame, [324, 340], [1, 0], {
+  const exitOpacity = interpolate(frame, [186, 198], [1, 0], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
 
   const stageIn = spring({ frame, fps, config: SPRING_SMOOTH });
-  const isSecretRedacted = frame >= 78;
-  const isCompressed = frame >= 148;
-  const isChatGptTab = frame >= 215;
+  const isSecretRedacted = frame >= 42;
+  const isCompressed = frame >= 83;
+  const isChatGptTab = frame >= 130;
 
-  const scanY = interpolate(frame, [45, 95], [0, 100], {
+  // Purposeful micro-zoom on right browser during redaction + copy
+  const microZoom = interpolate(frame, [40, 85, 130], [1, 1.045, 1], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp',
   });
-  const showScan = frame >= 45 && frame <= 97;
+
+  const scanY = interpolate(frame, [20, 52], [0, 100], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  const showScan = frame >= 20 && frame <= 54;
 
   const animatedTokens = isCompressed
     ? Math.round(
-        interpolate(frame, [148, 182], [9410, 280], {
+        interpolate(frame, [83, 108], [9410, 280], {
           extrapolateLeft: 'clamp',
           extrapolateRight: 'clamp',
         })
@@ -58,7 +66,7 @@ export const CapsuleScene: React.FC = () => {
     : 9410;
 
   const capsuleDropIn = spring({
-    frame: frame - 224,
+    frame: frame - 136,
     fps,
     config: SPRING_SNAPPY,
   });
@@ -66,169 +74,182 @@ export const CapsuleScene: React.FC = () => {
   return (
     <AbsoluteFill
       style={{
-        ...fullBleedCenter,
-        backgroundColor: COLORS.bgLight,
-        color: COLORS.ink,
+        backgroundColor: COLORS.bgObsidian,
+        color: COLORS.white,
+        fontFamily: FONT_SANS,
+        padding: '64px 72px',
+        display: 'flex',
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 54,
         opacity: enterOpacity * exitOpacity,
       }}
     >
       <GridBackdrop />
 
-      {/* Header */}
+      {/* Left Focal Column */}
       <div
         style={{
-          textAlign: 'center',
-          marginBottom: 26,
+          width: 610,
           zIndex: 2,
           opacity: stageIn,
-          transform: `translateY(${interpolate(stageIn, [0, 1], [18, 0])}px)`,
+          transform: `translateX(${interpolate(stageIn, [0, 1], [-36, 0])}px)`,
         }}
       >
-        <span
+        <div
           style={{
             display: 'inline-block',
-            padding: '7px 16px',
+            padding: '10px 20px',
             borderRadius: 999,
-            backgroundColor: COLORS.emeraldSoft,
-            color: '#047857',
-            fontSize: 16,
-            fontWeight: 700,
-            letterSpacing: '0.05em',
+            backgroundColor: COLORS.emeraldGlow,
+            border: `1.5px solid ${COLORS.emeraldBright}55`,
+            color: COLORS.emeraldBright,
+            fontSize: 20,
+            fontWeight: 800,
+            letterSpacing: '0.04em',
             textTransform: 'uppercase',
-            marginBottom: 10,
+            marginBottom: 22,
           }}
         >
-          Context Capsule + Secret Guard
-        </span>
+          1-Click Context Handoff
+        </div>
+
         <h2
           style={{
-            fontSize: 46,
-            fontWeight: 800,
-            letterSpacing: '-0.03em',
+            fontSize: 76,
+            fontWeight: 900,
+            letterSpacing: '-0.045em',
+            lineHeight: 1.02,
             margin: 0,
-            color: COLORS.ink,
+            marginBottom: 28,
           }}
         >
           {isChatGptTab
-            ? 'Paste 1 compact Capsule — continue anywhere'
-            : 'Switching AI tools? Don’t lose your chat context'}
+            ? 'Continue in any AI. Zero re-explaining.'
+            : '97% smaller. Secrets scrubbed.'}
         </h2>
+
+        <div
+          style={{
+            padding: '28px 34px',
+            borderRadius: 24,
+            backgroundColor: COLORS.bgSurface,
+            border: `2.5px solid ${isCompressed ? COLORS.emeraldBright : COLORS.borderDark}`,
+            boxShadow: isCompressed
+              ? '0 24px 60px rgba(16, 185, 129, 0.2)'
+              : '0 20px 50px rgba(0,0,0,0.45)',
+          }}
+        >
+          <div
+            style={{
+              fontFamily: FONT_MONO,
+              fontSize: 20,
+              fontWeight: 800,
+              color: COLORS.textMuted,
+              marginBottom: 6,
+            }}
+          >
+            CONTEXT SIZE
+          </div>
+          <div
+            style={{
+              fontFamily: FONT_MONO,
+              fontSize: 66,
+              fontWeight: 900,
+              color: isCompressed ? COLORS.emeraldBright : COLORS.white,
+              letterSpacing: '-0.03em',
+            }}
+          >
+            {animatedTokens.toLocaleString()} tok
+          </div>
+          <div
+            style={{
+              marginTop: 8,
+              fontSize: 24,
+              fontWeight: 800,
+              color: isCompressed ? COLORS.emeraldBright : COLORS.indigoBright,
+            }}
+          >
+            {isCompressed
+              ? '✓ -97% compressed · Ready'
+              : '⚡ Local Heuristics · 0ms'}
+          </div>
+        </div>
       </div>
 
-      {/* Consistent Light Browser Window */}
+      {/* Right Column: Dark Browser Window with Micro-Zoom */}
       <div
         style={{
-          width: 1240,
-          borderRadius: 26,
-          backgroundColor: COLORS.white,
-          border: `1.5px solid ${COLORS.borderLight}`,
-          boxShadow:
-            '0 36px 90px -24px rgba(24, 24, 27, 0.18), 0 0 0 1px rgba(24,24,27,0.04)',
+          flex: 1,
+          borderRadius: 28,
+          backgroundColor: COLORS.bgSurface,
+          border: `2px solid ${COLORS.borderBright}`,
+          boxShadow: '0 40px 100px -20px rgba(0, 0, 0, 0.8)',
           overflow: 'hidden',
           zIndex: 2,
-          fontFamily: FONT_SANS,
-          transform: `perspective(1400px) rotateX(${interpolate(stageIn, [0, 1], [4, 1])}deg) scale(${interpolate(stageIn, [0, 1], [0.95, 1])})`,
           opacity: stageIn,
+          transform: `translateX(${interpolate(stageIn, [0, 1], [40, 0])}px) scale(${microZoom})`,
         }}
       >
-        {/* Browser Tab Strip */}
+        {/* Tab Strip */}
         <div
           style={{
             display: 'flex',
             alignItems: 'center',
             gap: 10,
-            padding: '16px 24px 0',
-            backgroundColor: '#F4F4F5',
-            borderBottom: `1px solid ${COLORS.borderLight}`,
+            padding: '18px 24px 0',
+            backgroundColor: COLORS.bgObsidian,
+            borderBottom: `1.5px solid ${COLORS.borderDark}`,
           }}
         >
-          <div style={{ display: 'flex', gap: 8, marginRight: 16, paddingBottom: 14 }}>
-            <span style={{ width: 12, height: 12, borderRadius: '50%', backgroundColor: '#EF4444' }} />
-            <span style={{ width: 12, height: 12, borderRadius: '50%', backgroundColor: '#F59E0B' }} />
-            <span style={{ width: 12, height: 12, borderRadius: '50%', backgroundColor: '#10B981' }} />
+          <div style={{ display: 'flex', gap: 8, marginRight: 14, paddingBottom: 14 }}>
+            <span style={{ width: 13, height: 13, borderRadius: '50%', backgroundColor: '#EF4444' }} />
+            <span style={{ width: 13, height: 13, borderRadius: '50%', backgroundColor: '#F59E0B' }} />
+            <span style={{ width: 13, height: 13, borderRadius: '50%', backgroundColor: '#10B981' }} />
           </div>
 
           <div
             style={{
-              padding: '12px 24px',
-              borderTopLeftRadius: 12,
-              borderTopRightRadius: 12,
-              backgroundColor: !isChatGptTab ? COLORS.white : 'transparent',
-              color: !isChatGptTab ? COLORS.ink : COLORS.inkMuted,
-              fontWeight: 700,
-              fontSize: 18,
-              borderTop: !isChatGptTab ? '2.5px solid #D97757' : '2.5px solid transparent',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 9,
+              padding: '14px 26px',
+              borderTopLeftRadius: 14,
+              borderTopRightRadius: 14,
+              backgroundColor: !isChatGptTab ? COLORS.bgSurface : 'transparent',
+              color: !isChatGptTab ? COLORS.white : COLORS.textMuted,
+              fontWeight: 800,
+              fontSize: 22,
+              borderTop: !isChatGptTab ? '3px solid #D97757' : '3px solid transparent',
             }}
           >
-            <span style={{ width: 10, height: 10, borderRadius: '50%', backgroundColor: '#D97757' }} />
-            Claude · 42-Message Thread
+            Claude Thread
           </div>
 
           <div
             style={{
-              padding: '12px 24px',
-              borderTopLeftRadius: 12,
-              borderTopRightRadius: 12,
-              backgroundColor: isChatGptTab ? COLORS.white : 'transparent',
-              color: isChatGptTab ? COLORS.ink : COLORS.inkMuted,
-              fontWeight: 700,
-              fontSize: 18,
-              borderTop: isChatGptTab ? '2.5px solid #10A37F' : '2.5px solid transparent',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 9,
+              padding: '14px 26px',
+              borderTopLeftRadius: 14,
+              borderTopRightRadius: 14,
+              backgroundColor: isChatGptTab ? COLORS.bgSurface : 'transparent',
+              color: isChatGptTab ? COLORS.white : COLORS.textMuted,
+              fontWeight: 800,
+              fontSize: 22,
+              borderTop: isChatGptTab ? '3px solid #10A37F' : '3px solid transparent',
             }}
           >
-            <span style={{ width: 10, height: 10, borderRadius: '50%', backgroundColor: '#10A37F' }} />
             ChatGPT · New Chat
           </div>
         </div>
 
-        {/* Tab Body */}
-        <div style={{ padding: 36, minHeight: 450, position: 'relative' }}>
+        <div style={{ padding: 36, minHeight: 500, position: 'relative' }}>
           {!isChatGptTab ? (
             <>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  marginBottom: 22,
-                }}
-              >
-                <div style={{ fontSize: 24, fontWeight: 700, color: COLORS.ink }}>
-                  {isCompressed
-                    ? 'Context Capsule Generated'
-                    : 'Long Conversation (42 messages)'}
-                </div>
-                <div
-                  style={{
-                    fontFamily: FONT_MONO,
-                    fontSize: 19,
-                    fontWeight: 800,
-                    padding: '8px 18px',
-                    borderRadius: 999,
-                    backgroundColor: isCompressed
-                      ? COLORS.emeraldSoft
-                      : COLORS.roseSoft,
-                    color: isCompressed ? '#047857' : '#BE123C',
-                  }}
-                >
-                  {animatedTokens.toLocaleString()} tokens
-                  {isCompressed ? ' · -97% saved' : ''}
-                </div>
-              </div>
-
               <div
                 style={{
                   position: 'relative',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: 14,
-                  fontSize: 21,
+                  gap: 18,
+                  fontSize: 25,
                   lineHeight: 1.45,
                 }}
               >
@@ -239,9 +260,9 @@ export const CapsuleScene: React.FC = () => {
                       left: 0,
                       right: 0,
                       top: `${scanY}%`,
-                      height: 4,
-                      backgroundColor: COLORS.emerald,
-                      boxShadow: `0 0 20px 4px ${COLORS.emerald}`,
+                      height: 5,
+                      backgroundColor: COLORS.emeraldBright,
+                      boxShadow: `0 0 26px 6px ${COLORS.emeraldBright}`,
                       zIndex: 10,
                     }}
                   />
@@ -249,54 +270,47 @@ export const CapsuleScene: React.FC = () => {
 
                 <div
                   style={{
-                    padding: '16px 22px',
-                    borderRadius: 14,
-                    backgroundColor: isCompressed ? COLORS.indigoSoft : '#F4F4F5',
-                    color: COLORS.ink,
-                    fontWeight: 500,
+                    padding: '20px 24px',
+                    borderRadius: 16,
+                    backgroundColor: isCompressed ? COLORS.indigoGlow : COLORS.bgElevated,
+                    border: `1px solid ${COLORS.borderDark}`,
+                    fontWeight: 600,
                   }}
                 >
-                  {isCompressed ? (
-                    <>
-                      <strong style={{ color: COLORS.indigo }}>Summary: </strong>
-                      Fix Next.js Edge middleware redirect loop (preserve sameSite=lax JWT, bypass /api/auth)
-                    </>
-                  ) : (
-                    'User: My Next.js middleware keeps redirecting /dashboard back to /login...'
-                  )}
+                  {isCompressed
+                    ? 'Goal: Fix Next.js Edge middleware redirect loop (sameSite=lax, bypass /api/auth)'
+                    : 'User: My Next.js middleware keeps redirecting /dashboard back to /login...'}
                 </div>
 
-                {/* Secret Guard Row */}
                 <div
                   style={{
-                    padding: '16px 22px',
-                    borderRadius: 14,
+                    padding: '20px 24px',
+                    borderRadius: 16,
                     backgroundColor: isSecretRedacted
-                      ? COLORS.emeraldSoft
-                      : COLORS.roseSoft,
-                    border: `1.5px solid ${isSecretRedacted ? COLORS.emerald : COLORS.rose}`,
-                    color: COLORS.ink,
-                    fontWeight: 600,
+                      ? COLORS.emeraldGlow
+                      : COLORS.roseGlow,
+                    border: `2px solid ${isSecretRedacted ? COLORS.emeraldBright : COLORS.roseBright}`,
+                    fontWeight: 700,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
+                    gap: 14,
                   }}
                 >
                   <span>
                     {isSecretRedacted
-                      ? '🛡️ Secret Guard: API key automatically scrubbed'
-                      : '⚠️ Detected secret in chat: sk-ant-api03-x9K2mPq8...91z'}
+                      ? '🛡️ Secret Guard: Scrubbed'
+                      : '⚠️ sk-ant-api03-x9K2...91z'}
                   </span>
                   <span
                     style={{
                       fontFamily: FONT_MONO,
-                      fontSize: 17,
-                      fontWeight: 700,
-                      padding: '4px 12px',
-                      borderRadius: 8,
-                      backgroundColor: COLORS.white,
-                      border: `1px solid ${isSecretRedacted ? COLORS.emerald : COLORS.rose}44`,
-                      color: isSecretRedacted ? '#047857' : '#BE123C',
+                      fontSize: 20,
+                      fontWeight: 800,
+                      padding: '6px 14px',
+                      borderRadius: 10,
+                      backgroundColor: COLORS.bgObsidian,
+                      color: isSecretRedacted ? COLORS.emeraldBright : COLORS.roseBright,
                     }}
                   >
                     {isSecretRedacted ? '[REDACTED_API_KEY]' : 'EXPOSED'}
@@ -306,37 +320,37 @@ export const CapsuleScene: React.FC = () => {
                 {!isCompressed && (
                   <div
                     style={{
-                      padding: '16px 22px',
-                      borderRadius: 14,
-                      backgroundColor: '#FAFAFA',
-                      border: `1px solid ${COLORS.borderLight}`,
-                      color: COLORS.inkMuted,
+                      padding: '20px 24px',
+                      borderRadius: 16,
+                      backgroundColor: COLORS.bgElevated,
+                      border: `1px solid ${COLORS.borderDark}`,
+                      color: COLORS.textMuted,
                     }}
                   >
-                    + 39 follow-up messages, stack traces, and trial-and-error logs
+                    + 39 verbose logs &amp; follow-ups
                   </div>
                 )}
               </div>
 
               <div
                 style={{
-                  marginTop: 28,
+                  marginTop: 42,
                   display: 'flex',
                   justifyContent: 'flex-end',
                 }}
               >
                 <div
                   style={{
-                    padding: '15px 28px',
-                    borderRadius: 14,
+                    padding: '18px 34px',
+                    borderRadius: 16,
                     background: isCompressed
                       ? COLORS.emerald
                       : 'linear-gradient(135deg, #6366F1 0%, #4F46E5 100%)',
                     color: COLORS.white,
-                    fontSize: 20,
-                    fontWeight: 700,
-                    boxShadow: '0 12px 30px rgba(99,102,241,0.28)',
-                    transform: `scale(${frame >= 145 && frame <= 151 ? 0.96 : frame >= 135 && frame < 145 ? 1.03 : 1})`,
+                    fontSize: 24,
+                    fontWeight: 800,
+                    boxShadow: '0 14px 36px rgba(99,102,241,0.4)',
+                    transform: `scale(${frame >= 80 && frame <= 86 ? 0.96 : 1})`,
                   }}
                 >
                   {isCompressed
@@ -351,58 +365,54 @@ export const CapsuleScene: React.FC = () => {
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
-                height: 370,
+                height: 410,
               }}
             >
-              <div style={{ fontSize: 24, fontWeight: 700, color: COLORS.ink }}>
-                ChatGPT — Full context transferred in 1 click
+              <div style={{ fontSize: 30, fontWeight: 800 }}>
+                ChatGPT — Full Context Pasted
               </div>
 
               <div
                 style={{
-                  borderRadius: 18,
-                  backgroundColor: '#FAFAFA',
-                  border: `2px solid ${COLORS.emerald}`,
-                  padding: 28,
-                  fontSize: 21,
+                  borderRadius: 20,
+                  backgroundColor: COLORS.bgElevated,
+                  border: `2.5px solid ${COLORS.emeraldBright}`,
+                  padding: 30,
+                  fontSize: 25,
                   lineHeight: 1.55,
-                  color: COLORS.ink,
-                  transform: `translateY(${interpolate(capsuleDropIn, [0, 1], [26, 0])}px) scale(${interpolate(capsuleDropIn, [0, 1], [0.95, 1])})`,
+                  transform: `translateY(${interpolate(capsuleDropIn, [0, 1], [24, 0])}px)`,
                   opacity: capsuleDropIn,
                 }}
               >
                 <div
                   style={{
-                    color: '#047857',
-                    fontWeight: 700,
-                    marginBottom: 12,
-                    fontSize: 20,
+                    color: COLORS.emeraldBright,
+                    fontWeight: 800,
+                    marginBottom: 14,
                   }}
                 >
-                  ✓ AI Context Capsule (280 tokens · Secret Guard Verified)
+                  ✓ AI Context Capsule (280 tokens)
                 </div>
-                <div>• <strong>Goal:</strong> Fix Next.js Edge middleware redirect loop</div>
-                <div>• <strong>Decisions:</strong> Cookie sameSite=lax, bypass /api/auth/*</div>
+                <div>• <strong>Goal:</strong> Fix Edge middleware redirect loop</div>
+                <div>• <strong>Decisions:</strong> sameSite=lax, bypass /api/auth</div>
                 <div>• <strong>Secrets:</strong> [REDACTED_API_KEY]</div>
               </div>
 
               <div
                 style={{
-                  display: 'flex',
-                  justifyContent: 'flex-end',
-                  fontSize: 19,
-                  color: '#047857',
-                  fontWeight: 700,
+                  fontSize: 24,
+                  color: COLORS.emeraldBright,
+                  fontWeight: 800,
                 }}
               >
-                Zero re-explaining. Zero leaked keys.
+                1 click. Zero leaked keys.
               </div>
             </div>
           )}
         </div>
       </div>
 
-      <Cursor keyframes={CURSOR_PATH} fadeOutAt={322} />
+      <Cursor keyframes={CURSOR_PATH} fadeOutAt={184} />
     </AbsoluteFill>
   );
 };

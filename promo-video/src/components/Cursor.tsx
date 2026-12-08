@@ -110,9 +110,9 @@ export const Cursor: React.FC<CursorProps> = ({ keyframes, fadeOutAt }) => {
       >
         <path
           d="M5.5 3.2L19.2 12.1L12.6 13.7L15.4 19.6L13.1 20.7L10.3 14.8L5.5 18.6V3.2Z"
-          fill="#18181B"
-          stroke="#FFFFFF"
-          strokeWidth="1.6"
+          fill="#FFFFFF"
+          stroke="#05060B"
+          strokeWidth="1.8"
           strokeLinejoin="round"
         />
       </svg>
