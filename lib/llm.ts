@@ -1,15 +1,36 @@
 import type { LLMProvider, Settings } from './types';
 
+const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+const DEFAULT_OPENAI_MODEL = 'gpt-4o-mini';
+const DEFAULT_GROQ_MODEL = 'llama-3.3-70b-versatile';
+const DEFAULT_ANTHROPIC_MODEL = 'claude-haiku-4-5-20251001';
+
+export function formatProviderError(provider: string, status: number, body: string): Error {
+  if (status === 401 || status === 403) {
+    return new Error(`${provider} rejected the API key (${status}). Check or regenerate your key in Settings.`);
+  }
+  if (status === 404) {
+    return new Error(`${provider} model not found (404). Update the model ID in Settings.`);
+  }
+  if (status === 429) {
+    return new Error(`${provider} rate limit or quota exceeded (429). Wait a moment or switch engine.`);
+  }
+  if (status >= 500) {
+    return new Error(`${provider} service error (${status}). Please try again shortly.`);
+  }
+  return new Error(`${provider} API error ${status}: ${body.slice(0, 160)}`);
+}
+
 // ---------------- Google Gemini API ----------------
 export async function completeGemini(
   apiKey: string,
-  model = 'gemini-2.0-flash',
+  model = DEFAULT_GEMINI_MODEL,
   system: string,
   user: string,
   maxTokens = 1500,
 ): Promise<string> {
-  const targetModel = model || 'gemini-2.0-flash';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent`;
+  const targetModel = model || DEFAULT_GEMINI_MODEL;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(targetModel)}:generateContent`;
 
   const res = await fetch(url, {
     method: 'POST',
@@ -35,8 +56,8 @@ export async function completeGemini(
   });
 
   if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Gemini API error ${res.status}: ${body.slice(0, 160)}`);
+    const body = await res.text().catch(() => '');
+    throw formatProviderError('Gemini', res.status, body);
   }
 
   const data = await res.json();
@@ -48,12 +69,12 @@ export async function completeGemini(
 // ---------------- OpenAI API ----------------
 export async function completeOpenAI(
   apiKey: string,
-  model = 'gpt-4o-mini',
+  model = DEFAULT_OPENAI_MODEL,
   system: string,
   user: string,
   maxTokens = 1500,
 ): Promise<string> {
-  const targetModel = model || 'gpt-4o-mini';
+  const targetModel = model || DEFAULT_OPENAI_MODEL;
   const res = await fetch('https://api.openai.com/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -72,8 +93,8 @@ export async function completeOpenAI(
   });
 
   if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`OpenAI API error ${res.status}: ${body.slice(0, 160)}`);
+    const body = await res.text().catch(() => '');
+    throw formatProviderError('OpenAI', res.status, body);
   }
 
   const data = await res.json();
@@ -85,12 +106,12 @@ export async function completeOpenAI(
 // ---------------- Groq API (Ultra-Fast Inference) ----------------
 export async function completeGroq(
   apiKey: string,
-  model = 'llama-3.3-70b-versatile',
+  model = DEFAULT_GROQ_MODEL,
   system: string,
   user: string,
   maxTokens = 1500,
 ): Promise<string> {
-  const targetModel = model || 'llama-3.3-70b-versatile';
+  const targetModel = model || DEFAULT_GROQ_MODEL;
   const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -109,8 +130,8 @@ export async function completeGroq(
   });
 
   if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Groq API error ${res.status}: ${body.slice(0, 160)}`);
+    const body = await res.text().catch(() => '');
+    throw formatProviderError('Groq', res.status, body);
   }
 
   const data = await res.json();
@@ -122,12 +143,12 @@ export async function completeGroq(
 // ---------------- Anthropic API ----------------
 export async function completeAnthropic(
   apiKey: string,
-  model = 'claude-3-5-haiku-20241022',
+  model = DEFAULT_ANTHROPIC_MODEL,
   system: string,
   user: string,
   maxTokens = 1500,
 ): Promise<string> {
-  const targetModel = model || 'claude-3-5-haiku-20241022';
+  const targetModel = model || DEFAULT_ANTHROPIC_MODEL;
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -145,8 +166,8 @@ export async function completeAnthropic(
   });
 
   if (!res.ok) {
-    const body = await res.text();
-    throw new Error(`Anthropic API error ${res.status}: ${body.slice(0, 160)}`);
+    const body = await res.text().catch(() => '');
+    throw formatProviderError('Anthropic', res.status, body);
   }
 
   const data = await res.json();
@@ -167,22 +188,22 @@ export async function completeWithSettings(
   const provider = settings.llmProvider;
 
   if (provider === 'gemini' && settings.geminiKey) {
-    const text = await completeGemini(settings.geminiKey, settings.model || 'gemini-2.0-flash', system, user, maxTokens);
+    const text = await completeGemini(settings.geminiKey, settings.model || DEFAULT_GEMINI_MODEL, system, user, maxTokens);
     return { text, mode: 'ai', providerUsed: 'Gemini' };
   }
 
   if (provider === 'openai' && settings.openaiKey) {
-    const text = await completeOpenAI(settings.openaiKey, settings.model || 'gpt-4o-mini', system, user, maxTokens);
+    const text = await completeOpenAI(settings.openaiKey, settings.model || DEFAULT_OPENAI_MODEL, system, user, maxTokens);
     return { text, mode: 'ai', providerUsed: 'OpenAI' };
   }
 
   if (provider === 'groq' && settings.groqKey) {
-    const text = await completeGroq(settings.groqKey, settings.model || 'llama-3.3-70b-versatile', system, user, maxTokens);
+    const text = await completeGroq(settings.groqKey, settings.model || DEFAULT_GROQ_MODEL, system, user, maxTokens);
     return { text, mode: 'ai', providerUsed: 'Groq (Llama 3.3)' };
   }
 
   if (provider === 'anthropic' && settings.anthropicKey) {
-    const text = await completeAnthropic(settings.anthropicKey, settings.model || 'claude-3-5-haiku-20241022', system, user, maxTokens);
+    const text = await completeAnthropic(settings.anthropicKey, settings.model || DEFAULT_ANTHROPIC_MODEL, system, user, maxTokens);
     return { text, mode: 'ai', providerUsed: 'Anthropic' };
   }
 
@@ -198,19 +219,19 @@ export async function testKeyConnection(
   if (!key) return { ok: false, message: 'Please enter an API key.' };
   try {
     if (provider === 'gemini') {
-      const res = await completeGemini(key, model || 'gemini-2.0-flash', 'Respond with OK', 'Test connection', 20);
+      const res = await completeGemini(key, model || DEFAULT_GEMINI_MODEL, 'Respond with OK', 'Test connection', 20);
       return { ok: true, message: `Connected to Gemini (${res.slice(0, 20)})` };
     }
     if (provider === 'openai') {
-      const res = await completeOpenAI(key, model || 'gpt-4o-mini', 'Respond with OK', 'Test connection', 20);
+      const res = await completeOpenAI(key, model || DEFAULT_OPENAI_MODEL, 'Respond with OK', 'Test connection', 20);
       return { ok: true, message: `Connected to OpenAI (${res.slice(0, 20)})` };
     }
     if (provider === 'groq') {
-      const res = await completeGroq(key, model || 'llama-3.3-70b-versatile', 'Respond with OK', 'Test connection', 20);
+      const res = await completeGroq(key, model || DEFAULT_GROQ_MODEL, 'Respond with OK', 'Test connection', 20);
       return { ok: true, message: `Connected to Groq (${res.slice(0, 20)})` };
     }
     if (provider === 'anthropic') {
-      const res = await completeAnthropic(key, model || 'claude-3-5-haiku-20241022', 'Respond with OK', 'Test connection', 20);
+      const res = await completeAnthropic(key, model || DEFAULT_ANTHROPIC_MODEL, 'Respond with OK', 'Test connection', 20);
       return { ok: true, message: `Connected to Anthropic (${res.slice(0, 20)})` };
     }
   } catch (e: any) {

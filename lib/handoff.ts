@@ -40,24 +40,25 @@ const list = (items: string[], empty: string) =>
 // ---------------- Secret & Credential Sanitizer ----------------
 export function sanitizeSecrets(text: string): { cleanText: string; count: number } {
   let count = 0;
-  let cleanText = text;
+  // Cap pathological inputs to guarantee linear-time completion in the browser
+  let cleanText = text.length > 500_000 ? text.slice(0, 500_000) : text;
 
   const patterns: [RegExp, string][] = [
-    [/-----BEGIN [A-Z ]+ PRIVATE KEY-----[\s\S]*?-----END [A-Z ]+ PRIVATE KEY-----/g, '[REDACTED_PRIVATE_KEY]'],
-    [/sk-ant-[a-zA-Z0-9_-]{20,}/g, '[REDACTED_ANTHROPIC_KEY]'],
-    [/sk-(?:proj-)?[a-zA-Z0-9_-]{20,}/g, '[REDACTED_OPENAI_KEY]'],
-    [/gsk_[a-zA-Z0-9]{20,}/g, '[REDACTED_GROQ_KEY]'],
-    [/AIza[0-9A-Za-z-_]{35}/g, '[REDACTED_GOOGLE_KEY]'],
-    [/gh[pousr]_[a-zA-Z0-9]{36,}/g, '[REDACTED_GITHUB_TOKEN]'],
-    [/glpat-[a-zA-Z0-9_-]{20,}/g, '[REDACTED_GITLAB_TOKEN]'],
+    [/-----BEGIN [A-Z ]{1,32} PRIVATE KEY-----[\s\S]{1,16384}?-----END [A-Z ]{1,32} PRIVATE KEY-----/g, '[REDACTED_PRIVATE_KEY]'],
+    [/sk-ant-[a-zA-Z0-9_-]{20,256}/g, '[REDACTED_ANTHROPIC_KEY]'],
+    [/sk-(?:proj-)?[a-zA-Z0-9_-]{20,256}/g, '[REDACTED_OPENAI_KEY]'],
+    [/gsk_[a-zA-Z0-9]{20,256}/g, '[REDACTED_GROQ_KEY]'],
+    [/AIza[0-9A-Za-z-_]{35,64}/g, '[REDACTED_GOOGLE_KEY]'],
+    [/gh[pousr]_[a-zA-Z0-9]{36,256}/g, '[REDACTED_GITHUB_TOKEN]'],
+    [/glpat-[a-zA-Z0-9_-]{20,256}/g, '[REDACTED_GITLAB_TOKEN]'],
     [/AKIA[0-9A-Z]{16}/g, '[REDACTED_AWS_KEY]'],
     [/xox[baprs]-[0-9a-zA-Z]{10,48}/g, '[REDACTED_SLACK_TOKEN]'],
-    [/(?:sk|rk)_(?:live|test)_[0-9a-zA-Z]{24,}/g, '[REDACTED_STRIPE_KEY]'],
-    [/ey[A-Za-z0-9-_=]+\.[A-Za-z0-9-_=]+\.?[A-Za-z0-9-_.+/=]*/g, '[REDACTED_JWT]'],
-    [/Bearer\s+[a-zA-Z0-9_.-]{24,}/gi, 'Bearer [REDACTED_TOKEN]'],
-    [/(postgres(?:ql)?|mysql|mongodb(?:\+srv)?):\/\/([^:\s]+):([^@\s]+)@/gi, '$1://$2:[REDACTED_PASSWORD]@'],
-    [/(?<=(?:[A-Z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD)|password|passwd|secret|api_key|access_token|private_key)\s*[:=]\s*['"]?)(?!\[REDACTED_)[^\s'"]{6,}(?=['"]?)/gi, '[REDACTED_SECRET]'],
-    [/[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+/g, '[REDACTED_EMAIL]'],
+    [/(?:sk|rk)_(?:live|test)_[0-9a-zA-Z]{24,128}/g, '[REDACTED_STRIPE_KEY]'],
+    [/ey[A-Za-z0-9_-]{10,512}\.[A-Za-z0-9_-]{10,512}(?:\.[A-Za-z0-9_.+/=-]{0,512})?/g, '[REDACTED_JWT]'],
+    [/Bearer\s+[a-zA-Z0-9_.-]{24,512}/gi, 'Bearer [REDACTED_TOKEN]'],
+    [/(postgres(?:ql)?|mysql|mongodb(?:\+srv)?):\/\/([^:\s]{1,128}):([^@\s]{1,256})@/gi, '$1://$2:[REDACTED_PASSWORD]@'],
+    [/(?<=(?:[A-Z0-9_]*(?:KEY|SECRET|TOKEN|PASSWORD|PASSWD)|password|passwd|secret|api_key|access_token|private_key)\s*[:=]\s*['"]?)(?!\[REDACTED_)[^\s'"]{6,256}(?=['"]?)/gi, '[REDACTED_SECRET]'],
+    [/[a-zA-Z0-9_.+-]{1,64}@[a-zA-Z0-9-]{1,63}(?:\.[a-zA-Z0-9-]{1,63})+/g, '[REDACTED_EMAIL]'],
   ];
 
   for (const [re, rep] of patterns) {

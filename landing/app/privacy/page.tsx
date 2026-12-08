@@ -85,9 +85,9 @@ export default function PrivacyPage() {
               </div>
 
               <div className="p-3.5 rounded-xl bg-white border border-stone-200 text-xs space-y-1">
-                <strong className="text-zinc-900 block font-semibold">C. Anonymous Diagnostics (Strictly Opt-In)</strong>
+                <strong className="text-zinc-900 block font-semibold">C. Diagnostics &amp; Crash Reporting (Disabled)</strong>
                 <p className="text-zinc-600">
-                  To understand aggregate feature adoption and fix browser runtime errors, the extension supports anonymous event counts (via PostHog) and crash traces (via Sentry). This is strictly gated behind the <em>&quot;Share anonymous usage diagnostics (never chats)&quot;</em> toggle in Settings. If turned off, zero diagnostic network requests are made. No chat text, prompts, or user identities are ever collected.
+                  External analytics and crash reporting SDKs are not bundled or active in the extension. Zero diagnostic network requests are made from your browser.
                 </p>
               </div>
 

@@ -9,10 +9,10 @@ import type { Handoff, LLMProvider } from '@/lib/types';
 
 const LLM_OPTIONS: { id: LLMProvider; name: string; tag: string; defaultModel: string }[] = [
   { id: 'local', name: 'Local Heuristics', tag: '₹0 / Zero Key', defaultModel: '' },
-  { id: 'gemini', name: 'Google Gemini', tag: 'Free Tier', defaultModel: 'gemini-2.0-flash' },
+  { id: 'gemini', name: 'Google Gemini', tag: 'Free Tier', defaultModel: 'gemini-2.5-flash' },
   { id: 'groq', name: 'Groq (Llama 3.3 70B)', tag: 'Ultra-Fast', defaultModel: 'llama-3.3-70b-versatile' },
   { id: 'openai', name: 'OpenAI (GPT-4o mini)', tag: 'BYOK', defaultModel: 'gpt-4o-mini' },
-  { id: 'anthropic', name: 'Anthropic (Claude 3.5)', tag: 'BYOK', defaultModel: 'claude-3-5-haiku-20241022' },
+  { id: 'anthropic', name: 'Anthropic (Claude 4.5)', tag: 'BYOK', defaultModel: 'claude-haiku-4-5-20251001' },
 ];
 
 export default function Settings() {

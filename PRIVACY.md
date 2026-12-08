@@ -28,8 +28,8 @@ Under Chrome's Manifest V3 standard, AI Context Companion requests only the mini
 | `storage` | Stores your saved Context Capsules, turn metrics, user-configured rate limit thresholds, and local preferences securely inside your browser profile (`chrome.storage.local`). |
 | `clipboardWrite` | Enables 1-click copying of sanitized Context Capsules to your system clipboard upon explicit user action. |
 | `alarms` | Schedules lightweight background badge updates and rolling quota window resets without running resource-heavy continuous background scripts. |
-| `cookies` | Used exclusively by the background service worker to read session identifier cookies on `claude.ai` (such as active organization tokens) to fetch your remaining 5-hour quota directly from Claude's official endpoint without requiring extension login. |
-| `host_permissions` | Restricted strictly to supported AI chat web applications (`chatgpt.com`, `claude.ai`, `gemini.google.com`, `chat.deepseek.com`, `perplexity.ai`, `grok.com`, `copilot.microsoft.com`), direct BYOK API endpoints (`api.anthropic.com`, `api.openai.com`, `api.groq.com`, `generativelanguage.googleapis.com`), optional cloud sync infrastructure (`*.supabase.co`), and opt-in diagnostic reporting (`us.i.posthog.com`). |
+| `scripting` *(optional)* | Requested at runtime only when you opt in to the Claude Free-plan reply stream reader. |
+| `host_permissions` | Restricted strictly to supported AI chat web applications (`chatgpt.com`, `claude.ai`, `gemini.google.com`, `chat.deepseek.com`, `perplexity.ai`, `grok.com`, `copilot.microsoft.com`) and direct BYOK API endpoints (`api.anthropic.com`, `api.openai.com`, `api.groq.com`, `generativelanguage.googleapis.com`). Optional cloud sync (`*.supabase.co`) is requested via `optional_host_permissions` only if enabled. |
 
 ---
 
@@ -48,10 +48,8 @@ If you voluntarily authenticate with a Supabase account to sync your capsules ac
 - Your capsules are stored in a dedicated PostgreSQL database hosted by Supabase (encrypted at rest by cloud infrastructure).
 - Access is strictly governed by Row Level Security (RLS) policies where only your authenticated user ID (`auth.uid() = user_id`) can read, write, or modify your capsules.
 
-### C. Anonymous Usage Diagnostics & Crash Reporting (Opt-In)
-- **PostHog & Sentry:** To diagnose browser incompatibilities and understand aggregate feature adoption (e.g., pill clicks vs. keyboard shortcuts), anonymous, content-free event counts (via PostHog) and crash traces (via Sentry) are supported.
-- **Strict Opt-In Control:** Diagnostics are gated behind the *"Share anonymous usage diagnostics (never chats)"* setting. If this toggle is disabled, monitoring is completely halted and zero diagnostic network requests are made.
-- **Zero Content Policy:** Chat prompts, message contents, conversation transcripts, and user emails are never attached to diagnostic events.
+### C. Diagnostics & Crash Reporting (Disabled)
+- **Zero External Telemetry:** External analytics and crash reporting SDKs (PostHog and Sentry) are not bundled or active in the extension. Zero diagnostic network requests are made.
 
 ### D. Landing Website & Payment Processing
 - **Razorpay:** For users purchasing optional paid tier passes on our marketing site, payment processing is handled entirely by Razorpay. We do not store credit card numbers, CVVs, or banking credentials on our servers.

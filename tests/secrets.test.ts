@@ -76,4 +76,13 @@ describe('Secret Sanitizer', () => {
     expect(cleanText).not.toContain('super_secret_pw_99');
     expect(cleanText).not.toContain('abc123xyz789secret');
   });
+
+  it('handles large adversarial non-matching strings in linear time without ReDoS', () => {
+    const adversarial = 'ey' + 'A'.repeat(20000) + '!' + 'key=' + 'x'.repeat(20000);
+    const t0 = performance.now();
+    const { cleanText } = sanitizeSecrets(adversarial);
+    const elapsedMs = performance.now() - t0;
+    expect(cleanText.length).toBeGreaterThan(0);
+    expect(elapsedMs).toBeLessThan(250);
+  });
 });
