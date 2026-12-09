@@ -23,6 +23,8 @@ export interface Settings {
   claudeEndpointOptIn?: boolean;
   claudeStreamOptIn?: boolean;
   improvePreset: ImprovePreset;
+  codingBudgets?: Partial<Record<ProviderId, number>>;
+  attachMdExperimental?: boolean;
 }
 
 export interface UsageEvent { t: number; provider: ProviderId; model: string | null; session: string }

@@ -13,12 +13,15 @@ import {
 } from '@/lib/scrapers';
 import { getSettings, pendingItem, settingsItem } from '@/lib/storage';
 import { extractHandoffSections, renderCapsule } from '@/lib/handoff';
+import { extractCodeArtifacts, extractClaudeTurnStatus, isProviderStreaming } from '@/lib/coding/extractor';
+import { CHECKPOINT_PROMPT } from '@/lib/coding/checkpoint';
+import { attachMarkdownOrPaste } from '@/lib/coding/attach';
 import { countTokens } from '@/lib/tokens';
 import { pickClaudeOrg } from '@/lib/claude-org';
 import { parseUsage, redactSchema } from '@/lib/usage-engine';
 import type { Conversation, LimitWarning, ProviderId } from '@/lib/types';
 
-function toast(text: string, onUndo?: () => void) {
+function toast(text: string, onUndo?: () => void, actionLabel = 'Undo') {
   const host = document.createElement('div');
   host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;right:20px;bottom:20px';
   const root = host.attachShadow({ mode: 'closed' });
@@ -34,7 +37,7 @@ function toast(text: string, onUndo?: () => void) {
   if (onUndo) {
     const btn = document.createElement('button');
     btn.className = 'u';
-    btn.textContent = 'Undo';
+    btn.textContent = actionLabel;
     btn.addEventListener('click', () => {
       onUndo();
       host.remove();
@@ -274,6 +277,9 @@ function mountFloatingPill(provider: ProviderId) {
       <button class="btn" id="copy-capsule">
         <span>📋 Copy Context Capsule</span>
       </button>
+      <button class="btn" id="insert-checkpoint">
+        <span>🏁 Insert Code Checkpoint</span>
+      </button>
       <div class="menu-header">
         <span>Transfer To</span>
       </div>
@@ -289,6 +295,7 @@ function mountFloatingPill(provider: ProviderId) {
   const closeBtn = root.getElementById('close-menu')!;
   const improveBtn = root.getElementById('improve-inline')!;
   const copyBtn = root.getElementById('copy-capsule')!;
+  const checkpointBtn = root.getElementById('insert-checkpoint')!;
   const targetContainer = root.getElementById('target-container')!;
 
   pill.addEventListener('click', () => menu.classList.toggle('open'));
@@ -317,6 +324,22 @@ function mountFloatingPill(provider: ProviderId) {
     const sections = extractHandoffSections(conv);
     return renderCapsule(sections).text;
   };
+
+  checkpointBtn.addEventListener('click', () => {
+    menu.classList.remove('open');
+    if (isProviderStreaming(provider)) {
+      toast('Wait for the current reply to finish streaming before inserting checkpoint.');
+      return;
+    }
+    const el = findInput();
+    if (!el) return;
+    const prev = getInputText(el);
+    setInputText(el, CHECKPOINT_PROMPT);
+    toast('Checkpoint prompt inserted. Press Enter to send.', () => {
+      const currentEl = findInput();
+      if (currentEl) setInputText(currentEl, prev);
+    });
+  });
 
   copyBtn.addEventListener('click', async () => {
     const text = getHandoffText();
@@ -460,6 +483,28 @@ export default defineContentScript({
       if (n > prev) {
         notifySent();
       }
+
+      // Coding-aware snapshot: run ONLY after streaming completes; store via background IndexedDB
+      if (!isProviderStreaming(provider)) {
+        const { artifacts, health } = extractCodeArtifacts(provider);
+        if (artifacts.length > 0 || !health.ok) {
+          const chatId = `${provider}:${key}`;
+          browser.runtime
+            .sendMessage({
+              type: 'SAVE_CODING_SNAPSHOT',
+              snapshot: {
+                chatId,
+                provider,
+                title: document.title.replace(/\s*[-|–].*$/, '') || 'Untitled',
+                artifacts,
+                health,
+                messageCount: n,
+                updatedAt: Date.now(),
+              },
+            })
+            .catch(() => {});
+        }
+      }
     };
     const schedule = () => {
       clearTimeout(timer);
@@ -591,6 +636,87 @@ export default defineContentScript({
           sendResponse({ limitWarning, userMessages });
         });
         return true;
+      }
+
+      if (msg?.type === 'GET_CODING_STATE') {
+        if (isProviderStreaming(provider)) {
+          sendResponse({ ok: false, streaming: true });
+          return false;
+        }
+        const { messages, structured } = scrapeMessages(provider);
+        const { artifacts, health } = extractCodeArtifacts(provider);
+        const uiTasks = provider === 'claude' ? extractClaudeTurnStatus() : [];
+        const chatId = `${provider}:${location.pathname}`;
+        sendResponse({
+          ok: true,
+          chatId,
+          provider,
+          title: document.title.replace(/\s*[-|–].*$/, '') || 'Untitled',
+          url: location.href,
+          model: detectModel(provider),
+          messages,
+          structured,
+          artifacts,
+          uiTasks,
+          health,
+        });
+        return false;
+      }
+
+      if (msg?.type === 'ATTACH_CODING_MD' && typeof msg?.text === 'string') {
+        if (isProviderStreaming(provider)) {
+          sendResponse({ ok: false, error: 'Reply is still streaming.' });
+          return false;
+        }
+        attachMarkdownOrPaste(msg.text, 'handoff-context.md')
+          .then((res) => sendResponse(res))
+          .catch(() => sendResponse({ ok: false, mode: 'failed' }));
+        return true;
+      }
+
+      if (msg?.type === 'OFFER_CHECKPOINT_TOAST') {
+        if (!isProviderStreaming(provider)) {
+          const { artifacts } = extractCodeArtifacts(provider);
+          const hasZipCard = !!document.querySelector('[data-testid="file-card-block"]');
+          if (artifacts.length > 0 || hasZipCard) {
+            toast(
+              'Usage near limit — insert Coding Checkpoint?',
+              () => {
+                const el = findInput();
+                if (!el) return;
+                const prev = getInputText(el);
+                setInputText(el, CHECKPOINT_PROMPT);
+                toast('Checkpoint inserted. Press Enter to send.', () => {
+                  const cur = findInput();
+                  if (cur) setInputText(cur, prev);
+                });
+              },
+              'Insert',
+            );
+          }
+        }
+        sendResponse({ ok: true });
+        return false;
+      }
+
+      if (msg?.type === 'INSERT_CHECKPOINT') {
+        if (isProviderStreaming(provider)) {
+          sendResponse({ ok: false, error: 'Reply is still streaming — wait for completion.' });
+          return false;
+        }
+        const el = findInput();
+        if (!el) {
+          sendResponse({ ok: false, error: 'Chat input not found.' });
+          return false;
+        }
+        const prev = getInputText(el);
+        setInputText(el, CHECKPOINT_PROMPT);
+        toast('Checkpoint prompt inserted. Press Enter to send.', () => {
+          const currentEl = findInput();
+          if (currentEl) setInputText(currentEl, prev);
+        });
+        sendResponse({ ok: true });
+        return false;
       }
 
       if (msg?.type === 'GET_CONVERSATION') {

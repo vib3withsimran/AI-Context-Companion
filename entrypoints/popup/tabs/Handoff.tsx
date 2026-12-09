@@ -8,13 +8,8 @@ import { PROVIDERS, PROVIDER_IDS } from '@/lib/providers';
 import { formatTokenCount, estimateConversationTokens } from '@/lib/tokens';
 import { browser } from '#imports';
 import { track } from '@/lib/analytics';
-import {
-  DEFAULT_CAPSULE_OPTIONS,
-  type CapsuleOptions,
-  type Conversation,
-  type Handoff as H,
-  type ProviderId,
-} from '@/lib/types';
+import { DEFAULT_CAPSULE_OPTIONS, type CapsuleOptions, type Conversation, type Handoff as H, type ProviderId } from '@/lib/types';
+import CodeHandoff from './CodeHandoff';
 
 export default function Handoff({ onOpenSettings }: { onOpenSettings?: () => void }) {
   const [text, setText] = useState('');
@@ -29,6 +24,7 @@ export default function Handoff({ onOpenSettings }: { onOpenSettings?: () => voi
   const [history, setHistory] = useItem<H[]>(handoffsItem, []);
   const [hintDismissed, setHintDismissed] = useItem<boolean>(accountHintDismissedItem, false);
   const [signedIn, setSignedIn] = useState(true);
+  const [mode, setMode] = useState<'chat' | 'code'>('chat');
 
   useEffect(() => {
     if (!supabase) return;
@@ -115,9 +111,34 @@ export default function Handoff({ onOpenSettings }: { onOpenSettings?: () => voi
 
   return (
     <div className="flex flex-col gap-3">
-      <Btn variant="primary" onClick={capture} disabled={busy}>
-        {busy ? 'Reading chat…' : 'Capture this chat'}
-      </Btn>
+      <div className="flex rounded-xl border border-white/10 bg-white/5 p-0.5 text-[11px]">
+        <button
+          type="button"
+          onClick={() => setMode('chat')}
+          className={`flex-1 rounded-lg py-1 font-medium transition ${
+            mode === 'chat' ? 'bg-indigo-500 text-white' : 'text-white/60 hover:text-white'
+          }`}
+        >
+          Chat Handoff
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode('code')}
+          className={`flex-1 rounded-lg py-1 font-medium transition ${
+            mode === 'code' ? 'bg-indigo-500 text-white' : 'text-white/60 hover:text-white'
+          }`}
+        >
+          Code Handoff
+        </button>
+      </div>
+
+      {mode === 'code' ? (
+        <CodeHandoff />
+      ) : (
+        <>
+          <Btn variant="primary" onClick={capture} disabled={busy}>
+            {busy ? 'Reading chat…' : 'Capture this chat'}
+          </Btn>
       {err && <Muted className="text-rose-300">{err}</Muted>}
 
       {conv?.limitWarning?.detected && (
@@ -283,6 +304,8 @@ export default function Handoff({ onOpenSettings }: { onOpenSettings?: () => voi
         </kbd>
         <span>(or Cmd+Shift+H) to capture anytime</span>
       </div>
+        </>
+      )}
     </div>
   );
 }

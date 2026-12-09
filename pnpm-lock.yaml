@@ -11,6 +11,9 @@ importers:
       '@supabase/supabase-js':
         specifier: ^2.46.0
         version: 2.119.2
+      fflate:
+        specifier: ^0.8.4
+        version: 0.8.4
       react:
         specifier: ^18.3.1
         version: 18.3.1
@@ -1009,6 +1012,9 @@ packages:
     peerDependenciesMeta:
       picomatch:
         optional: true
+
+  fflate@0.8.4:
+    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
 
   filesize@11.0.35:
     resolution: {integrity: sha512-nYIrQN/m4a0VYYoUeENvFf8mCDaB9PNbKETinw4DRdBcX5yB2nY3YtFz9iMfg/YDQWyYPOn/THVtsqLN/IH0Ag==}
@@ -3053,6 +3059,8 @@ snapshots:
   fdir@6.5.0(picomatch@4.0.7):
     optionalDependencies:
       picomatch: 4.0.7
+
+  fflate@0.8.4: {}
 
   filesize@11.0.35: {}
 

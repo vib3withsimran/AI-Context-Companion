@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.3.0] - 2026-12-08
+
+### Added
+- **Coding-Aware Handoff (Phases A–D)**: Code block extraction across providers, file versioning (`created | modified | unchanged`, 1-line change summaries), `<<<HANDOFF_STATUS>>>` checkpoint prompt + stale detection, Claude `TurnStatus` UI task reader, local `.zip` parsing (`fflate`, capped & secret-scrubbed), provider-keyed approximate token budgets (`Lean` / `Full`), dynamic Markdown fences, `<handoff_data untrusted="true">` framing, extension-origin IndexedDB 7-day snapshots, selector-health diagnostics, and experimental `.md` attachment.
+
+### Changed
+- **Usage Radar Defaults & Reset UX**: Auto-enabled Claude usage sync and reply stream reader by default (`scripting` moved to required permissions), switched icon badge to show only the 5-hour session limit, and replaced stale/unavailable placeholders with clean `0%` resets.
+- **Security & BYOK Hardening**: Updated default BYOK models (`gemini-2.5-flash`, `claude-haiku-4-5-20251001`), added friendly `401/404/429` error messages, enforced `sender.id` validation on runtime messages, hardened `sanitizeSecrets` against ReDoS, and fixed macOS `Alt+I` via `e.code === 'KeyI'`.
+
+---
+
 ## [1.0.1] - 2026-11-24
 
 ### Added

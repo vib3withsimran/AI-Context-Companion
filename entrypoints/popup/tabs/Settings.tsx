@@ -488,6 +488,46 @@ export default function Settings() {
         )}
       </div>
 
+      {/* Coding Handoff Overrides (Phase C/D) */}
+      <Card className="flex flex-col gap-2">
+        <div className="flex items-center justify-between">
+          <span className="text-[13px] font-medium">Coding Handoff</span>
+          <span className="text-[10px] text-white/50">Approx. Budgets</span>
+        </div>
+
+        <label className="flex items-center justify-between gap-2 text-[11px] text-white/80 cursor-pointer">
+          <span>Experimental: Attach as .md file</span>
+          <input
+            type="checkbox"
+            checked={!!s.attachMdExperimental}
+            onChange={(e) => setS({ ...s, attachMdExperimental: e.target.checked })}
+          />
+        </label>
+
+        <div className="grid grid-cols-2 gap-1.5 pt-1">
+          {(['claude', 'chatgpt', 'gemini', 'deepseek'] as const).map((pid) => (
+            <label key={pid} className="flex items-center justify-between gap-1 rounded-lg bg-white/5 px-2 py-1 text-[10.5px] text-white/75">
+              <span className="capitalize">{pid}</span>
+              <input
+                type="number"
+                min={1000}
+                step={1000}
+                placeholder="Auto"
+                value={s.codingBudgets?.[pid] ?? ''}
+                onChange={(e) => {
+                  const raw = e.target.value ? Number(e.target.value) : undefined;
+                  const next = { ...(s.codingBudgets ?? {}) };
+                  if (raw && Number.isFinite(raw) && raw >= 1000) next[pid] = raw;
+                  else delete next[pid];
+                  setS({ ...s, codingBudgets: next });
+                }}
+                className="w-16 rounded bg-black/30 px-1.5 py-0.5 text-right text-[10.5px] text-white border border-white/10"
+              />
+            </label>
+          ))}
+        </div>
+      </Card>
+
       {/* Official Legal & Privacy Links */}
       <div className="flex items-center justify-center gap-3 pt-1 pb-1 text-[11px] text-white/40">
         <a
