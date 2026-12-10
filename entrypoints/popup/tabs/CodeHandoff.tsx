@@ -7,6 +7,7 @@ import { countTokens } from '@/lib/tokens';
 import { browser } from '#imports';
 import { defaultDensityForTarget } from '@/lib/coding/budget';
 import { renderCodingCapsule } from '@/lib/coding/capsule';
+import { isExperimentalCodingSource } from '@/lib/coding/extractor';
 import { readProgressState } from '@/lib/coding/statusReader';
 import { mergeArtifacts, renameArtifact, versionArtifacts } from '@/lib/coding/versioning';
 import { parseZipBuffer } from '@/lib/coding/zipReader';
@@ -230,6 +231,9 @@ export default function CodeHandoff() {
         <Btn onClick={insertCheckpoint} title="Insert <<<HANDOFF_STATUS>>> checkpoint prompt">
           🏁 Checkpoint
         </Btn>
+        <Btn onClick={clearSnapshot} title="Clear saved coding snapshot for this chat">
+          Clear
+        </Btn>
       </div>
 
       <label
@@ -264,6 +268,11 @@ export default function CodeHandoff() {
             {health.ok
               ? `Selectors healthy (${health.matchedCodeBlocks} blocks)`
               : `Selectors degraded: ${health.broken.join(', ')}`}
+            {isExperimentalCodingSource(sourceProvider) && (
+              <span className="ml-1.5 rounded bg-amber-500/20 px-1 py-0.5 text-[9.5px] text-amber-200">
+                Experimental source capture
+              </span>
+            )}
           </span>
           <button
             type="button"
@@ -406,10 +415,9 @@ export default function CodeHandoff() {
                   else setFlash('Could not attach or paste');
                 }}
               >
-                📎 Attach .md
+                📎 Attach .md (Exp.)
               </Btn>
             )}
-            <Btn onClick={clearSnapshot}>Clear</Btn>
           </div>
         </Card>
       )}
