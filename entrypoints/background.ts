@@ -20,6 +20,15 @@ import { PROVIDER_IDS, PROVIDERS } from '@/lib/providers';
 import { usageFor } from '@/lib/usage';
 import { improvePrompt } from '@/lib/improve';
 import {
+  clearCodingSnapshot,
+  codingCheckpointOfferedItem,
+  getCodingSnapshot,
+  pruneExpiredCodingSnapshots,
+  saveCodingSnapshot,
+} from '@/lib/coding/storage';
+import { versionArtifacts } from '@/lib/coding/versioning';
+import type { CodingSnapshot } from '@/lib/coding/types';
+import {
   computeBucketView,
   getOrCreateAccount,
   ingestReadings,
@@ -421,6 +430,22 @@ async function checkClaudeThresholdAlerts(tabId: number | undefined, threshold: 
       'claude',
     );
   }
+
+  // Phase D: non-intrusive once-per-chat Coding Checkpoint offer when crossing threshold
+  if (tabId) {
+    try {
+      const tab = await browser.tabs.get(tabId);
+      const url = tab?.url ? new URL(tab.url) : null;
+      if (url && url.hostname === 'claude.ai') {
+        const chatId = `claude:${url.pathname}`;
+        const offered = await codingCheckpointOfferedItem.getValue();
+        if (!offered[chatId]) {
+          await codingCheckpointOfferedItem.setValue({ ...offered, [chatId]: now });
+          await browser.tabs.sendMessage(tabId, { type: 'OFFER_CHECKPOINT_TOAST' }).catch(() => {});
+        }
+      }
+    } catch { /* ignore */ }
+  }
 }
 
 async function checkUsageResets(preferredTabId?: number) {
@@ -802,6 +827,53 @@ export default defineBackground(() => {
         return true;
       }
     }
+    if (msg?.type === 'SAVE_CODING_SNAPSHOT' && msg?.snapshot && typeof msg.snapshot.chatId === 'string') {
+      const incoming = msg.snapshot as CodingSnapshot;
+      getCodingSnapshot(incoming.chatId)
+        .then(async (existing) => {
+          const mergedArtifacts = existing
+            ? versionArtifacts(existing.artifacts, incoming.artifacts)
+            : incoming.artifacts;
+          const nextSnap: CodingSnapshot = {
+            ...incoming,
+            artifacts: mergedArtifacts,
+            updatedAt: Date.now(),
+          };
+          await saveCodingSnapshot(nextSnap);
+          return { ok: true, snapshot: nextSnap };
+        })
+        .then((res) => sendResponse(res))
+        .catch(() => sendResponse({ ok: false }));
+      return true;
+    }
+
+    if (msg?.type === 'GET_CODING_SNAPSHOT' && typeof msg?.chatId === 'string') {
+      getCodingSnapshot(msg.chatId)
+        .then((snapshot) => sendResponse({ ok: true, snapshot }))
+        .catch(() => sendResponse({ ok: false, snapshot: null }));
+      return true;
+    }
+
+    if (msg?.type === 'CLEAR_CODING_SNAPSHOT' && typeof msg?.chatId === 'string') {
+      clearCodingSnapshot(msg.chatId)
+        .then(() => sendResponse({ ok: true }))
+        .catch(() => sendResponse({ ok: false }));
+      return true;
+    }
+
+    if (msg?.type === 'SHOULD_OFFER_CHECKPOINT' && typeof msg?.chatId === 'string') {
+      codingCheckpointOfferedItem
+        .getValue()
+        .then(async (offered) => {
+          if (offered[msg.chatId]) return { offer: false };
+          await codingCheckpointOfferedItem.setValue({ ...offered, [msg.chatId]: Date.now() });
+          return { offer: true };
+        })
+        .then((res) => sendResponse(res))
+        .catch(() => sendResponse({ offer: false }));
+      return true;
+    }
+
     if (msg?.type === 'IMPROVE_INLINE' && typeof msg?.text === 'string') {
       getSettings()
         .then((s) => improvePrompt(msg.text, s, { targetProvider: msg.provider as ProviderId | undefined }))
@@ -872,5 +944,6 @@ export default defineBackground(() => {
     }
     await checkUsageResets();
     await updateBadge();
+    await pruneExpiredCodingSnapshots().catch(() => {});
   });
 });

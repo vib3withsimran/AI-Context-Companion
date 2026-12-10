@@ -1,7 +1,7 @@
 # Privacy Policy for AI Context Companion
 
-**Last updated:** November 24, 2026  
-**Effective date:** November 24, 2026
+**Last updated:** December 10, 2026  
+**Effective date:** December 10, 2026
 
 AI Context Companion ("we", "our", or "the extension") is an independent productivity extension and web platform dedicated to user privacy and control over personal workflows. This Privacy Policy outlines our local-first data architecture, requested browser permissions, data processing practices, and third-party interactions in strict accordance with the Google Chrome Web Store Developer Program Policies.
 
@@ -12,7 +12,7 @@ AI Context Companion ("we", "our", or "the extension") is an independent product
 AI Context Companion operates fundamentally as a **local-first browser extension**:
 
 - **No Remote Telemetry of Conversations:** Your prompts, chat conversations, generated summaries, code snippets, and mental model handoffs remain strictly within your local browser storage (`chrome.storage.local`). They are never recorded, harvested, or transmitted to our servers or third-party advertising brokers.
-- **Client-Side Secret Sanitization:** Before any Context Capsule is saved, copied, transferred, or processed by an AI model, a local regex sanitization engine redacts sensitive credentials client-side. This engine scrubs API keys (Google Gemini `AIza…`, OpenAI `sk-…`, Anthropic `sk-ant-…`, Groq `gsk_…`), version control tokens (GitHub `ghp_…`, GitLab `glpat-…`), communication tokens (Slack `xox…`), payment tokens (Stripe `sk_live_…`), AWS keys, JWTs, database connection strings, and private SSH/cryptographic keys.
+- **Client-Side Secret Sanitization (Best-Effort):** Before any Context Capsule or Coding Handoff is saved, copied, transferred, or processed by an AI model, a local best-effort regex sanitization engine redacts sensitive credentials client-side (using typed markers like `[REDACTED:api_key]` in Coding Handoff). Rolling coding snapshots are stored locally in extension-origin IndexedDB with a 7-day automatic TTL.
 - **Pre-Call AI Scrubbing:** When Bring-Your-Own-Key (BYOK) AI summarization is invoked, the raw conversation transcript is sanitized on your device *before* being transmitted to the selected model provider, with a second sanitization pass applied to the generated output.
 - **No Mandatory Account:** You can use all core capabilities (in-chat floating handoff pill, context extraction, cross-model transfer, turn tracking radar) completely offline without creating an account or logging in.
 
@@ -29,7 +29,7 @@ Under Chrome's Manifest V3 standard, AI Context Companion requests only the mini
 | `clipboardWrite` | Enables 1-click copying of sanitized Context Capsules to your system clipboard upon explicit user action. |
 | `alarms` | Schedules lightweight background badge updates and rolling quota window resets without running resource-heavy continuous background scripts. |
 | `scripting` *(optional)* | Requested at runtime only when you opt in to the Claude Free-plan reply stream reader. |
-| `host_permissions` | Restricted strictly to supported AI chat web applications (`chatgpt.com`, `claude.ai`, `gemini.google.com`, `chat.deepseek.com`, `perplexity.ai`, `grok.com`, `copilot.microsoft.com`) and direct BYOK API endpoints (`api.anthropic.com`, `api.openai.com`, `api.groq.com`, `generativelanguage.googleapis.com`). Optional cloud sync (`*.supabase.co`) is requested via `optional_host_permissions` only if enabled. |
+| `host_permissions` | Restricted strictly to supported AI chat web applications (`chatgpt.com`, `claude.ai`, `gemini.google.com`, `chat.deepseek.com`) and direct BYOK API endpoints (`api.anthropic.com`, `api.openai.com`, `api.groq.com`, `generativelanguage.googleapis.com`). |
 
 ---
 
@@ -43,16 +43,14 @@ If you optionally enter your own API key for Google Gemini, OpenAI, Anthropic, o
 - Requests are dispatched directly from your browser to the respective provider's official API endpoint over encrypted HTTPS.
 - Sensitive credentials are redacted from your prompt *before* network transmission.
 
-### B. Optional Cloud Backup & Sync (Supabase)
-If you voluntarily authenticate with a Supabase account to sync your capsules across devices:
-- Your capsules are stored in a dedicated PostgreSQL database hosted by Supabase (encrypted at rest by cloud infrastructure).
-- Access is strictly governed by Row Level Security (RLS) policies where only your authenticated user ID (`auth.uid() = user_id`) can read, write, or modify your capsules.
+### B. Voluntary Support Links (External)
+AI Context Companion is 100% free and open source (MIT). Links to voluntary creator support pages (such as Buy Me a Coffee, Ko-fi, GitHub Sponsors, or UPI) open externally in a new tab. The extension never tracks support clicks, never processes payments, and never collects personal data through these links.
 
 ### C. Diagnostics & Crash Reporting (Disabled)
 - **Zero External Telemetry:** External analytics and crash reporting SDKs (PostHog and Sentry) are not bundled or active in the extension. Zero diagnostic network requests are made.
 
-### D. Landing Website & Payment Processing
-- **Razorpay:** For users purchasing optional paid tier passes on our marketing site, payment processing is handled entirely by Razorpay. We do not store credit card numbers, CVVs, or banking credentials on our servers.
+### D. Landing Website
+- **Uninstall Feedback (Optional):** If you submit optional uninstall feedback on our website (`/api/uninstall-feedback`), only the selected reason and optional comment you submit are stored in our feedback database.
 - **Web3Forms:** Inquiries submitted through our website contact form are transmitted securely via Web3Forms to our support team.
 - **Vercel Analytics:** Our marketing website (`ai-context-companion.vercel.app`) collects privacy-friendly, cookieless traffic metrics.
 
@@ -80,8 +78,7 @@ In accordance with the Google Chrome Web Store Developer Program Policies:
 
 ## 5. Data Retention & Deletion
 
-- **Local Data:** You can delete all locally stored capsules, custom instructions, and metrics at any time by clearing extension data in your browser settings or using the Reset button in the Settings tab.
-- **Cloud Data:** If you have synced capsules to Supabase, deleting a capsule in the extension or deleting your account instantly cascades deletion across all cloud tables.
+- **Local Data:** You can delete all locally stored capsules, coding handoff snapshots (which also auto-expire after 7 days in extension-origin IndexedDB), custom instructions, and metrics at any time by clearing extension data in your browser settings or using the Clear / Reset controls in the extension.
 
 ---
 

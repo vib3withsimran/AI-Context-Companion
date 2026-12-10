@@ -23,14 +23,24 @@ import {
   Check,
   Copy,
   ExternalLink,
+  Heart,
+  QrCode,
 } from "lucide-react";
+
+function GitHubIcon({ className = "size-3.5" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" />
+    </svg>
+  );
+}
 
 import IntroAnimation from "@/components/ui/scroll-morph-hero";
 import ScatteredAbout from "@/components/ui/scattered-about";
 import { BentoGrid, BentoCard } from "@/components/ui/bento-grid";
+import { SUPPORT_CONFIG, getVisibleSupportButtons } from "@/lib/support";
 const Compare = dynamic(() => import("@/components/ui/compare").then((m) => m.Compare), { ssr: false });
 const Testimonials3D = dynamic(() => import("@/components/ui/3d-testimonials"), { ssr: false });
-const Pricing = dynamic(() => import("@/components/ui/pricing"), { ssr: false });
 const DotMatrixFeatureAccordion = dynamic(() => import("@/components/ui/dot-matrix-feature-accordion"), { ssr: false });
 import {
   Table,
@@ -125,7 +135,7 @@ const supportedModels = [
 const faqs = [
   {
     q: "Does AI Context Companion send my chat history to your servers?",
-    a: "No. All extraction, secret redaction, and local capsule formatting run 100% client-side in your Chrome browser sandbox. Telemetry is zero. When you use Cloud Sync (Pro), your capsules are end-to-end encrypted before reaching Supabase Row Level Security.",
+    a: "No. All extraction, secret redaction, coding-aware handoffs, and local capsule formatting run 100% client-side in your Chrome browser sandbox. No login is required, and no chat data is ever sent to our servers.",
   },
   {
     q: "How does the usage radar accurately predict my Claude 5-hour limit?",
@@ -174,10 +184,10 @@ export default function LandingPage() {
   return (
     <div className="relative min-h-screen bg-[#FAFAF8] text-zinc-900 selection:bg-amber-100 selection:text-amber-900 font-sans">
       {/* Live Announcement Banner */}
-      <div className="bg-emerald-500/10 border-b border-emerald-500/20 text-emerald-950 text-xs py-2 px-4 text-center font-medium flex items-center justify-center gap-2">
+      <div className="bg-emerald-500/10 border-b border-emerald-500/20 text-emerald-950 text-xs py-2 px-4 text-center font-medium flex flex-wrap items-center justify-center gap-2">
         <span className="size-2 rounded-full bg-emerald-500 animate-pulse" />
         <span>
-          <strong>Live on Chrome Web Store</strong> — Install AI Context Companion v1.2.2 for Chrome.
+          <strong>100% Free &amp; Open Source · No Login Required</strong> — AI Context Companion v1.3.0 is live on Chrome Web Store.
         </span>
         <a
           href={CHROME_STORE_URL}
@@ -204,10 +214,13 @@ export default function LandingPage() {
               <span className="font-bold text-sm tracking-tight text-zinc-900 flex items-center gap-1.5">
                 AI Context Companion
                 <span className="text-[10px] font-semibold px-1.5 py-0.2 rounded-full bg-stone-200/70 text-zinc-700">
-                  v1.2.2
+                  v1.3.0
+                </span>
+                <span className="text-[10px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  100% Free
                 </span>
               </span>
-              <span className="text-[11px] text-zinc-500 font-medium">Cross-Model Workflow Engine</span>
+              <span className="text-[11px] text-zinc-500 font-medium">No Login Required · Local-First</span>
             </div>
           </Link>
 
@@ -216,11 +229,20 @@ export default function LandingPage() {
             <a href="#compare" className="hover:text-zinc-900 transition-colors">Compare</a>
             <a href="#how-we-are-different" className="hover:text-zinc-900 transition-colors">How We Are Different</a>
             <a href="#security" className="hover:text-zinc-900 transition-colors">Local Privacy</a>
-            <a href="#pricing" className="hover:text-zinc-900 transition-colors">Pricing</a>
+            <a href="#support" className="hover:text-zinc-900 transition-colors">Free &amp; Support</a>
             <a href="#faq" className="hover:text-zinc-900 transition-colors">FAQ</a>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <a
+              href={SUPPORT_CONFIG.GITHUB_REPO_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 hover:bg-stone-50 transition-all"
+            >
+              <GitHubIcon className="size-3.5" />
+              GitHub
+            </a>
             <a
               href={CHROME_STORE_URL}
               target="_blank"
@@ -236,6 +258,10 @@ export default function LandingPage() {
 
       {/* 2. Hero Section: ScrollMorphHero (3D Morphing Cards on Desktop, Clean Hero on Mobile) */}
       <section className="relative w-full md:h-[720px] overflow-hidden border-b border-stone-200/80">
+        <div className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-20 hidden md:flex items-center gap-2 rounded-full bg-white/90 backdrop-blur border border-emerald-200 px-3.5 py-1 text-[11px] font-bold text-emerald-800 shadow-sm">
+          <span className="size-1.5 rounded-full bg-emerald-500" />
+          100% Free Forever · No Login Required · Open Source
+        </div>
         <IntroAnimation />
       </section>
 
@@ -772,9 +798,94 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 11. Interactive Monthly Pricing (Pure Monthly: ₹0, ₹79, ₹199) */}
-      <section id="pricing" className="border-b border-stone-200/80 bg-stone-50/40">
-        <Pricing />
+      {/* 11. Free Forever & Voluntary Support */}
+      <section id="support" className="border-b border-stone-200/80 bg-stone-50/40 py-20 px-4">
+        <div className="max-w-4xl mx-auto space-y-10">
+          <div className="text-center space-y-4">
+            <div className="inline-flex items-center gap-2 rounded-full bg-emerald-100/80 border border-emerald-200 px-3.5 py-1 text-xs font-bold text-emerald-800">
+              <CheckCircle2 className="size-3.5" />
+              100% Free Forever · No Login Required
+            </div>
+            <h2 className="text-3xl md:text-4xl font-extrabold tracking-tight text-zinc-900">
+              Every feature unlocked. Zero paywalls.
+            </h2>
+            <p className="text-sm md:text-base text-zinc-600 max-w-2xl mx-auto leading-relaxed">
+              Context Capsules, Coding-Aware Handoff, Usage Radar, Prompt Improver, BYOK synthesis, and Secret Redaction are all 100% free and run locally in your browser. No account, no subscription, no limits.
+            </p>
+          </div>
+
+          <div className="rounded-3xl border border-stone-200 bg-white p-8 md:p-10 shadow-sm space-y-6">
+            <div className="space-y-2 text-center">
+              <div className="inline-flex items-center justify-center size-11 rounded-2xl bg-rose-50 text-rose-600 mb-1">
+                <Heart className="size-5" />
+              </div>
+              <h3 className="text-2xl font-bold text-zinc-900">
+                I&apos;ll keep running this tool free — you help me keep it going
+              </h3>
+              <p className="text-sm text-zinc-600 max-w-xl mx-auto">
+                If this tool really helped you, help me keep it free forever. If you want AI Context Companion to stay free with zero ads and zero logins, support me by:
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              {getVisibleSupportButtons().map((btn) => (
+                <a
+                  key={btn.id}
+                  href={btn.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={
+                    btn.variant === "primary"
+                      ? "inline-flex items-center gap-2 rounded-xl bg-zinc-900 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-zinc-800 transition-all"
+                      : "inline-flex items-center gap-2 rounded-xl border border-stone-300 bg-white px-5 py-2.5 text-xs font-bold text-zinc-800 hover:bg-stone-50 transition-all"
+                  }
+                >
+                  <Heart className="size-3.5 text-rose-500" />
+                  {btn.label}
+                  <ExternalLink className="size-3 opacity-60" />
+                </a>
+              ))}
+              <a
+                href={SUPPORT_CONFIG.GITHUB_REPO_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl border border-stone-300 bg-stone-50 px-5 py-2.5 text-xs font-bold text-zinc-900 hover:bg-stone-100 transition-all"
+              >
+                <GitHubIcon className="size-4" />
+                Star on GitHub
+                <ExternalLink className="size-3 opacity-60" />
+              </a>
+            </div>
+
+            <div className="pt-4 border-t border-stone-100 flex flex-col sm:flex-row items-center justify-center gap-4 text-center sm:text-left">
+              <div className="size-24 rounded-2xl border border-dashed border-stone-300 bg-stone-50 flex flex-col items-center justify-center text-zinc-400 shrink-0">
+                {SUPPORT_CONFIG.RAZORPAY_UPI_URL ? (
+                  <a
+                    href={SUPPORT_CONFIG.RAZORPAY_UPI_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11px] font-bold text-zinc-800 underline px-2 text-center"
+                  >
+                    Open UPI Support ↗
+                  </a>
+                ) : (
+                  <>
+                    <QrCode className="size-7 mb-1 opacity-60" />
+                    <span className="text-[10px] font-semibold">UPI QR Slot</span>
+                  </>
+                )}
+              </div>
+              <div className="space-y-1 max-w-sm">
+                <p className="text-xs font-bold text-zinc-800">
+                  Voluntary UPI / Creator Support
+                </p>
+                <p className="text-xs text-zinc-500 leading-relaxed">
+                  Every link opens externally in a new tab. The extension never tracks donations, never requires sign-in, and never puts any feature behind a paywall.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* 11. Pre-Footer Interactive Wordmark (TechText Physics Canvas) */}
@@ -884,8 +995,11 @@ export default function LandingPage() {
                   <a href="#compare" className="hover:text-zinc-900 transition-colors">
                     Before &amp; After
                   </a>
-                  <a href="#pricing" className="hover:text-zinc-900 transition-colors">
-                    Plans &amp; Pricing
+                  <a href="#support" className="hover:text-zinc-900 transition-colors">
+                    Free &amp; Support
+                  </a>
+                  <a href={SUPPORT_CONFIG.GITHUB_REPO_URL} target="_blank" rel="noreferrer" className="hover:text-zinc-900 transition-colors">
+                    GitHub ↗
                   </a>
                   <Link href="/changelog" className="hover:text-zinc-900 transition-colors">
                     Release Notes
@@ -912,9 +1026,6 @@ export default function LandingPage() {
                   </Link>
                   <Link href="/terms" className="hover:text-zinc-900 transition-colors">
                     Terms &amp; Conditions
-                  </Link>
-                  <Link href="/refund" className="hover:text-zinc-900 transition-colors">
-                    Refund Policy
                   </Link>
                 </nav>
               </div>

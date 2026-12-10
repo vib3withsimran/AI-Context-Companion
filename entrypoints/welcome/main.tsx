@@ -171,6 +171,15 @@ function WelcomeApp() {
                 Open {t.label} →
               </button>
             ))}
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                browser.tabs.create({ url: 'https://github.com/vib3withsimran/AI-Context-Companion' })
+              }
+            >
+              Open Source on GitHub ↗
+            </button>
           </div>
         </div>
       )}

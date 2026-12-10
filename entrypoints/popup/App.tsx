@@ -1,9 +1,9 @@
 import { Suspense, lazy, useEffect, useState } from 'react';
 import Improve from './tabs/Improve';
 import { useItem } from './ui';
-import { DEFAULT_SETTINGS, settingsItem, streamPromptDismissedItem, updateBannerItem, userPlanItem, type UpdateBannerState } from '@/lib/storage';
+import { DEFAULT_SETTINGS, settingsItem, streamPromptDismissedItem, updateBannerItem, type UpdateBannerState } from '@/lib/storage';
 import { enableStreamReader, hasStreamPermission } from '@/lib/stream-permission';
-import { supabase } from '@/lib/supabase';
+import { getActiveSupportUrl, SUPPORT_CONFIG } from '@/lib/support';
 import { browser } from '#imports';
 
 const Usage = lazy(() => import('./tabs/Usage'));
@@ -15,7 +15,6 @@ type Tab = (typeof TABS)[number];
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('Improve');
-  const [userPlan, setUserPlan] = useItem<'free' | 'pro' | 'team'>(userPlanItem, 'free');
   const [settings] = useItem(settingsItem, DEFAULT_SETTINGS);
   const [promptDismissed, setPromptDismissed] = useItem<boolean>(streamPromptDismissedItem, false);
   const [updateBanner, setUpdateBanner] = useItem<UpdateBannerState | null>(updateBannerItem, null);
@@ -30,39 +29,6 @@ export default function App() {
   useEffect(() => {
     hasStreamPermission().then(setScriptingGranted);
   }, [settings.claudeStreamOptIn]);
-
-  useEffect(() => {
-    if (!supabase) return;
-    const client = supabase;
-
-    const refreshPlan = async (userId: string | undefined) => {
-      const current = await userPlanItem.getValue();
-      if (!userId) {
-        if (current !== 'free') await setUserPlan('free');
-        return;
-      }
-      const { data: prof, error } = await client.from('profiles').select('plan').eq('id', userId).single();
-      if (error) return; // Keep cached plan on transient network/offline error
-      const plan = (prof?.plan === 'pro' || prof?.plan === 'team') ? prof.plan : 'free';
-      if (plan !== current) await setUserPlan(plan);
-    };
-
-    client.auth.getUser().then(({ data, error }) => {
-      if (!error) refreshPlan(data.user?.id);
-    });
-
-    const { data: sub } = client.auth.onAuthStateChange((_event, session) => {
-      refreshPlan(session?.user?.id);
-    });
-
-    return () => {
-      sub.subscription.unsubscribe();
-    };
-  }, []);
-
-  const openPricing = () => {
-    browser.tabs.create({ url: 'https://ai-context-companion.vercel.app/#pricing' });
-  };
 
   return (
     <div className="flex h-[580px] w-[380px] max-h-[580px] flex-col p-3.5 gap-2.5 overflow-hidden box-border">
@@ -89,15 +55,12 @@ export default function App() {
               <span>What&apos;s new</span>
             </button>
           )}
-          {userPlan === 'free' && (
-            <button
-              type="button"
-              onClick={openPricing}
-              className="flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 font-semibold px-2 py-0.5 text-[10.5px] hover:bg-amber-500/25 transition cursor-pointer"
-            >
-              <span>⚡ Pro</span>
-            </button>
-          )}
+          <span
+            className="flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-semibold px-2 py-0.5 text-[10px]"
+            title="100% Free & Open Source — No login required"
+          >
+            100% Free
+          </span>
         </div>
       </header>
 
@@ -152,6 +115,26 @@ export default function App() {
           {tab === 'Settings' && <Settings />}
         </Suspense>
       </main>
+
+      <footer className="flex items-center justify-between border-t border-white/10 pt-2 text-[10.5px] text-white/45 shrink-0">
+        <span>100% Free · No login</span>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => browser.tabs.create({ url: getActiveSupportUrl() })}
+            className="hover:text-emerald-300 transition cursor-pointer"
+          >
+            ♥ Support
+          </button>
+          <button
+            type="button"
+            onClick={() => browser.tabs.create({ url: SUPPORT_CONFIG.GITHUB_REPO_URL })}
+            className="hover:text-white transition cursor-pointer"
+          >
+            GitHub ↗
+          </button>
+        </div>
+      </footer>
     </div>
   );
 }

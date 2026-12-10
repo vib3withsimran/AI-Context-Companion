@@ -78,9 +78,9 @@ export default function PrivacyPage() {
               </div>
 
               <div className="p-3.5 rounded-xl bg-white border border-stone-200 text-xs space-y-1">
-                <strong className="text-zinc-900 block font-semibold">B. Cloud Backup &amp; Sync (Optional Supabase Account)</strong>
+                <strong className="text-zinc-900 block font-semibold">B. Voluntary Support Links (External)</strong>
                 <p className="text-zinc-600">
-                  If you voluntarily authenticate with Supabase, your capsules are saved in private PostgreSQL tables protected by Row Level Security (RLS) where only your authenticated user ID (`auth.uid() = user_id`) can query or modify your records.
+                  AI Context Companion is 100% free and open source (no login required). Optional creator support links open externally in a new tab; the extension collects nothing and never tracks donations.
                 </p>
               </div>
 
@@ -99,9 +99,9 @@ export default function PrivacyPage() {
               </div>
 
               <div className="p-3.5 rounded-xl bg-white border border-stone-200 text-xs space-y-1">
-                <strong className="text-zinc-900 block font-semibold">E. Website Services (Payments &amp; Contact)</strong>
+                <strong className="text-zinc-900 block font-semibold">E. Website Services (Feedback &amp; Contact)</strong>
                 <p className="text-zinc-600">
-                  On our marketing website, Razorpay handles payment processing for optional pass upgrades, Web3Forms processes support inquiries submitted via the contact form, and Vercel Analytics records privacy-friendly traffic metrics.
+                  On our marketing website, optional uninstall feedback is stored in Supabase without user accounts, Web3Forms processes support inquiries submitted via the contact form, and Vercel Analytics records privacy-friendly traffic metrics.
                 </p>
               </div>
             </div>

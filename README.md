@@ -6,7 +6,7 @@
 [![Styling](https://img.shields.io/badge/Styled%20With-Tailwind%20CSS-38bdf8?logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> **Never lose your AI workflow.** Seamlessly preserve context, code, decisions, and attempted fixes across Claude, ChatGPT, Gemini, and DeepSeek without repetitive prompt typing.
+> **100% Free & Open Source · No Login Required.** Seamlessly preserve context, code files, decisions, and attempted fixes across Claude, ChatGPT, Gemini, and DeepSeek without repetitive prompt typing.
 
 ---
 
@@ -20,7 +20,8 @@ When working with AI assistants—especially for coding, debugging, or complex r
 
 ## 🚀 Key Features
 
-- **🔄 Modular Context Handoff**: Captures your current thread and generates a clean, structured Markdown **Context Capsule** with selective toggles (Goal, Decisions, What Failed, Relevant Code, Next Actions).
+- **🔄 Modular & Coding-Aware Context Handoff**: Captures your current thread and generates a clean, structured **Context Capsule** or **Coding Handoff** (with code artifact versioning, `<<<HANDOFF_STATUS>>>` checkpointing, local `.zip` project parsing, and secret redaction).
+- **🎁 100% Free Forever — No Login Required**: Every feature is unlocked out of the box with zero accounts, zero paywalls, and voluntary open-source support links.
 - **⚡ 1-Click Cross-Model Auto-Transfer**: Copies your curated handoff, launches your target AI assistant (Claude, ChatGPT, Gemini, DeepSeek), and automatically injects the context into the prompt box.
 - **✨ In-Chat Split Floating Bar (`✨ Improve | 🧠 Companion ▾`)**: Non-intrusive Shadow DOM bar inside Claude, ChatGPT, Gemini, and DeepSeek for 1-click in-place prompt rewriting (`Alt+I` with instant Undo), Context Capsule copying, and cross-model transfers.
 - **🪄 Prompt Improver v2**: 4 rewrite presets (`Clear`, `Code`, `Structured`, `Concise`), model-aware formatting (Claude XML vs. Markdown), automatic unformatted code fencing, and pre-call secret redaction before BYOK requests.
@@ -38,8 +39,7 @@ When working with AI assistants—especially for coding, debugging, or complex r
 - **🎨 Custom Themed Glass UI**:
   - Full native dark mode (`color-scheme: dark`) with custom glass dropdowns and smooth vertical scrolling.
 - **⌨️ Instant Global Keyboard Shortcuts**: Quick-capture active threads at any time with `Alt+H` (`Cmd+Shift+H` on macOS).
-- **💌 In-App Feedback Channel**: Direct feedback integration in Settings storing suggestions and bug reports securely into Supabase.
-- **☁️ Optional Cloud Sync**: Optional Supabase authentication & storage for synchronizing saved handoffs across your workstations.
+- **🐛 Issue Tracker**: Direct feedback & bug report link in Settings opening GitHub Issues.
 
 ---
 
@@ -67,17 +67,15 @@ ai-context-companion/
 │   ├── storage.ts                # chrome.storage.local wrapper & reactive settings
 │   ├── stream-permission.ts      # Runtime optional `scripting` permission helper
 │   ├── stream-proto.ts           # Connect/Protobuf timeline decoder for Claude limit windows
-│   ├── supabase.ts               # Supabase client & session persistence
+│   ├── support.ts                # Centralized voluntary support URLs & 14-day banner helper
 │   ├── tab.ts                    # activeTab communication bridge
 │   ├── tokens.ts                 # Token estimation heuristics
 │   ├── types.ts                  # Shared domain types & model configurations
 │   ├── usage-engine.ts           # Multi-bucket usage engine, tolerant parser, and EWA calibration
 │   ├── usage-types.ts            # Usage engine domain types
 │   └── usage.ts                  # Sliding window usage calculator
-├── tests/                  # Comprehensive Vitest test suite
-├── landing/                # Next.js 14 marketing & Razorpay checkout application
-└── supabase/
-    └── schema.sql          # Postgres schema with Row Level Security (RLS)
+├── tests/                        # Comprehensive Vitest test suite
+└── landing/                      # Next.js 16 marketing & support application
 ```
 
 ---

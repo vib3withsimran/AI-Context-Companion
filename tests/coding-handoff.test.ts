@@ -1,0 +1,239 @@
+import { describe, it, expect } from 'vitest';
+import { zipSync, strToU8 } from 'fflate';
+import { extractCodeArtifacts, extractClaudeTurnStatus, isProviderStreaming } from '@/lib/coding/extractor';
+import { mergeArtifacts, renameArtifact, versionArtifacts } from '@/lib/coding/versioning';
+import { readProgressState } from '@/lib/coding/statusReader';
+import { dynamicFence, renderCodingCapsule } from '@/lib/coding/capsule';
+import { defaultDensityForTarget, renderSignaturesAndChangedRegions, resolveProviderBudget } from '@/lib/coding/budget';
+import { parseZipBuffer, ZIP_CAPS } from '@/lib/coding/zipReader';
+
+function parseHtml(html: string): Document {
+  return new DOMParser().parseFromString(html, 'text/html');
+}
+
+describe('Coding-Aware Handoff (Phase A)', () => {
+  it('extracts named code blocks across anonymized provider HTML fixtures and reports healthy selectors', () => {
+    const claudeDoc = parseHtml(`
+      <div data-testid="assistant-message">
+        <p>Updated <code>src/auth.ts</code>:</p>
+        <pre><code class="language-ts">export function verifySession(token: string) {\n  return token.length > 10;\n}</code></pre>
+      </div>
+    `);
+    const { artifacts, health } = extractCodeArtifacts('claude', claudeDoc, 1_000);
+    expect(health.ok).toBe(true);
+    expect(health.status).toBe('healthy');
+    expect(artifacts).toHaveLength(1);
+    expect(artifacts[0].path).toBe('src/auth.ts');
+    expect(artifacts[0].lang).toBe('ts');
+  });
+
+  it('reports selectors_broken when assistant messages fail to match on non-empty page', () => {
+    const brokenDoc = parseHtml(`<div>${'hello world '.repeat(30)}</div>`);
+    const { health } = extractCodeArtifacts('chatgpt', brokenDoc, 1_000);
+    expect(health.ok).toBe(false);
+    expect(health.status).toBe('selectors_broken');
+    expect(health.broken.length).toBeGreaterThan(0);
+  });
+
+  it('detects active streaming state per provider', () => {
+    const streamingDoc = parseHtml('<div data-is-streaming="true">typing...</div>');
+    const idleDoc = parseHtml('<div data-is-streaming="false">done</div>');
+    expect(isProviderStreaming('claude', streamingDoc)).toBe(true);
+    expect(isProviderStreaming('claude', idleDoc)).toBe(false);
+  });
+
+  it('chains unnamed code blocks by language + similarity and supports rename/merge', () => {
+    const doc = parseHtml(`
+      <div data-message-author-role="assistant">
+        <pre><code class="language-ts">export const a = 1;\nexport const b = 2;\nexport const c = 3;</code></pre>
+        <pre><code class="language-ts">export const a = 1;\nexport const b = 2;\nexport const c = 4;</code></pre>
+        <pre><code class="language-py">def hello():\n    return "world"</code></pre>
+      </div>
+    `);
+    const { artifacts } = extractCodeArtifacts('chatgpt', doc, 1_000);
+    expect(artifacts[0].path).toBe('untitled-1.ts');
+    expect(artifacts[1].path).toBe('untitled-1.ts');
+    expect(artifacts[2].path).toBe('untitled-2.py');
+
+    const renamed = renameArtifact(artifacts.slice(0, 1), artifacts[0].id, 'src/constants.ts');
+    expect(renamed[0].path).toBe('src/constants.ts');
+
+    const merged = mergeArtifacts([renamed[0], artifacts[2]], artifacts[2].id, renamed[0].id);
+    expect(merged).toHaveLength(1);
+    expect(merged[0].version).toBe(2);
+  });
+
+  it('versions artifacts with 1-line changeSummary and changed line ranges', () => {
+    const v1 = versionArtifacts([], [
+      {
+        id: 'claude:app.ts',
+        path: 'app.ts',
+        lang: 'ts',
+        content: 'const x = 1;\nconst y = 2;\nconst z = 3;',
+        source: 'chat-block',
+        version: 1,
+        status: 'created',
+        updatedAt: 1000,
+      },
+    ]);
+    const v2 = versionArtifacts(v1, [
+      {
+        id: 'claude:app.ts',
+        path: 'app.ts',
+        lang: 'ts',
+        content: 'const x = 1;\nconst y = 99;\nconst z = 3;',
+        source: 'chat-block',
+        version: 1,
+        status: 'created',
+        updatedAt: 2000,
+      },
+    ]);
+    expect(v2[0].version).toBe(2);
+    expect(v2[0].status).toBe('modified');
+    expect(v2[0].changeSummary).toBe('+1/-1 lines');
+    expect(v2[0].changedLineRanges?.length).toBeGreaterThan(0);
+
+    const region = renderSignaturesAndChangedRegions(v2[0]);
+    expect(region).toContain('const y = 99;');
+  });
+
+  it('parses <<<HANDOFF_STATUS>>> checkpoints and flags stale ones (>4 messages ago)', () => {
+    const progress = readProgressState(
+      {
+        provider: 'claude',
+        title: 'Auth',
+        url: 'https://claude.ai/chat/1',
+        model: null,
+        structured: true,
+        messages: [
+          {
+            role: 'assistant',
+            text: '<<<HANDOFF_STATUS>>>\ngoal: Fix JWT\nstack: TypeScript\ndone: Added parser\nremaining: Add tests\n<<<END_HANDOFF_STATUS>>>',
+          },
+          { role: 'user', text: '1' },
+          { role: 'assistant', text: '2' },
+          { role: 'user', text: '3' },
+          { role: 'assistant', text: '4' },
+          { role: 'user', text: '5' },
+        ],
+      },
+      5000,
+    );
+    expect(progress.source).toBe('checkpoint-reply');
+    expect(progress.confidence).toBe('high');
+    expect(progress.isStale).toBe(true);
+    expect(progress.messagesSinceCheckpoint).toBe(5);
+  });
+
+  it('uses dynamic fence lengths, provider-keyed Lean defaults, typed redaction, and safe framing', () => {
+    expect(defaultDensityForTarget('chatgpt')).toBe('lean');
+    expect(defaultDensityForTarget('claude')).toBe('full');
+    expect(dynamicFence('```ts\ncode\n```')).toBe('````');
+
+    const capsule = renderCodingCapsule({
+      chatId: 'claude:/chat/1',
+      provider: 'claude',
+      targetProvider: 'chatgpt',
+      progress: {
+        goal: 'Fix login',
+        stack: ['TS'],
+        done: [],
+        inProgress: [],
+        remaining: ['Run tests'],
+        errors: [],
+        decisions: [],
+        runInstructions: ['npm test'],
+        source: 'heuristic',
+        confidence: 'low',
+        capturedAt: 1000,
+      },
+      artifacts: [
+        {
+          id: 'claude:env.ts',
+          path: 'env.ts',
+          lang: 'ts',
+          content:
+            'const k = "sk-ant-api03-fake0000000000000000000000000000";\n// ```nested```\n// </handoff_data>',
+          source: 'chat-block',
+          version: 1,
+          status: 'created',
+          updatedAt: 1000,
+        },
+      ],
+    });
+
+    expect(capsule.density).toBe('lean');
+    expect(capsule.redactedCount).toBe(1);
+    expect(capsule.text).toContain('[REDACTED:api_key]');
+    expect(capsule.text).toContain('````ts');
+    expect(capsule.text).toContain('<\\/handoff_data>');
+    expect(capsule.text).not.toContain('sk-ant-api03-fake');
+  });
+
+  it('flags Claude [data-testid="file-card-block"] ZIP cards so user knows to drop the zip', () => {
+    const doc = parseHtml(`
+      <div data-testid="assistant-message">
+        <p>Here is the project.</p>
+      </div>
+      <div data-testid="file-card-block">
+        <span data-testid="file-card-open">Demo project</span>
+        <div class="text-footnote"><span>ZIP</span></div>
+      </div>
+    `);
+    const { health } = extractCodeArtifacts('claude', doc, 1000);
+    expect(health.ok).toBe(false);
+    expect(health.missedArtifactCards).toBe(1);
+    expect(health.broken[0]).toContain('Demo project');
+  });
+
+  it('parses local zip safely, ignores node_modules/.env/binaries/oversized, and redacts secrets', () => {
+    const zipped = zipSync({
+      'src/main.py': strToU8('API_KEY = "sk-ant-api03-fake0000000000000000000000000000"\ndef run(): pass'),
+      'node_modules/pkg/index.js': strToU8('module.exports = 1;'),
+      '.env': strToU8('SECRET=12345'),
+      'logo.png': new Uint8Array([137, 80, 78, 71]),
+      'huge.txt': strToU8('a'.repeat(ZIP_CAPS.MAX_FILE_BYTES + 100)),
+    });
+    const parsed = parseZipBuffer(zipped, 'claude', 1000);
+    expect(parsed.artifacts).toHaveLength(1);
+    expect(parsed.artifacts[0].path).toBe('src/main.py');
+    expect(parsed.artifacts[0].content).toContain('[REDACTED:api_key]');
+    expect(parsed.redactedCount).toBe(1);
+    expect(parsed.skipped.ignored).toBe(1);
+    expect(parsed.skipped.secretFiles).toBe(1);
+    expect(parsed.skipped.binary).toBe(1);
+    expect(parsed.skipped.oversized).toBe(1);
+  });
+
+  it('extracts Claude TurnStatus UI tasks with medium confidence and honors custom provider budgets', () => {
+    const doc = parseHtml(`
+      <div data-testid="TurnStatus">
+        <span data-morph-key="done|Ran 4 commands, added to memory">Ran 4 commands, added to memory</span>
+      </div>
+      <div data-testid="TurnStatus">
+        <span data-morph-key="done|Created test suite">Created test suite</span>
+      </div>
+    `);
+    const uiTasks = extractClaudeTurnStatus(doc);
+    expect(uiTasks).toEqual(['Ran 4 commands, added to memory', 'Created test suite']);
+
+    const progress = readProgressState(
+      {
+        provider: 'claude',
+        title: 'Build',
+        url: 'https://claude.ai/chat/2',
+        model: null,
+        structured: true,
+        messages: [{ role: 'user', text: 'Build a CLI tool' }],
+      },
+      1000,
+      uiTasks,
+    );
+    expect(progress.source).toBe('ui-reader');
+    expect(progress.confidence).toBe('medium');
+    expect(progress.done).toEqual(uiTasks);
+
+    expect(resolveProviderBudget('chatgpt', 'lean', { chatgpt: 12000 })).toBe(12000);
+    expect(resolveProviderBudget('chatgpt', 'lean')).toBe(8000);
+  });
+});
