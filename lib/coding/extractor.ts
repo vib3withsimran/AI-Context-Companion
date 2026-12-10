@@ -77,6 +77,24 @@ const EXT_BY_LANG: Record<string, string> = {
 
 const FILE_PATH_RE = /(?:^|[\s`'"(])([a-zA-Z0-9_.-]+(?:\/[a-zA-Z0-9_.-]+)+\.[a-zA-Z0-9]{1,8}|[a-zA-Z0-9_.-]+\.(?:tsx?|jsx?|py|json|css|html|sql|ya?ml|sh|md|toml))(?=$|[\s`'"):,])/m;
 
+export const VERIFIED_CODING_PROVIDERS: ReadonlySet<ProviderId> = new Set([
+  'claude',
+  'chatgpt',
+  'gemini',
+  'deepseek',
+]);
+
+export function isExperimentalCodingSource(provider: ProviderId): boolean {
+  return !VERIFIED_CODING_PROVIDERS.has(provider);
+}
+
+export function shouldAutoCaptureCodingSnapshot(
+  provider: ProviderId,
+  codingMode?: boolean,
+): boolean {
+  return provider === 'claude' || Boolean(codingMode);
+}
+
 export function extractClaudeTurnStatus(doc: Document = document): string[] {
   const nodes = Array.from(doc.querySelectorAll<HTMLElement>('[data-testid="TurnStatus"]'));
   const tasks: string[] = [];

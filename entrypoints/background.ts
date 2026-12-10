@@ -16,7 +16,7 @@ import {
   warnedItem,
 } from '@/lib/storage';
 import { pickClaudeOrg } from '@/lib/claude-org';
-import { PROVIDER_IDS, PROVIDERS } from '@/lib/providers';
+import { detectProvider, PROVIDER_IDS, PROVIDERS } from '@/lib/providers';
 import { usageFor } from '@/lib/usage';
 import { improvePrompt } from '@/lib/improve';
 import {
@@ -327,13 +327,13 @@ async function getClaudeLimitSummary(): Promise<LimitWarning | null> {
   };
 }
 
-async function isActiveTabClaude(): Promise<boolean> {
+async function getActiveTabProvider(): Promise<ProviderId | null> {
   try {
     const [tab] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
-    if (!tab?.url) return false;
-    return new URL(tab.url).hostname === 'claude.ai';
+    if (!tab?.url) return null;
+    return detectProvider(tab.url);
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -362,12 +362,36 @@ async function sendToastToTab(text: string, preferredTabId?: number, provider?: 
 }
 
 async function updateBadge() {
-  const [s, onClaude] = await Promise.all([getSettings(), isActiveTabClaude()]);
+  const [s, activeProvider] = await Promise.all([getSettings(), getActiveTabProvider()]);
   await browser.action.setTitle({ title: 'AI Context Companion' });
 
-  // Only show the badge when the active tab is claude.ai
-  if (!onClaude) {
+  // Only show the % badge when the active tab is a supported AI website
+  if (!activeProvider) {
     await browser.action.setBadgeText({ text: '' });
+    return;
+  }
+
+  const warnPct = s.threshold * 100;
+
+  if (activeProvider !== 'claude') {
+    const events = await eventsItem.getValue();
+    const limit = s.limits[activeProvider];
+    const stat = usageFor(events, activeProvider, limit);
+    const pct = Math.min(100, Math.round(stat.ratio * 100));
+    await browser.action.setTitle({
+      title: `AI Context Companion — ${PROVIDERS[activeProvider].name}: ${pct}% (${stat.used}/${stat.limit})`,
+    });
+    await browser.action.setBadgeText({ text: `${pct}%` });
+    await browser.action.setBadgeBackgroundColor({
+      color:
+        pct === 0
+          ? '#10b981'
+          : pct >= warnPct
+          ? '#f43f5e'
+          : pct >= 60
+          ? '#f59e0b'
+          : '#6366f1',
+    });
     return;
   }
 
@@ -375,7 +399,6 @@ async function updateBadge() {
 
   // Extension icon badge shows ONLY the 5-Hour (daily/session) limit, never weekly limits.
   const session = buckets.find((b) => b.kind === 'session');
-  const warnPct = s.threshold * 100;
 
   if (!session || session.pct === null) {
     const isAuthErr = typeof lastError === 'string' && /401|403|unauthorized|signed in/i.test(lastError);

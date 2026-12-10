@@ -30,14 +30,30 @@ export default function ChangelogPage() {
         </div>
 
         <div className="space-y-8">
-          {/* Release v1.2.2 */}
+          {/* Release v1.3.0 */}
           <div className="border border-stone-200 bg-white rounded-2xl p-6 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <span className="font-bold text-base text-zinc-900 flex items-center gap-2">
-                Version 1.2.2 — Onboarding, Exit Survey &amp; Badge Polish
+                Version 1.3.0 — 100% Free Forever &amp; Coding-Aware Handoff
                 <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                   Latest
                 </span>
+              </span>
+              <span className="text-xs text-zinc-500 font-mono">December 10, 2026</span>
+            </div>
+            <ul className="list-disc pl-5 space-y-1.5 text-xs text-zinc-700 leading-relaxed">
+              <li><strong>100% Free Forever &amp; No Login Required:</strong> Removed all Pro/Team paywalls, sign-in prompts, and cloud sync; every feature is unlocked for everyone with voluntary open-source support links.</li>
+              <li><strong>Coding-Aware Handoff:</strong> Extracts code blocks across providers, tracks file versions (<code>created</code> / <code>modified</code> / <code>unchanged</code>) with 1-line change summaries, supports <code>&lt;&lt;&lt;HANDOFF_STATUS&gt;&gt;&gt;</code> checkpoints, Claude <code>TurnStatus</code> task reading, local <code>.zip</code> parsing with streaming safety caps &amp; secret scrubbing, provider-keyed token budgets (<code>Lean</code> / <code>Full</code>), and 7-day local IndexedDB snapshots (automatic by default on <code>claude.ai</code> only, or via <em>Coding mode</em> in Settings).</li>
+              <li><strong>All-Provider Toolbar % Badge:</strong> Extension icon now displays your active session <code>%</code> badge whenever you are on Claude, ChatGPT, Gemini, DeepSeek, Perplexity, Grok, or Copilot—and stays hidden on non-AI tabs.</li>
+              <li><strong>Security &amp; BYOK Hardening:</strong> Updated default BYOK models (<code>gemini-2.5-flash</code>, <code>claude-haiku-4-5-20251001</code>), friendly <code>401/404/429</code> messages, ReDoS-hardened secret redaction, and macOS <code>Alt+I</code> support.</li>
+            </ul>
+          </div>
+
+          {/* Release v1.2.2 */}
+          <div className="border border-stone-200 bg-white/80 rounded-2xl p-6 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-base text-zinc-900 flex items-center gap-2">
+                Version 1.2.2 — Onboarding, Exit Survey &amp; Badge Polish
               </span>
               <span className="text-xs text-zinc-500 font-mono">December 3, 2026</span>
             </div>

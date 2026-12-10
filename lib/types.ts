@@ -25,6 +25,7 @@ export interface Settings {
   improvePreset: ImprovePreset;
   codingBudgets?: Partial<Record<ProviderId, number>>;
   attachMdExperimental?: boolean;
+  codingMode?: boolean;
 }
 
 export interface UsageEvent { t: number; provider: ProviderId; model: string | null; session: string }

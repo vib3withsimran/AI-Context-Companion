@@ -386,6 +386,20 @@ export default function Settings() {
           <span className="text-[10px] text-white/50">Approx. Budgets</span>
         </div>
 
+        <label className="flex items-start justify-between gap-2 text-[11px] text-white/80 cursor-pointer">
+          <span>
+            <span className="block">Coding mode (auto-capture on all AI sites)</span>
+            <span className="block text-[10px] text-white/50">
+              Default: auto-snapshots on claude.ai only; other sites capture on manual click.
+            </span>
+          </span>
+          <input
+            type="checkbox"
+            checked={!!s.codingMode}
+            onChange={(e) => setS({ ...s, codingMode: e.target.checked })}
+          />
+        </label>
+
         <label className="flex items-center justify-between gap-2 text-[11px] text-white/80 cursor-pointer">
           <span>Experimental: Attach as .md file</span>
           <input

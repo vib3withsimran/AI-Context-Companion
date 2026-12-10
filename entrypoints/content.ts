@@ -13,7 +13,12 @@ import {
 } from '@/lib/scrapers';
 import { getSettings, pendingItem, settingsItem } from '@/lib/storage';
 import { extractHandoffSections, renderCapsule } from '@/lib/handoff';
-import { extractCodeArtifacts, extractClaudeTurnStatus, isProviderStreaming } from '@/lib/coding/extractor';
+import {
+  extractCodeArtifacts,
+  extractClaudeTurnStatus,
+  isProviderStreaming,
+  shouldAutoCaptureCodingSnapshot,
+} from '@/lib/coding/extractor';
 import { CHECKPOINT_PROMPT } from '@/lib/coding/checkpoint';
 import { attachMarkdownOrPaste } from '@/lib/coding/attach';
 import { countTokens } from '@/lib/tokens';
@@ -484,26 +489,30 @@ export default defineContentScript({
         notifySent();
       }
 
-      // Coding-aware snapshot: run ONLY after streaming completes; store via background IndexedDB
+      // Coding-aware snapshot: run ONLY after streaming completes, and by default only on claude.ai
+      // (other providers require Coding mode enabled in Settings or manual Capture click).
       if (!isProviderStreaming(provider)) {
-        const { artifacts, health } = extractCodeArtifacts(provider);
-        if (artifacts.length > 0 || !health.ok) {
-          const chatId = `${provider}:${key}`;
-          browser.runtime
-            .sendMessage({
-              type: 'SAVE_CODING_SNAPSHOT',
-              snapshot: {
-                chatId,
-                provider,
-                title: document.title.replace(/\s*[-|–].*$/, '') || 'Untitled',
-                artifacts,
-                health,
-                messageCount: n,
-                updatedAt: Date.now(),
-              },
-            })
-            .catch(() => {});
-        }
+        void getSettings().then((settings) => {
+          if (!shouldAutoCaptureCodingSnapshot(provider, settings.codingMode)) return;
+          const { artifacts, health } = extractCodeArtifacts(provider);
+          if (artifacts.length > 0 || !health.ok) {
+            const chatId = `${provider}:${key}`;
+            browser.runtime
+              .sendMessage({
+                type: 'SAVE_CODING_SNAPSHOT',
+                snapshot: {
+                  chatId,
+                  provider,
+                  title: document.title.replace(/\s*[-|–].*$/, '') || 'Untitled',
+                  artifacts,
+                  health,
+                  messageCount: n,
+                  updatedAt: Date.now(),
+                },
+              })
+              .catch(() => {});
+          }
+        });
       }
     };
     const schedule = () => {
