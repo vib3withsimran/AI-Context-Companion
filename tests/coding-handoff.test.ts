@@ -1,11 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { zipSync, strToU8 } from 'fflate';
-import { extractCodeArtifacts, extractClaudeTurnStatus, isProviderStreaming } from '@/lib/coding/extractor';
+import {
+  extractCodeArtifacts,
+  extractClaudeTurnStatus,
+  isExperimentalCodingSource,
+  isProviderStreaming,
+  shouldAutoCaptureCodingSnapshot,
+} from '@/lib/coding/extractor';
+import { isUnsafeZipPath, parseZipBuffer, ZIP_CAPS } from '@/lib/coding/zipReader';
 import { mergeArtifacts, renameArtifact, versionArtifacts } from '@/lib/coding/versioning';
 import { readProgressState } from '@/lib/coding/statusReader';
 import { dynamicFence, renderCodingCapsule } from '@/lib/coding/capsule';
 import { defaultDensityForTarget, renderSignaturesAndChangedRegions, resolveProviderBudget } from '@/lib/coding/budget';
-import { parseZipBuffer, ZIP_CAPS } from '@/lib/coding/zipReader';
 
 function parseHtml(html: string): Document {
   return new DOMParser().parseFromString(html, 'text/html');
@@ -235,5 +241,152 @@ describe('Coding-Aware Handoff (Phase A)', () => {
 
     expect(resolveProviderBudget('chatgpt', 'lean', { chatgpt: 12000 })).toBe(12000);
     expect(resolveProviderBudget('chatgpt', 'lean')).toBe(8000);
+  });
+
+  it('rejects zip entry names with .. traversal', () => {
+    expect(isUnsafeZipPath('../evil.ts')).toBe(true);
+    const zipped = zipSync({ '../evil.ts': strToU8('bad') });
+    const res = parseZipBuffer(zipped, 'claude', 1000);
+    expect(res.artifacts).toHaveLength(0);
+    expect(res.skipped.unsafePaths).toBe(1);
+  });
+
+  it('rejects zip entry names with leading /', () => {
+    expect(isUnsafeZipPath('/etc/passwd')).toBe(true);
+    const zipped = zipSync({ '/etc/passwd': strToU8('bad') });
+    const res = parseZipBuffer(zipped, 'claude', 1000);
+    expect(res.artifacts).toHaveLength(0);
+    expect(res.skipped.unsafePaths).toBe(1);
+  });
+
+  it('rejects zip entry names with backslashes', () => {
+    expect(isUnsafeZipPath('src\\evil.ts')).toBe(true);
+    const zipped = zipSync({ 'src\\evil.ts': strToU8('bad') });
+    const res = parseZipBuffer(zipped, 'claude', 1000);
+    expect(res.artifacts).toHaveLength(0);
+    expect(res.skipped.unsafePaths).toBe(1);
+  });
+
+  it('rejects zip entry names with Windows drive letters', () => {
+    expect(isUnsafeZipPath('C:evil.ts')).toBe(true);
+    const zipped = zipSync({ 'C:evil.ts': strToU8('bad') });
+    const res = parseZipBuffer(zipped, 'claude', 1000);
+    expect(res.artifacts).toHaveLength(0);
+    expect(res.skipped.unsafePaths).toBe(1);
+  });
+
+  it('rejects zip entry names with null bytes', () => {
+    expect(isUnsafeZipPath('src/app.ts\u0000.txt')).toBe(true);
+    const zipped = zipSync({ 'src/app.ts\u0000.txt': strToU8('bad') });
+    const res = parseZipBuffer(zipped, 'claude', 1000);
+    expect(res.artifacts).toHaveLength(0);
+    expect(res.skipped.unsafePaths).toBe(1);
+  });
+
+  it('dedupes zip entries case-insensitively', () => {
+    const zipped = zipSync({
+      'src/App.ts': strToU8('export const v = 1;'),
+      'SRC/app.ts': strToU8('export const v = 2;'),
+    });
+    const res = parseZipBuffer(zipped, 'claude', 1000);
+    expect(res.artifacts).toHaveLength(1);
+    expect(res.artifacts[0].path).toBe('src/App.ts');
+    expect(res.skipped.duplicates).toBe(1);
+  });
+
+  it('skips nested .zip files as binary without recursing', () => {
+    const inner = zipSync({ 'inner.ts': strToU8('export const x = 1;') });
+    const outer = zipSync({
+      'src/index.ts': strToU8('export const ok = true;'),
+      'nested.zip': inner,
+    });
+    const res = parseZipBuffer(outer, 'claude', 1000);
+    expect(res.artifacts.map((a) => a.path)).toEqual(['src/index.ts']);
+    expect(res.skipped.binary).toBe(1);
+  });
+
+  it('rejects compressed zip inputs larger than 25 MB', () => {
+    const oversizedCompressed = new Uint8Array(ZIP_CAPS.MAX_COMPRESSED_BYTES + 1);
+    expect(() => parseZipBuffer(oversizedCompressed, 'claude', 1000)).toThrow(/25 MB/);
+  });
+
+  it('aborts streaming inflate on zip bomb exceeding total byte cap', () => {
+    // Highly compressible repeated text (> 20 MB total across 120 files of 180 KB each)
+    const entries: Record<string, Uint8Array> = {};
+    const chunk = strToU8('a'.repeat(180 * 1024));
+    for (let i = 0; i < 120; i++) {
+      entries[`dir/file_${i}.txt`] = chunk;
+    }
+    const zipped = zipSync(entries, { level: 1 });
+    expect(zipped.byteLength).toBeLessThan(1024 * 1024);
+    const res = parseZipBuffer(zipped, 'claude', 1000);
+    expect(res.totalBytes).toBeLessThanOrEqual(ZIP_CAPS.MAX_TOTAL_BYTES);
+    expect(res.skipped.oversized).toBeGreaterThanOrEqual(1);
+  }, 15_000);
+
+  it('detects declared originalSize mismatch after inflation', () => {
+    const zipped = zipSync({ 'src/a.ts': strToU8('export const a = 12345;') }, { level: 0 });
+    // Corrupt declared uncompressed size (local header offset 22..25 and central dir) by overwriting 19 -> 5
+    const tampered = new Uint8Array(zipped);
+    for (let i = 0; i < tampered.length - 4; i++) {
+      // Local file header signature PK\x03\x04 -> uncompressed size is at +22
+      if (tampered[i] === 0x50 && tampered[i + 1] === 0x4b && tampered[i + 2] === 0x03 && tampered[i + 3] === 0x04) {
+        tampered[i + 22] = 5;
+      }
+      // Central directory signature PK\x01\x02 -> uncompressed size is at +24
+      if (tampered[i] === 0x50 && tampered[i + 1] === 0x4b && tampered[i + 2] === 0x01 && tampered[i + 3] === 0x02) {
+        tampered[i + 24] = 5;
+      }
+    }
+    const res = parseZipBuffer(tampered, 'claude', 1000);
+    expect(res.artifacts).toHaveLength(0);
+    expect(res.skipped.sizeMismatch).toBe(1);
+  });
+
+  it('handles empty/non-code chat gracefully without crashing', () => {
+    const nonCodeDoc = parseHtml(`
+      <div data-testid="assistant-message">
+        <p>Let us brainstorm marketing ideas for the launch.</p>
+      </div>
+    `);
+    const { artifacts, health } = extractCodeArtifacts('claude', nonCodeDoc, 1000);
+    expect(artifacts).toHaveLength(0);
+    expect(health.ok).toBe(true);
+
+    const capsule = renderCodingCapsule({
+      chatId: 'claude:/chat/noncode',
+      provider: 'claude',
+      targetProvider: 'chatgpt',
+      progress: {
+        goal: 'Brainstorm marketing ideas',
+        stack: [],
+        done: [],
+        inProgress: [],
+        remaining: ['Pick top 3 channels'],
+        errors: [],
+        decisions: [],
+        runInstructions: [],
+        source: 'heuristic',
+        confidence: 'low',
+        capturedAt: 1000,
+      },
+      artifacts: [],
+    });
+    expect(capsule.files).toHaveLength(0);
+    expect(capsule.text).toContain('Brainstorm marketing ideas');
+  });
+
+  it('gates passive auto-capture to claude.ai by default and marks only unverified sources experimental', () => {
+    expect(shouldAutoCaptureCodingSnapshot('claude', false)).toBe(true);
+    expect(shouldAutoCaptureCodingSnapshot('chatgpt', false)).toBe(false);
+    expect(shouldAutoCaptureCodingSnapshot('chatgpt', true)).toBe(true);
+
+    expect(isExperimentalCodingSource('claude')).toBe(false);
+    expect(isExperimentalCodingSource('chatgpt')).toBe(false);
+    expect(isExperimentalCodingSource('gemini')).toBe(false);
+    expect(isExperimentalCodingSource('deepseek')).toBe(false);
+    expect(isExperimentalCodingSource('perplexity')).toBe(true);
+    expect(isExperimentalCodingSource('grok')).toBe(true);
+    expect(isExperimentalCodingSource('copilot')).toBe(true);
   });
 });
