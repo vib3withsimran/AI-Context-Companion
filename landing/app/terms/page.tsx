@@ -4,7 +4,7 @@ import { ArrowLeft, FileText, ExternalLink } from "lucide-react";
 
 export const metadata = {
   title: "Terms & Conditions — AI Context Companion",
-  description: "Terms and conditions of service for AI Context Companion SaaS software.",
+  description: "Terms and conditions for AI Context Companion, 100% free & open-source software.",
 };
 
 export default function TermsPage() {
@@ -44,49 +44,25 @@ export default function TermsPage() {
             </p>
             <ul className="list-disc pl-5 space-y-1.5 text-xs text-zinc-600">
               <li>
-                <strong>Local Client-Side Processing:</strong> DOM scraping, conversation parsing, turn quota tracking, offline storage, and client-side secret sanitization run 100% locally within your Chrome browser sandbox. Your unencrypted prompts, session tokens, and raw transcripts never touch our servers.
+                <strong>Local Client-Side Processing:</strong> DOM scraping, conversation parsing, coding-aware handoffs, turn quota tracking, offline storage (including 7-day TTL extension-origin IndexedDB), and best-effort client-side secret sanitization run 100% locally within your Chrome browser sandbox. Your prompts, session tokens, and raw transcripts never touch our servers.
               </li>
               <li>
-                <strong>Cloud Services (Paid Tiers):</strong> For users who subscribe to Pro Sync or Team tiers, Context Capsules are encrypted client-side and synchronized to our cloud database (Supabase) secured by Row Level Security (RLS). Optional Bring-Your-Own-Key (BYOK) synthesis dispatches directly from your client to third-party model providers using your personal API keys.
+                <strong>Optional BYOK Calls:</strong> Optional Bring-Your-Own-Key (BYOK) synthesis dispatches directly from your browser to third-party model providers using your personal API keys, after local secret redaction.
               </li>
             </ul>
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-lg font-bold text-zinc-900">3. Subscription Tiers, Pricing &amp; Recurring Billing</h2>
+            <h2 className="text-lg font-bold text-zinc-900">3. 100% Free &amp; Open-Source Software</h2>
             <p>
-              The Service offers three distinct tiers:
-            </p>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 my-3">
-              <div className="p-3 rounded-xl bg-white border border-stone-200 text-xs space-y-1">
-                <span className="font-bold text-zinc-900 block">Free Tier</span>
-                <span className="text-amber-700 font-bold font-mono">₹0 / month</span>
-                <p className="text-zinc-500 text-[11px]">Local client storage, basic turn radar, manual markdown copying.</p>
-              </div>
-              <div className="p-3 rounded-xl bg-white border border-stone-200 text-xs space-y-1">
-                <span className="font-bold text-zinc-900 block">Pro Sync</span>
-                <span className="text-amber-700 font-bold font-mono">₹79 / month</span>
-                <p className="text-zinc-500 text-[11px]">Encrypted cloud sync, in-chat floating action pill, BYOK fast synthesis.</p>
-              </div>
-              <div className="p-3 rounded-xl bg-white border border-stone-200 text-xs space-y-1">
-                <span className="font-bold text-zinc-900 block">Team / Studio</span>
-                <span className="text-amber-700 font-bold font-mono">₹199 / month</span>
-                <p className="text-zinc-500 text-[11px]">Shared team context repository, centralized BYOK quota, admin roles.</p>
-              </div>
-            </div>
-            <p className="text-xs text-zinc-600">
-              <strong>Recurring Monthly Billing:</strong> Paid tiers (₹79/month and ₹199/month) are recurring monthly subscriptions billed in advance through our secure payment gateway partner, Razorpay. By subscribing, you authorize recurring monthly charges to your chosen payment method until you cancel.
+              AI Context Companion is 100% free, requires no login or account, and is licensed under the MIT License. All features—including Context Capsules, Coding-Aware Handoff, Usage Radar, Prompt Improver, and BYOK synthesis—are unlocked for everyone. Voluntary creator support / donations do not unlock extra features and are non-exclusive goodwill contributions.
             </p>
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-lg font-bold text-zinc-900">4. Cancellation &amp; Non-Refundable Policy</h2>
-            <p>
-              You may cancel your monthly subscription at any time. Upon cancellation, your subscription remains active until the end of the current paid billing cycle, and no further renewals will be billed. As digital software access is unlocked immediately, all payments are strictly non-refundable. Please review our full{" "}
-              <Link href="/refund" className="text-amber-700 underline font-semibold">
-                Cancellation &amp; Refund Policy
-              </Link>{" "}
-              for complete details.
+            <h2 className="text-lg font-bold text-zinc-900">4. Open-Source License</h2>
+            <p className="text-xs text-zinc-600">
+              Source code is available on GitHub under the MIT License. You are free to inspect, fork, and audit how the extension operates locally in your browser.
             </p>
           </section>
 
@@ -111,15 +87,10 @@ export default function TermsPage() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="text-lg font-bold text-zinc-900">7. Account Suspension &amp; Termination</h2>
-            <p>
-              We reserve the right to suspend or terminate your access to the Service at our sole discretion, without prior notice, in the event of:
+            <h2 className="text-lg font-bold text-zinc-900">7. Acceptable Use</h2>
+            <p className="text-xs text-zinc-600">
+              You agree not to use the Service in violation of applicable laws or third-party AI provider terms of service.
             </p>
-            <ul className="list-disc pl-5 space-y-1 text-xs text-zinc-600">
-              <li>Fraudulent, abusive, or unauthorized payment chargebacks.</li>
-              <li>Attempted unauthorized reverse-engineering, security probing, or denial-of-service attacks on our infrastructure.</li>
-              <li>Material violation of these Terms or applicable local or international laws.</li>
-            </ul>
           </section>
 
           <section className="space-y-2">

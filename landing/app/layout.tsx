@@ -5,8 +5,8 @@ import { Analytics } from '@vercel/analytics/react';
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://ai-context-companion.vercel.app'),
-  title: 'AI Context Companion: never lose your AI workflow',
-  description: 'Improve prompts, track usage limits, and carry your context between ChatGPT, Claude, Gemini and more.',
+  title: 'AI Context Companion — 100% Free & Open Source AI Workflow Extension',
+  description: '100% free, no login required. Carry clean context & coding state between Claude, ChatGPT, Gemini, and DeepSeek with local secret redaction and usage radar.',
   alternates: {
     canonical: '/',
   },
@@ -22,16 +22,16 @@ export const metadata: Metadata = {
     },
   },
   openGraph: {
-    title: 'AI Context Companion: never lose your AI workflow',
-    description: 'Improve prompts, track usage limits, and carry your context between ChatGPT, Claude, Gemini and more.',
+    title: 'AI Context Companion — 100% Free & Open Source AI Workflow Extension',
+    description: '100% free, no login required. Carry clean context & coding state between Claude, ChatGPT, Gemini, and DeepSeek locally.',
     url: 'https://ai-context-companion.vercel.app',
     siteName: 'AI Context Companion',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'AI Context Companion: never lose your AI workflow',
-    description: 'Improve prompts, track usage limits, and carry your context between ChatGPT, Claude, Gemini and more.',
+    title: 'AI Context Companion — 100% Free & Open Source AI Workflow Extension',
+    description: '100% free, no login required. Carry clean context & coding state between Claude, ChatGPT, Gemini, and DeepSeek locally.',
   },
   verification: {
     google: '-J7LVktg0AHC5iUVVBmrO4duGbuP2q5CNo0Cnk33fu8',
