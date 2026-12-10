@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Btn, Card, Muted, useFlash, useItem } from '../ui';
 import { askTab } from '@/lib/tab';
-import { accountHintDismissedItem, getSettings, handoffsItem, pendingItem } from '@/lib/storage';
-import { supabase } from '@/lib/supabase';
+import { getSettings, handoffsItem, pendingItem, supportBannerDismissedAtItem } from '@/lib/storage';
+import { getActiveSupportUrl, shouldShowSupportPrompt } from '@/lib/support';
 import { buildHandoff, renderCapsule, sanitizeSecrets, type HandoffSections } from '@/lib/handoff';
 import { PROVIDERS, PROVIDER_IDS } from '@/lib/providers';
 import { formatTokenCount, estimateConversationTokens } from '@/lib/tokens';
@@ -22,16 +22,9 @@ export default function Handoff({ onOpenSettings }: { onOpenSettings?: () => voi
   const [err, setErr] = useState('');
   const [flash, setFlash] = useFlash();
   const [history, setHistory] = useItem<H[]>(handoffsItem, []);
-  const [hintDismissed, setHintDismissed] = useItem<boolean>(accountHintDismissedItem, false);
-  const [signedIn, setSignedIn] = useState(true);
+  const [supportDismissedAt, setSupportDismissedAt] = useItem<number>(supportBannerDismissedAtItem, 0);
+  const [handoffSuccess, setHandoffSuccess] = useState(false);
   const [mode, setMode] = useState<'chat' | 'code'>('chat');
-
-  useEffect(() => {
-    if (!supabase) return;
-    supabase.auth.getUser().then(({ data, error }) => {
-      if (!error) setSignedIn(!!data.user);
-    });
-  }, []);
 
   const capture = async () => {
     setBusy(true);
@@ -48,6 +41,7 @@ export default function Handoff({ onOpenSettings }: { onOpenSettings?: () => voi
       setText(r.text);
       setSanitizedCount(r.sanitizedCount);
       setEngineUsed(r.providerUsed);
+      setHandoffSuccess(true);
       if (r.error) {
         setFlash(`AI API key issue (${r.error.slice(0, 35)}). Switched to Local Mode.`);
       }
@@ -272,24 +266,25 @@ export default function Handoff({ onOpenSettings }: { onOpenSettings?: () => voi
         </Card>
       )}
 
-      {!signedIn && !hintDismissed && (
-        <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
-          <span className="text-white/70">
-            Want handoffs backed up across devices?{' '}
-            {onOpenSettings && (
-              <button
-                type="button"
-                onClick={onOpenSettings}
-                className="text-indigo-300 hover:text-indigo-200 font-semibold underline cursor-pointer"
-              >
-                Sign in in Settings
-              </button>
-            )}
+      {handoffSuccess && shouldShowSupportPrompt(supportDismissedAt) && (
+        <div className="rounded-xl border border-emerald-400/20 bg-emerald-500/10 px-3 py-2 flex items-center justify-between gap-2 text-[11px]">
+          <span className="text-white/80">
+            Saved you time?{' '}
+            <button
+              type="button"
+              onClick={async () => {
+                await setSupportDismissedAt(Date.now());
+                await browser.tabs.create({ url: getActiveSupportUrl() });
+              }}
+              className="text-emerald-300 hover:text-emerald-200 font-semibold underline cursor-pointer"
+            >
+              Support free development ↗
+            </button>
           </span>
           <button
             type="button"
             aria-label="Dismiss"
-            onClick={() => setHintDismissed(true)}
+            onClick={() => setSupportDismissedAt(Date.now())}
             className="text-white/35 hover:text-white/70 cursor-pointer"
           >
             ✕

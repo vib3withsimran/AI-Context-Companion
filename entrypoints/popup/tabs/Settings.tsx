@@ -1,11 +1,12 @@
 import { disableStreamReader, enableStreamReader } from '@/lib/stream-permission';
 import { useEffect, useState } from 'react';
 import { Btn, Card, Muted, useFlash, useItem } from '../ui';
-import { DEFAULT_SETTINGS, handoffsItem, settingsItem, userPlanItem } from '@/lib/storage';
+import { DEFAULT_SETTINGS, settingsItem } from '@/lib/storage';
 import { PROVIDERS, PROVIDER_IDS } from '@/lib/providers';
-import { submitFeedback, supabase, syncHandoffs } from '@/lib/supabase';
+import { SUPPORT_CONFIG } from '@/lib/support';
 import { testKeyConnection } from '@/lib/llm';
-import type { Handoff, LLMProvider } from '@/lib/types';
+import { browser } from '#imports';
+import type { LLMProvider } from '@/lib/types';
 
 const LLM_OPTIONS: { id: LLMProvider; name: string; tag: string; defaultModel: string }[] = [
   { id: 'local', name: 'Local Heuristics', tag: '₹0 / Zero Key', defaultModel: '' },
@@ -17,61 +18,24 @@ const LLM_OPTIONS: { id: LLMProvider; name: string; tag: string; defaultModel: s
 
 export default function Settings() {
   const [s, setS] = useItem(settingsItem, DEFAULT_SETTINGS);
-  const [handoffs, setHandoffs] = useItem<Handoff[]>(handoffsItem, []);
-  const [email, setEmail] = useState('');
-  const [pw, setPw] = useState('');
-  const [user, setUser] = useState<string | null>(null);
-  const [userPlan, setUserPlan] = useItem<'free' | 'pro' | 'team'>(userPlanItem, 'free');
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [testing, setTesting] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [feedbackText, setFeedbackText] = useState('');
-  const [feedbackEmail, setFeedbackEmail] = useState('');
   const [feedbackMsg, setFeedbackMsg] = useState('');
-  const [sendingFeedback, setSendingFeedback] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [flash, setFlash] = useFlash();
-
-  useEffect(() => {
-    const client = supabase;
-    if (!client) return;
-    client.auth.getUser().then(async ({ data }) => {
-      const u = data.user;
-      setUser(u?.email ?? null);
-      if (u) {
-        const { data: prof } = await client.from('profiles').select('plan').eq('id', u.id).single();
-        setUserPlan((prof?.plan === 'pro' || prof?.plan === 'team') ? prof.plan : 'free');
-      } else {
-        setUserPlan('free');
-      }
-    });
-  }, []);
 
   const limit = (p: keyof typeof s.limits) => ({ ...DEFAULT_SETTINGS.limits[p], ...s.limits?.[p] });
   const setLimit = (p: keyof typeof s.limits, k: 'messages' | 'windowHours', v: number) =>
     setS({ ...s, limits: { ...s.limits, [p]: { ...limit(p), [k]: Math.max(1, v || 1) } } });
 
-  const auth = async (mode: 'in' | 'up') => {
-    if (!supabase) return;
-    const fn = mode === 'in' ? supabase.auth.signInWithPassword : supabase.auth.signUp;
-    const { data, error } = await fn.call(supabase.auth, { email, password: pw });
-    if (error) return setFlash(error.message);
-    setUser(data.user?.email ?? null);
-    if (data.user) {
-      const { data: prof } = await supabase.from('profiles').select('plan').eq('id', data.user.id).single();
-      setUserPlan((prof?.plan === 'pro' || prof?.plan === 'team') ? prof.plan : 'free');
-    }
-    setFlash(mode === 'up' ? 'Check your email to confirm' : 'Signed in');
-  };
-
-  const sync = async () => {
-    try {
-      setHandoffs(await syncHandoffs(handoffs));
-      setFlash('Synced');
-    } catch (e: any) {
-      setFlash(e.message);
-    }
-  };
+  const auth = () => {};
+  const sync = () => {};
+  void auth;
+  void sync;
+  void flash;
+  void setFlash;
 
   const testKey = async () => {
     setTesting(true);
@@ -91,13 +55,12 @@ export default function Settings() {
     setTesting(false);
   };
 
-  const handleSendFeedback = async () => {
-    setSendingFeedback(true);
-    setFeedbackMsg('');
-    const res = await submitFeedback(feedbackText, feedbackEmail || user || undefined);
-    setFeedbackMsg(res.message);
-    setSendingFeedback(false);
-    if (res.ok) setFeedbackText('');
+  const handleSendFeedback = () => {
+    if (!feedbackText.trim()) return;
+    const body = encodeURIComponent(feedbackText.trim());
+    browser.tabs.create({ url: `${SUPPORT_CONFIG.GITHUB_REPO_URL}/issues/new?body=${body}` });
+    setFeedbackMsg('Opened GitHub Issues in a new tab.');
+    setFeedbackText('');
   };
 
   return (
@@ -345,86 +308,22 @@ export default function Settings() {
         />
       </label>
 
-      {/* Subscription & Plan Status */}
-      <Card className="flex flex-col gap-2 border border-indigo-500/30 bg-gradient-to-br from-indigo-950/40 via-purple-950/20 to-[#0e101f]">
+      {/* 100% Free & Open Source About Card */}
+      <Card className="flex flex-col gap-2 border border-emerald-500/25 bg-emerald-950/15">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="text-[13px] font-semibold text-white">Your Plan</span>
-            <span
-              className={`text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full ${userPlan === 'pro' || userPlan === 'team'
-                  ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30'
-                  : 'bg-white/10 text-white/70 border border-white/10'
-                }`}
-            >
-              {userPlan === 'team' ? '⚡ Team Member' : userPlan === 'pro' ? '⚡ Pro Member' : 'Free Tier'}
-            </span>
-          </div>
+          <span className="text-[13px] font-semibold text-white">100% Free &amp; Open Source</span>
           <a
-            href="https://ai-context-companion.vercel.app/#pricing"
+            href={SUPPORT_CONFIG.GITHUB_REPO_URL}
             target="_blank"
             rel="noreferrer"
-            className="text-[11px] font-medium text-indigo-400 hover:text-indigo-300 underline underline-offset-2 flex items-center gap-1"
+            className="text-[11px] font-medium text-emerald-300 hover:text-emerald-200 underline underline-offset-2"
           >
-            {userPlan === 'pro' || userPlan === 'team' ? 'Manage' : 'Upgrade (₹79/mo)'} ↗
+            GitHub (MIT) ↗
           </a>
         </div>
-        <p className="text-[11px] text-white/60 leading-relaxed">
-          {userPlan === 'pro' || userPlan === 'team'
-            ? 'Active: Cloud capsule backup and multi-device sync unlocked.'
-            : 'Unlock multi-device cloud backup and cross-browser handoff sync on our website.'}
+        <p className="text-[11px] text-white/65 leading-relaxed">
+          All features are free forever with no login required. Everything stays locally in your browser.
         </p>
-      </Card>
-
-      {/* Cloud Account & Cross-Device Sync */}
-      <Card className="flex flex-col gap-2">
-        <span className="text-[13px] font-medium">Cloud Sync (Supabase)</span>
-        {!supabase ? (
-          <Muted>Sync is disabled. Add Supabase keys to .env to enable multi-device sync.</Muted>
-        ) : user ? (
-          <>
-            <Muted>{user}</Muted>
-            <div className="flex gap-2">
-              <Btn className="flex-1" onClick={sync}>
-                Sync handoffs
-              </Btn>
-              <Btn
-                className="flex-1"
-                onClick={async () => {
-                  await supabase!.auth.signOut();
-                  setUser(null);
-                  setUserPlan('free');
-                }}
-              >
-                Sign out
-              </Btn>
-            </div>
-          </>
-        ) : (
-          <>
-            <input
-              className="field"
-              placeholder="Email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <input
-              className="field"
-              type="password"
-              placeholder="Password"
-              value={pw}
-              onChange={(e) => setPw(e.target.value)}
-            />
-            <div className="flex gap-2">
-              <Btn variant="primary" className="flex-1" onClick={() => auth('in')}>
-                Sign in
-              </Btn>
-              <Btn className="flex-1" onClick={() => auth('up')}>
-                Create account
-              </Btn>
-            </div>
-          </>
-        )}
-        {flash && <Muted>{flash}</Muted>}
       </Card>
 
       {/* Anonymous Diagnostics */}
@@ -458,21 +357,13 @@ export default function Settings() {
               value={feedbackText}
               onChange={(e) => setFeedbackText(e.target.value)}
             />
-            {!user && (
-              <input
-                className="field text-[11px]"
-                placeholder="Your email (optional, for reply)"
-                value={feedbackEmail}
-                onChange={(e) => setFeedbackEmail(e.target.value)}
-              />
-            )}
             <Btn
               variant="primary"
               onClick={handleSendFeedback}
-              disabled={sendingFeedback || !feedbackText.trim()}
+              disabled={!feedbackText.trim()}
               className="!py-1 text-[11px]"
             >
-              {sendingFeedback ? 'Submitting…' : 'Submit Feedback'}
+              Open GitHub Issue
             </Btn>
             {feedbackMsg && <p className="text-[10px] text-emerald-300">{feedbackMsg}</p>}
             <p className="pt-1 text-[10px] text-white/40">
