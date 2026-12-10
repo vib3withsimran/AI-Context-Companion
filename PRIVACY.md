@@ -50,6 +50,7 @@ AI Context Companion is 100% free and open source (MIT). Links to voluntary crea
 - **Zero External Telemetry:** External analytics and crash reporting SDKs (PostHog and Sentry) are not bundled or active in the extension. Zero diagnostic network requests are made.
 
 ### D. Landing Website
+- **Voluntary Support (Razorpay):** On our marketing website, optional custom-amount contributions are processed by Razorpay. We do not store credit card numbers, CVVs, or banking credentials on our servers, and no login or feature gating applies.
 - **Uninstall Feedback (Optional):** If you submit optional uninstall feedback on our website (`/api/uninstall-feedback`), only the selected reason and optional comment you submit are stored in our feedback database.
 - **Web3Forms:** Inquiries submitted through our website contact form are transmitted securely via Web3Forms to our support team.
 - **Vercel Analytics:** Our marketing website (`ai-context-companion.vercel.app`) collects privacy-friendly, cookieless traffic metrics.

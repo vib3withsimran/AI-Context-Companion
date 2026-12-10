@@ -99,9 +99,9 @@ export default function PrivacyPage() {
               </div>
 
               <div className="p-3.5 rounded-xl bg-white border border-stone-200 text-xs space-y-1">
-                <strong className="text-zinc-900 block font-semibold">E. Website Services (Feedback &amp; Contact)</strong>
+                <strong className="text-zinc-900 block font-semibold">E. Website Services (Voluntary Support, Feedback &amp; Contact)</strong>
                 <p className="text-zinc-600">
-                  On our marketing website, optional uninstall feedback is stored in Supabase without user accounts, Web3Forms processes support inquiries submitted via the contact form, and Vercel Analytics records privacy-friendly traffic metrics.
+                  On our marketing website, optional custom-amount voluntary contributions are processed securely by Razorpay (we never store credit card numbers or banking credentials, and no account or feature gating applies), optional uninstall feedback is stored in Supabase without user accounts, Web3Forms processes support inquiries submitted via the contact form, and Vercel Analytics records privacy-friendly traffic metrics.
                 </p>
               </div>
             </div>

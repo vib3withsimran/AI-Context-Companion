@@ -39,6 +39,7 @@ import IntroAnimation from "@/components/ui/scroll-morph-hero";
 import ScatteredAbout from "@/components/ui/scattered-about";
 import { BentoGrid, BentoCard } from "@/components/ui/bento-grid";
 import { SUPPORT_CONFIG, getVisibleSupportButtons } from "@/lib/support";
+import SupportCheckout from "@/components/SupportCheckout";
 const Compare = dynamic(() => import("@/components/ui/compare").then((m) => m.Compare), { ssr: false });
 const Testimonials3D = dynamic(() => import("@/components/ui/3d-testimonials"), { ssr: false });
 const DotMatrixFeatureAccordion = dynamic(() => import("@/components/ui/dot-matrix-feature-accordion"), { ssr: false });
@@ -826,6 +827,8 @@ export default function LandingPage() {
                 If this tool really helped you, help me keep it free forever. If you want AI Context Companion to stay free with zero ads and zero logins, support me by:
               </p>
             </div>
+
+            <SupportCheckout />
 
             <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
               {getVisibleSupportButtons().map((btn) => (
