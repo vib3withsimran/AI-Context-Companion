@@ -28,7 +28,7 @@ export default function PrivacyPage() {
           <h1 className="text-3xl font-extrabold tracking-tight text-zinc-900">
             Privacy Policy &amp; Data Disclosure
           </h1>
-          <p className="text-xs text-zinc-500">Last updated: November 24, 2026</p>
+          <p className="text-xs text-zinc-500">Last updated: December 10, 2026</p>
         </div>
 
         <div className="space-y-6 text-sm text-zinc-700 leading-relaxed">
@@ -42,7 +42,7 @@ export default function PrivacyPage() {
               AI Context Companion is built on a <strong>client-first privacy architecture</strong>. By default, your prompts, chat transcripts, code diffs, and mental models stay completely within your local Chrome browser storage (`chrome.storage.local`).
             </p>
             <p className="text-xs text-zinc-600">
-              We do not run centralized proxy servers that intercept your conversations. Context extraction, secret sanitization, and Markdown formatting occur entirely on your own machine.
+              We do not run centralized proxy servers that intercept your conversations. Context extraction, secret sanitization, and Markdown formatting occur entirely on your own machine. Automatic coding-state snapshots run by default only on <code>claude.ai</code> (stored locally in extension-origin IndexedDB with a 7-day TTL and a Clear button); other providers capture only on manual click unless you enable <strong>Coding mode</strong> in Settings.
             </p>
           </section>
 
