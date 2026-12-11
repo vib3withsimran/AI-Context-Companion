@@ -1,0 +1,47 @@
+name: Assignment Expiration
+
+on:
+  schedule:
+    # Runs once daily at 02:15 UTC (GitHub Actions cron may be delayed under load)
+    - cron: '15 2 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Preview reminders and expirations without mutating issues'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  issues: write
+  pull-requests: read
+
+concurrency:
+  group: issue-assignments-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  expire-stale-assignments:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check and expire stale assignments
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { runAssignmentExpiry } = await import(
+              `${process.env.GITHUB_WORKSPACE}/.github/scripts/assignment-policy.mjs`
+            );
+            const dryRun = ${{ inputs.dry_run == true }};
+            const summary = await runAssignmentExpiry({
+              github,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              dryRun,
+            });
+            core.info(JSON.stringify(summary, null, 2));
+            if (summary.errors.length > 0) {
+              core.warning(`Encountered ${summary.errors.length} per-issue API error(s).`);
+            }
