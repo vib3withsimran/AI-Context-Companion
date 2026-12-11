@@ -272,3 +272,35 @@ body {
   justify-content: flex-end;
   gap: 10px;
 }
+
+.byok-box {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.byok-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.field {
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 13px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  outline: none;
+}
+
+.field:focus {
+  border-color: var(--accent);
+}
+
+.field-key {
+  flex: 1;
+  min-width: 190px;
+}
