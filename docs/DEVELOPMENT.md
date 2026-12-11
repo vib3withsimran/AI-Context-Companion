@@ -111,6 +111,8 @@ pnpm exec prettier --write path/to/file.ts path/to/component.tsx
 
 Configuration lives in [.prettierrc.json](../.prettierrc.json), [.prettierignore](../.prettierignore), and [.editorconfig](../.editorconfig). Dependencies, lockfiles, build outputs, generated framework files, and binary/media assets are ignored.
 
+**Note**: `landing/` uses double quotes via a Prettier override (`singleQuote: false`) so its existing style is preserved when repo-wide formatting runs.
+
 Repository-wide formatting is intentionally deferred; avoid running `pnpm run format` over the whole repository in unrelated pull requests. There is currently no ESLint configuration. If ESLint is introduced, add `eslint-config-prettier` before enabling formatting checks in CI.
 
 ---
