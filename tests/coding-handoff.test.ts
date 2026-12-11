@@ -311,10 +311,10 @@ describe('Coding-Aware Handoff (Phase A)', () => {
   });
 
   it('aborts streaming inflate on zip bomb exceeding total byte cap', () => {
-    // Highly compressible repeated text (> 20 MB total across 120 files of 180 KB each)
+    // Highly compressible repeated quote byte (> 20 MB total across 105 files of 200 KB each)
     const entries: Record<string, Uint8Array> = {};
-    const chunk = strToU8('a'.repeat(180 * 1024));
-    for (let i = 0; i < 120; i++) {
+    const chunk = new Uint8Array(200 * 1024).fill(0x27);
+    for (let i = 0; i < 105; i++) {
       entries[`dir/file_${i}.txt`] = chunk;
     }
     const zipped = zipSync(entries, { level: 1 });
@@ -322,7 +322,7 @@ describe('Coding-Aware Handoff (Phase A)', () => {
     const res = parseZipBuffer(zipped, 'claude', 1000);
     expect(res.totalBytes).toBeLessThanOrEqual(ZIP_CAPS.MAX_TOTAL_BYTES);
     expect(res.skipped.oversized).toBeGreaterThanOrEqual(1);
-  }, 15_000);
+  });
 
   it('detects declared originalSize mismatch after inflation', () => {
     const zipped = zipSync({ 'src/a.ts': strToU8('export const a = 12345;') }, { level: 0 });

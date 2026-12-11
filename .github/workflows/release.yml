@@ -1,0 +1,144 @@
+name: Draft Extension Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  draft-release:
+    name: Build, Verify & Draft GitHub Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate tag format, branch ancestry, and version consistency
+        id: meta
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ ! "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+            echo "Invalid semantic version tag: $TAG (expected vX.Y.Z or vX.Y.Z-prerelease)"
+            exit 1
+          fi
+
+          VERSION="${TAG#v}"
+          IS_PRERELEASE="false"
+          if [[ "$VERSION" == *-* ]]; then
+            IS_PRERELEASE="true"
+          fi
+
+          git fetch origin main --depth=0 || true
+          if ! git merge-base --is-ancestor "${GITHUB_SHA}" origin/main; then
+            echo "Tagged commit ${GITHUB_SHA} is not an ancestor of origin/main. Refusing release."
+            exit 1
+          fi
+
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          if [ "$PKG_VERSION" != "$VERSION" ]; then
+            echo "Version mismatch: tag is v${VERSION} but package.json has ${PKG_VERSION}"
+            exit 1
+          fi
+
+          if ! grep -qE "^## \[${VERSION//./\\.}\]" CHANGELOG.md; then
+            echo "CHANGELOG.md does not contain a section header for [${VERSION}]."
+            exit 1
+          fi
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
+
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          node -e '
+            const fs = require("fs");
+            const version = process.env.VERSION;
+            const text = fs.readFileSync("CHANGELOG.md", "utf8");
+            const escaped = version.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const re = new RegExp(`^## \\[${escaped}\\][^\\n]*\\n([\\s\\S]*?)(?=^## \\[|\\Z)`, "m");
+            const m = text.match(re);
+            const body = m ? m[1].trim() : `Release v${version}`;
+            fs.writeFileSync("/tmp/release-notes.md", body + "\n");
+          '
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck TypeScript
+        run: pnpm run compile
+
+      - name: Run Unit Tests
+        run: pnpm test
+
+      - name: Build Extension (Chrome MV3)
+        run: pnpm run build
+
+      - name: Package Extension (.zip)
+        run: pnpm run zip
+
+      - name: Verify Extension Package & Generate SHA-256 Checksum
+        id: pkg
+        run: |
+          ZIP_PATH=$(ls -1 .output/*.zip | head -n 1)
+          test -n "$ZIP_PATH"
+          echo "Inspecting $ZIP_PATH"
+          unzip -l "$ZIP_PATH" | grep -q "manifest.json"
+          if unzip -l "$ZIP_PATH" | grep -E "(\.env|\.map|promo-video/|landing/|node_modules/|\.git/)"; then
+            echo "Disallowed file found inside release zip!"
+            exit 1
+          fi
+
+          ZIP_DIR=$(dirname "$ZIP_PATH")
+          ZIP_NAME=$(basename "$ZIP_PATH")
+          (cd "$ZIP_DIR" && sha256sum "$ZIP_NAME" > "${ZIP_NAME}.sha256")
+          echo "zip_path=${ZIP_PATH}" >> "$GITHUB_OUTPUT"
+          echo "sha_path=${ZIP_PATH}.sha256" >> "$GITHUB_OUTPUT"
+
+      - name: Create or Update Draft GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          IS_PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+          ZIP_PATH: ${{ steps.pkg.outputs.zip_path }}
+          SHA_PATH: ${{ steps.pkg.outputs.sha_path }}
+        run: |
+          PRERELEASE_FLAG=""
+          if [ "$IS_PRERELEASE" = "true" ]; then
+            PRERELEASE_FLAG="--prerelease"
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ZIP_PATH" "$SHA_PATH" --clobber
+            gh release edit "$TAG" --draft --notes-file /tmp/release-notes.md $PRERELEASE_FLAG
+          else
+            gh release create "$TAG" "$ZIP_PATH" "$SHA_PATH" \
+              --draft \
+              $PRERELEASE_FLAG \
+              --title "$TAG" \
+              --notes-file /tmp/release-notes.md
+          fi

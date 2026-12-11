@@ -5,11 +5,61 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: Detect Changed Projects
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      extension: ${{ steps.filter.outputs.extension }}
+      landing: ${{ steps.filter.outputs.landing }}
+      promo_video: ${{ steps.filter.outputs.promo_video }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Filter changed paths
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            extension:
+              - 'entrypoints/**'
+              - 'lib/**'
+              - 'components/**'
+              - 'hooks/**'
+              - 'utils/**'
+              - 'tests/**'
+              - 'public/**'
+              - '.github/scripts/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'wxt.config.ts'
+              - 'tsconfig.json'
+              - 'vitest.config.ts'
+              - '.github/workflows/ci.yml'
+            landing:
+              - 'landing/**'
+              - '.github/workflows/ci.yml'
+            promo_video:
+              - 'promo-video/**'
+              - '.github/workflows/ci.yml'
+
   extension-ci:
     name: Build, Test & Package Extension
+    needs: changes
+    if: ${{ needs.changes.outputs.extension == 'true' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout repository
@@ -29,6 +79,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Future ESLint / Prettier checks (community starter issues) will run here.
+
       - name: Typecheck TypeScript
         run: pnpm run compile
 
@@ -41,6 +93,17 @@ jobs:
       - name: Package Extension (.zip)
         run: pnpm run zip
 
+      - name: Validate Extension Package
+        run: |
+          ZIP_PATH=$(ls -1 .output/*.zip | head -n 1)
+          test -n "$ZIP_PATH"
+          echo "Inspecting $ZIP_PATH"
+          unzip -l "$ZIP_PATH" | grep -q "manifest.json"
+          if unzip -l "$ZIP_PATH" | grep -E "(\.env|\.map)$"; then
+            echo "Unexpected .env or sourcemap file found in extension zip!"
+            exit 1
+          fi
+
       - name: Upload Extension Artifact
         uses: actions/upload-artifact@v4
         with:
@@ -50,7 +113,40 @@ jobs:
 
   landing-ci:
     name: Build Landing Page
+    needs: changes
+    if: ${{ needs.changes.outputs.landing == 'true' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: landing/package-lock.json
+
+      - name: Install Landing Dependencies
+        working-directory: ./landing
+        run: npm ci
+
+      - name: Typecheck Landing TypeScript
+        working-directory: ./landing
+        run: npx tsc --noEmit
+
+      - name: Build Next.js Landing
+        working-directory: ./landing
+        run: npm run build
+
+  promo-video-ci:
+    name: Validate Promo Video TypeScript & Assets
+    needs: changes
+    if: ${{ needs.changes.outputs.promo_video == 'true' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
@@ -61,10 +157,43 @@ jobs:
         with:
           node-version: 20
 
-      - name: Install Landing Dependencies
-        working-directory: ./landing
-        run: npm install
+      - name: Install Promo Video Dependencies
+        working-directory: ./promo-video
+        run: npm install --no-audit --no-fund
 
-      - name: Build Next.js Landing
-        working-directory: ./landing
-        run: npm run build
+      - name: Typecheck Promo Video TypeScript
+        working-directory: ./promo-video
+        run: npm run typecheck
+
+      - name: Verify Promo Video Entry & Public Assets
+        working-directory: ./promo-video
+        run: |
+          test -f src/Root.tsx
+          test -d public
+
+  ci-summary:
+    name: CI Summary
+    needs: [changes, extension-ci, landing-ci, promo-video-ci]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Evaluate job results
+        run: |
+          echo "changes=${{ needs.changes.result }}"
+          echo "extension-ci=${{ needs.extension-ci.result }}"
+          echo "landing-ci=${{ needs.landing-ci.result }}"
+          echo "promo-video-ci=${{ needs.promo-video-ci.result }}"
+
+          for result in \
+            "${{ needs.changes.result }}" \
+            "${{ needs.extension-ci.result }}" \
+            "${{ needs.landing-ci.result }}" \
+            "${{ needs.promo-video-ci.result }}"; do
+            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
+              echo "CI failed or was cancelled (status: $result)."
+              exit 1
+            fi
+          done
+          echo "All applicable CI checks passed."
