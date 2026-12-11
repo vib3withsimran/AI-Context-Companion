@@ -1,0 +1,45 @@
+name: Issue Assignment Commands
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  issues: write
+  pull-requests: read
+
+concurrency:
+  group: issue-assignments-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  handle-command:
+    if: >-
+      !github.event.issue.pull_request &&
+      github.event.comment.user.type != 'Bot' &&
+      (
+        startsWith(github.event.comment.body, '/assign') ||
+        startsWith(github.event.comment.body, '/unassign') ||
+        startsWith(github.event.comment.body, '/extend')
+      )
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Execute assignment command
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { handleIssueCommentCommand } = await import(
+              `${process.env.GITHUB_WORKSPACE}/.github/scripts/assignment-policy.mjs`
+            );
+            await handleIssueCommentCommand({
+              github,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issueNumber: context.issue.number,
+              requester: context.payload.comment.user.login,
+              authorAssociation: context.payload.comment.author_association,
+              commentBody: context.payload.comment.body,
+            });

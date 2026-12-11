@@ -14,11 +14,14 @@ To avoid duplicate work and wasted effort, please follow this workflow before wr
    - **Feature Request** (`enhancement` + `needs-triage`)
    - **Documentation Improvement** (`documentation` + `needs-triage`)
    - **Design & Motion Improvement** (`design` + `needs-triage`)
-3. **Wait for maintainer approval** of the issue scope before implementing. New issues start with `needs-triage`; once the maintainer approves the scope, the issue is marked `ready-for-contribution`.
-4. **Work only after you are assigned** to the issue. Do not work on issues assigned to someone else.
-   - *Manual assignment (current)*: Comment on an approved `ready-for-contribution` issue asking to be assigned and wait for `@vib3withsimran` to assign you.
-   - *Planned `/assign` automation*: Automated `/assign` bot commands on approved issues are **planned** for a future phase and are **not active yet**.
-5. **Communicate early**: If you hit a blocker or need to step away from an assigned issue, leave a short update on the issue so others know its status.
+3. **Wait for maintainer approval** of the issue scope before implementing. New issues start with `needs-triage`; once `@vib3withsimran` approves the scope, the issue is marked `ready-for-contribution`. Contributors may create and claim their own approved issues, but cannot approve their own issues.
+4. **Claim with `/assign`** (up to **3** open assigned issues at a time). Do not work on issues assigned to someone else.
+   - Comment `/assign` on any open `ready-for-contribution` issue to self-assign (or `/unassign` to step away).
+   - **7-day duration**: Assignments send a reminder at ~6 days and expire automatically after 7 days (on the first scheduled run after the deadline) unless you have an **open linked PR** (`Closes #...`) under review or request a maintainer `/extend` in the comments.
+   - See [docs/GITHUB_AUTOMATION.md](docs/GITHUB_AUTOMATION.md) for full automation details.
+5. **Communicate early**: If you hit a blocker or need an extension, leave a progress update on the issue before expiration.
+
+If you find AI Context Companion useful, starring the repository is always appreciated as a community gesture (never required for contributing).
 
 ---
 
