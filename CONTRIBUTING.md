@@ -9,10 +9,15 @@ Thank you for helping make **AI Context Companion** better! This project is main
 To avoid duplicate work and wasted effort, please follow this workflow before writing code:
 
 1. **Search existing issues** first to check whether your bug or idea is already tracked.
-2. **Always start with an issue** before opening a Pull Request (PR).
-3. **Wait for maintainer approval** of the issue scope before implementing.
+2. **Always start with an issue** before opening a Pull Request (PR). Choose the matching form in the issue chooser:
+   - **Bug Report** (`bug` + `needs-triage`)
+   - **Feature Request** (`enhancement` + `needs-triage`)
+   - **Documentation Improvement** (`documentation` + `needs-triage`)
+   - **Design & Motion Improvement** (`design` + `needs-triage`)
+3. **Wait for maintainer approval** of the issue scope before implementing. New issues start with `needs-triage`; once the maintainer approves the scope, the issue is marked `ready-for-contribution`.
 4. **Work only after you are assigned** to the issue. Do not work on issues assigned to someone else.
-   - *Note on `/assign` automation*: Automated `/assign` bot commands on approved issues are **planned** for a future phase and are **not active yet**. For now, comment on an approved issue asking to be assigned and wait for the maintainer to assign you.
+   - *Manual assignment (current)*: Comment on an approved `ready-for-contribution` issue asking to be assigned and wait for `@vib3withsimran` to assign you.
+   - *Planned `/assign` automation*: Automated `/assign` bot commands on approved issues are **planned** for a future phase and are **not active yet**.
 5. **Communicate early**: If you hit a blocker or need to step away from an assigned issue, leave a short update on the issue so others know its status.
 
 ---

@@ -1,0 +1,111 @@
+name: Bug Report
+description: Report a bug in the extension, landing website, or video studio
+title: "[Bug]: "
+labels: ["bug", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please read [CONTRIBUTING.md](https://github.com/vib3withsimran/AI-Context-Companion/blob/main/CONTRIBUTING.md) first.
+        **Issue-first policy**: Submitting an issue starts triage — it does not authorize implementation until the maintainer approves the scope and assigns the issue.
+        **Privacy warning**: Never paste API keys, tokens, personal data, or private chat transcripts.
+
+  - type: input
+    id: version
+    attributes:
+      label: Extension or Project Version
+      description: e.g. 1.3.0, or main commit hash
+      placeholder: "1.3.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: feature
+    attributes:
+      label: Affected Feature
+      options:
+        - Usage Tracker
+        - Prompt Improver
+        - Chat Handoff
+        - Code Handoff
+        - Welcome / Settings / Popup UI
+        - Landing Website
+        - Remotion Video Studio (promo-video)
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: provider
+    attributes:
+      label: Affected AI Provider (if applicable)
+      options:
+        - Not applicable
+        - Claude (claude.ai)
+        - ChatGPT (chatgpt.com)
+        - Gemini (gemini.google.com)
+        - DeepSeek (chat.deepseek.com)
+        - Perplexity (perplexity.ai)
+        - Grok (grok.com)
+        - Copilot (copilot.microsoft.com)
+    validations:
+      required: false
+
+  - type: input
+    id: environment
+    attributes:
+      label: Browser & Operating System (if applicable)
+      placeholder: "Chrome 131 on Windows 11"
+    validations:
+      required: false
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description
+      description: Clear, concise summary of what went wrong.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open ...
+        2. Click ...
+        3. Observe ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual Behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Screenshots or Sanitized Logs (optional)
+      description: Redact any API keys, tokens, or personal conversations before attaching.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Pre-Submission Checks
+      options:
+        - label: I searched existing issues and confirmed this is not a duplicate.
+          required: true
+        - label: I removed all API keys, secrets, personal data, and private chat content.
+          required: true

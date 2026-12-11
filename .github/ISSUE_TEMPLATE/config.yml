@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Contribution Guidelines
+    url: https://github.com/vib3withsimran/AI-Context-Companion/blob/main/CONTRIBUTING.md
+    about: Read our issue-first workflow, setup steps, and PR rules before contributing.
+  - name: Report a Security Vulnerability
+    url: https://github.com/vib3withsimran/AI-Context-Companion/blob/main/SECURITY.md
+    about: Please report security issues privately instead of opening a public issue.

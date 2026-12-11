@@ -1,0 +1,65 @@
+name: Design & Motion Improvement
+description: Propose UI/UX, accessibility, website, or Remotion motion-design improvements
+title: "[Design]: "
+labels: ["design", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        We welcome UI/UX, accessibility, website, and Remotion motion-design proposals! Please read [CONTRIBUTING.md](https://github.com/vib3withsimran/AI-Context-Companion/blob/main/CONTRIBUTING.md).
+        **Issue-first policy**: Submitting an issue does not authorize implementation until the maintainer approves the scope and assigns the issue.
+        **Privacy & licensing warning**: Do not attach private conversations, real keys, or unlicensed third-party media.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Project Area
+      options:
+        - Extension Popup UI/UX
+        - Extension Welcome / Onboarding UI
+        - Landing Website (landing/)
+        - Remotion Cinematic Compositions (promo-video/)
+        - Accessibility
+        - Animations & Visual Design
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Current Design Problem
+      description: What visual, UX, motion, or accessibility issue should be improved?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Improvement
+    validations:
+      required: true
+
+  - type: textarea
+    id: references
+    attributes:
+      label: Mockups or Visual References (optional)
+      description: Link or attach sanitized screenshots, Figma frames, or still frames.
+    validations:
+      required: false
+
+  - type: textarea
+    id: benefit
+    attributes:
+      label: Expected User Benefit
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Pre-Submission Checks
+      options:
+        - label: I searched existing issues and confirmed this is not a duplicate.
+          required: true
+        - label: I confirm any submitted assets/mockups contain no private data and comply with open-source licensing.
+          required: true

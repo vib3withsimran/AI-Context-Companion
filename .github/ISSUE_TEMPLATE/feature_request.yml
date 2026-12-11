@@ -1,0 +1,74 @@
+name: Feature Request
+description: Propose a new feature or workflow improvement
+title: "[Feature]: "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for suggesting an improvement! Please review [CONTRIBUTING.md](https://github.com/vib3withsimran/AI-Context-Companion/blob/main/CONTRIBUTING.md) before submitting.
+        **Issue-first policy**: Wait for maintainer approval and assignment before writing code. Automated `/assign` is not enabled yet.
+        **Privacy warning**: Never include API keys, private chats, or personal data.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Project Area
+      options:
+        - Browser Extension (Usage Tracker)
+        - Browser Extension (Prompt Improver)
+        - Browser Extension (Chat Handoff)
+        - Browser Extension (Code Handoff)
+        - Browser Extension (Popup / Welcome / Settings)
+        - Landing Website (landing/)
+        - Video Studio (promo-video/)
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or User Need
+      description: What workflow pain or limitation does this solve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed Solution
+      description: Describe how you envision this working.
+    validations:
+      required: true
+
+  - type: textarea
+    id: benefit
+    attributes:
+      label: Expected Benefit
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered (optional)
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context (optional)
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Pre-Submission Checks
+      options:
+        - label: I searched existing issues and confirmed this is not a duplicate.
+          required: true
+        - label: I understand that submitting this issue does not authorize implementation until approved and assigned.
+          required: true
