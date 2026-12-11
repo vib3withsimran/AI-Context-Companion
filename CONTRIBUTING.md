@@ -11,9 +11,11 @@ To avoid duplicate work and wasted effort, please follow this workflow before wr
 1. **Search existing issues** first to check whether your bug or idea is already tracked.
 2. **Always start with an issue** before opening a Pull Request (PR). Choose the matching form in the issue chooser:
    - **Bug Report** (`bug` + `needs-triage`)
-   - **Feature Request** (`enhancement` + `needs-triage`)
+   - **Feature Request** (`enhancement` + `needs-triage`) — for brand-new features
+   - **Enhancement** (`enhancement` + `needs-triage`) — for improving existing functionality
    - **Documentation Improvement** (`documentation` + `needs-triage`)
    - **Design & Motion Improvement** (`design` + `needs-triage`)
+   - **Technical Improvement** (`chore` + `needs-triage`) — for tooling, testing, refactoring, CI/CD, or maintenance
 3. **Wait for maintainer approval** of the issue scope before implementing. New issues start with `needs-triage`; once `@vib3withsimran` approves the scope, the issue is marked `ready-for-contribution`. Contributors may create and claim their own approved issues, but cannot approve their own issues.
 4. **Claim with `/assign`** (up to **3** open assigned issues at a time). Do not work on issues assigned to someone else.
    - Comment `/assign` on any open `ready-for-contribution` issue to self-assign (or `/unassign` to step away).

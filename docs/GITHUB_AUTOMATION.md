@@ -10,8 +10,10 @@ AI Context Companion uses GitHub Actions to enforce the **issue-first** contribu
 |---|---|---|---|
 | **Issue Assignment Commands** | [.github/workflows/assign.yml](../.github/workflows/assign.yml) | `issue_comment` (`created` on issues, non-bot) | `issues: write`, `pull-requests: read` |
 | **Assignment Expiration** | [.github/workflows/assignment-expiry.yml](../.github/workflows/assignment-expiry.yml) | Daily `schedule` (`02:15 UTC`) + `workflow_dispatch` (`dry_run`) | `issues: write`, `pull-requests: read` |
+| **Sync Repository Labels** | [.github/workflows/labels.yml](../.github/workflows/labels.yml) | `push` to `main` (`.github/labels.yml`) + `workflow_dispatch` (`dry_run`) | `issues: write` |
+| **PR Policy Check (Advisory)** | [.github/workflows/pr-policy.yml](../.github/workflows/pr-policy.yml) | `pull_request_target` (`opened`, `edited`, `reopened`, `synchronize`, `ready_for_review`) | `pull-requests: write`, `issues: read` |
 
-Both workflows share `.github/scripts/assignment-policy.mjs` and run inside the same repository-wide concurrency group:
+`assign.yml` and `assignment-expiry.yml` share `.github/scripts/assignment-policy.mjs` and run inside the same repository-wide concurrency group:
 
 ```yaml
 concurrency:
@@ -19,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 ```
 
-`cancel-in-progress: false` ensures concurrent `/assign`, `/unassign`, `/extend`, and scheduled expiration runs execute sequentially without cancelling an active mutation.
+`cancel-in-progress: false` serializes concurrent `/assign`, `/unassign`, `/extend`, and scheduled expiration runs without cancelling an active mutation. *(GitHub Actions limits each concurrency group to 1 running job + 1 pending job; if >2 events arrive simultaneously, intermediate queued runs can be superseded by the newest queued run, so all commands re-fetch fresh issue state before mutating.)*
 
 ---
 
@@ -41,3 +43,10 @@ concurrency:
    - Maintainers (`OWNER`, `MEMBER`, `COLLABORATOR`) can comment `/extend` to add **7 days** from the current UTC time (`<!-- assignment-extended:<login>:<untilIso> -->`).
 6. **Re-Claim Cooldown**:
    - Immediately re-claiming an issue within **24 hours** of unassignment or expiration is blocked for non-maintainers to prevent resetting the 7-day clock.
+7. **Advisory PR Policy Check (`pr-policy.yml`)**:
+   - Runs on `pull_request_target` using **base-branch (`main`) scripts only** — never checks out or executes untrusted PR head code.
+   - Verifies external PRs reference an open, `ready-for-contribution` same-repo issue via `Closes #N`, `Fixes #N`, or `Resolves #N` where the PR author is assigned (exempting maintainers and `dependabot[bot]`).
+   - Posts/updates a single advisory comment (`<!-- pr-policy-advisory -->`) and never auto-closes PRs.
+   - **Re-running**: Edit the PR description, push a commit, or re-run the workflow in Actions after approval/assignment.
+8. **Label Synchronization (`labels.yml`)**:
+   - Validates and syncs [.github/labels.yml](../.github/labels.yml) on merge to `main` (or manually via `workflow_dispatch` with optional `dry_run`), preserving unrelated labels.

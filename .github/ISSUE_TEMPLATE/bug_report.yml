@@ -60,45 +60,28 @@ body:
       required: false
 
   - type: textarea
-    id: description
+    id: details
     attributes:
-      label: Bug Description
-      description: Clear, concise summary of what went wrong.
+      label: Bug Details
+      description: Fill in each section below. Redact any API keys, tokens, or personal conversations before submitting.
+      value: |
+        ### Bug Description
+
+
+        ### Steps to Reproduce
+        1. 
+        2. 
+
+        ### Expected Behavior
+
+
+        ### Actual Behavior
+
+
+        ### Screenshots or Sanitized Logs (optional)
+
     validations:
       required: true
-
-  - type: textarea
-    id: steps
-    attributes:
-      label: Steps to Reproduce
-      placeholder: |
-        1. Open ...
-        2. Click ...
-        3. Observe ...
-    validations:
-      required: true
-
-  - type: textarea
-    id: expected
-    attributes:
-      label: Expected Behavior
-    validations:
-      required: true
-
-  - type: textarea
-    id: actual
-    attributes:
-      label: Actual Behavior
-    validations:
-      required: true
-
-  - type: textarea
-    id: logs
-    attributes:
-      label: Screenshots or Sanitized Logs (optional)
-      description: Redact any API keys, tokens, or personal conversations before attaching.
-    validations:
-      required: false
 
   - type: checkboxes
     id: confirmations

@@ -27,41 +27,27 @@ body:
       required: true
 
   - type: textarea
-    id: problem
+    id: details
     attributes:
-      label: Problem or User Need
-      description: What workflow pain or limitation does this solve?
+      label: Feature Details
+      description: Fill in the sections below to describe the problem and your proposed solution.
+      value: |
+        ### Problem or User Need
+
+
+        ### Proposed Solution
+
+
+        ### Expected Benefit
+
+
+        ### Alternatives Considered (optional)
+
+
+        ### Additional Context (optional)
+
     validations:
       required: true
-
-  - type: textarea
-    id: solution
-    attributes:
-      label: Proposed Solution
-      description: Describe how you envision this working.
-    validations:
-      required: true
-
-  - type: textarea
-    id: benefit
-    attributes:
-      label: Expected Benefit
-    validations:
-      required: true
-
-  - type: textarea
-    id: alternatives
-    attributes:
-      label: Alternatives Considered (optional)
-    validations:
-      required: false
-
-  - type: textarea
-    id: context
-    attributes:
-      label: Additional Context (optional)
-    validations:
-      required: false
 
   - type: checkboxes
     id: confirmations

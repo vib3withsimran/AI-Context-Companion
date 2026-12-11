@@ -1,0 +1,43 @@
+name: Sync Repository Labels
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/labels.yml'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Validate and preview label changes without mutating GitHub labels'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  issues: write
+
+jobs:
+  sync-labels:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate and sync .github/labels.yml
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const { syncLabels } = await import(
+              `${process.env.GITHUB_WORKSPACE}/.github/scripts/labels-sync.mjs`
+            );
+            const yamlText = fs.readFileSync(`${process.env.GITHUB_WORKSPACE}/.github/labels.yml`, 'utf8');
+            const dryRun = ${{ inputs.dry_run == true }};
+            const result = await syncLabels({
+              github,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              yamlText,
+              dryRun,
+            });
+            core.info(JSON.stringify(result, null, 2));
