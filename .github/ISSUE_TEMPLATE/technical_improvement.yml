@@ -1,0 +1,73 @@
+name: Technical Improvement
+description: Propose testing, refactoring, tooling, CI/CD, performance, or maintenance work
+title: "[Tech]: "
+labels: ["chore", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form for engineering, testing, refactoring, tooling, or maintenance improvements. See [CONTRIBUTING.md](https://github.com/vib3withsimran/AI-Context-Companion/blob/main/CONTRIBUTING.md).
+        **Issue-first policy**: Wait for maintainer approval and assignment before implementing.
+        **Privacy warning**: Never include API keys, credentials, or private conversations.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Project Area
+      options:
+        - Browser Extension (Root)
+        - Landing Website (landing/)
+        - Video Studio (promo-video/)
+        - CI/CD & GitHub Automation
+        - Cross-Project / Repository
+    validations:
+      required: true
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Improvement Category
+      options:
+        - Developer tooling
+        - Testing
+        - Refactoring
+        - Performance
+        - Dependency management
+        - CI/CD
+        - Code quality
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Technical Details
+      description: Fill in the sections below to describe the technical issue, improvement, and validation plan.
+      value: |
+        ### Current Technical Problem
+
+
+        ### Proposed Improvement
+
+
+        ### Expected Engineering Benefit
+
+
+        ### Testing or Validation Approach
+
+
+        ### Suggested Implementation (optional)
+
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Pre-Submission Checks
+      options:
+        - label: I searched existing issues and confirmed this is not a duplicate.
+          required: true
+        - label: I understand that submitting this issue does not authorize implementation until approved and assigned.
+          required: true

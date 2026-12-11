@@ -25,32 +25,22 @@ body:
       required: true
 
   - type: textarea
-    id: problem
+    id: details
     attributes:
-      label: Current Design Problem
-      description: What visual, UX, motion, or accessibility issue should be improved?
-    validations:
-      required: true
+      label: Design Details
+      description: Fill in the sections below and attach any sanitized mockups or stills.
+      value: |
+        ### Current Design Problem
 
-  - type: textarea
-    id: proposal
-    attributes:
-      label: Proposed Improvement
-    validations:
-      required: true
 
-  - type: textarea
-    id: references
-    attributes:
-      label: Mockups or Visual References (optional)
-      description: Link or attach sanitized screenshots, Figma frames, or still frames.
-    validations:
-      required: false
+        ### Proposed Improvement
 
-  - type: textarea
-    id: benefit
-    attributes:
-      label: Expected User Benefit
+
+        ### Expected User Benefit
+
+
+        ### Mockups or Visual References (optional)
+
     validations:
       required: true
 

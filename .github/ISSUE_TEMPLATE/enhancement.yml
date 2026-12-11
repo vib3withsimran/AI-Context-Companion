@@ -1,0 +1,60 @@
+name: Enhancement
+description: Improve existing product functionality, UX, or behavior
+title: "[Enhancement]: "
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this form to improve **existing** functionality. (For brand-new features, use **Feature Request**.) See [CONTRIBUTING.md](https://github.com/vib3withsimran/AI-Context-Companion/blob/main/CONTRIBUTING.md).
+        **Issue-first policy**: Wait for maintainer approval (`ready-for-contribution`) and assignment before implementing.
+        **Privacy warning**: Never include API keys, private chats, or personal data.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Project Area or Feature
+      options:
+        - Usage Tracker
+        - Prompt Improver
+        - Chat Handoff
+        - Code Handoff
+        - Popup / Welcome / Settings UI
+        - Landing Website (landing/)
+        - Video Studio (promo-video/)
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: details
+    attributes:
+      label: Enhancement Details
+      description: Fill in the sections below. Sanitize any screenshots or logs before attaching.
+      value: |
+        ### Current Behavior
+
+
+        ### Existing Limitation or Problem
+
+
+        ### Proposed Improvement
+
+
+        ### Expected User Benefit
+
+
+        ### Screenshots or Supporting Context (optional)
+
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Pre-Submission Checks
+      options:
+        - label: I searched existing issues and confirmed this is not a duplicate.
+          required: true
+        - label: I understand that submitting this issue does not authorize implementation until approved and assigned.
+          required: true

@@ -18,26 +18,21 @@ body:
       required: true
 
   - type: textarea
-    id: problem
+    id: details
     attributes:
-      label: Existing Problem
-      description: What is unclear, outdated, or broken?
+      label: Documentation Details
+      description: Describe what is unclear or broken and how it should be improved.
+      value: |
+        ### Existing Problem
+
+
+        ### Proposed Correction or Improvement
+
+
+        ### Additional Context (optional)
+
     validations:
       required: true
-
-  - type: textarea
-    id: improvement
-    attributes:
-      label: Proposed Correction or Improvement
-    validations:
-      required: true
-
-  - type: textarea
-    id: context
-    attributes:
-      label: Additional Context (optional)
-    validations:
-      required: false
 
   - type: checkboxes
     id: confirmations
