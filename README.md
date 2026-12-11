@@ -13,11 +13,12 @@ AI Context Companion helps developers, researchers, and everyday AI users track 
 
 ---
 
-## Launch Trailer
+## 🎬 Official Launch Trailer
 
-> **Video Placeholder — Official Launch Trailer (`45s`)**  
-> `[Watch Launch Trailer — TODO: Add uploaded video URL]`
+[![Watch the Context Companion launch trailer](https://img.youtube.com/vi/gCRyzfxDDdk/maxresdefault.jpg)](https://www.youtube.com/watch?v=gCRyzfxDDdk)
 
+Discover how Context Companion helps you track AI usage,
+improve prompts and transfer context across AI assistants.
 ---
 
 ## Core Features
@@ -26,18 +27,18 @@ AI Context Companion helps developers, researchers, and everyday AI users track 
 Monitor estimated local turn counts across supported AI web chats, plus Claude 5-hour session and 7-day weekly usage windows with reset countdowns, threshold notifications (`80%` default and `0%` window-reset alerts), and a toolbar percentage badge when `claude.ai` is active.
 
 - Claude session/reply tracking relies on your active browser session and optional page-reply reader; other assistants use local turn-count estimates against configurable defaults in Settings.
-- `[Watch Usage Tracker Showcase — TODO: Add uploaded video URL]`
+- [![Watch Usage Tracker Video ShowCase](https://img.youtube.com/vi/XhnZQ-K3LaE/maxresdefault.jpg)](https://www.youtube.com/watch?v=XhnZQ-K3LaE)
 
 ### 2. Prompt Improver
 Rewrite rough prompts into clear, actionable requests using four presets (`Clear`, `Code`, `Structured`, `Concise`) with Before/After comparison, model-aware formatting (XML for Claude, Markdown for others), and an in-chat floating bar (`Alt+I` with Undo).
 
 - Works 100% offline with local heuristics by default, or with your own API key (BYOK).
-- `[Watch Prompt Improver Showcase — TODO: Add uploaded video URL]`
+- [![Watch Prompt Improver Video ShowCase](https://img.youtube.com/vi/B5h8ArNfOig/maxresdefault.jpg)](https://www.youtube.com/watch?v=B5h8ArNfOig)
 
 ### 3. Chat Handoff
 Capture an active thread locally (`Alt+H` on Windows/Linux, `Command+Shift+H` on macOS) into a modular **Context Capsule** (`Goal`, `What Failed`, `Decisions`, `Code`, `Next Steps`, `Transcript`). Copy as Markdown/XML, export `.md`, or insert directly into another AI chat composer — **never auto-sent**; you review and press Enter.
 
-- `[Watch Chat & Code Handoff Showcase — TODO: Add uploaded video URL]`
+- [![Watch Chat Handoff Video ShowCase](https://img.youtube.com/vi/65OYVfCaSvY/maxresdefault.jpg)](https://www.youtube.com/watch?v=65OYVfCaSvY)
 
 ### 4. Code Handoff
 Preserve mid-project coding state when an assistant hits a limit:

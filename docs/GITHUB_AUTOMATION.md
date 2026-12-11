@@ -8,10 +8,13 @@ AI Context Companion uses GitHub Actions to enforce the **issue-first** contribu
 
 | Workflow | File | Trigger | Permissions |
 |---|---|---|---|
+| **CI/CD Pipeline** | [.github/workflows/ci.yml](../.github/workflows/ci.yml) | `push` / `pull_request` (`main`), `workflow_dispatch` | `contents: read` |
+| **Draft Extension Release** | [.github/workflows/release.yml](../.github/workflows/release.yml) | `push` tags (`v*`) | `contents: write` |
 | **Issue Assignment Commands** | [.github/workflows/assign.yml](../.github/workflows/assign.yml) | `issue_comment` (`created` on issues, non-bot) | `issues: write`, `pull-requests: read` |
 | **Assignment Expiration** | [.github/workflows/assignment-expiry.yml](../.github/workflows/assignment-expiry.yml) | Daily `schedule` (`02:15 UTC`) + `workflow_dispatch` (`dry_run`) | `issues: write`, `pull-requests: read` |
 | **Sync Repository Labels** | [.github/workflows/labels.yml](../.github/workflows/labels.yml) | `push` to `main` (`.github/labels.yml`) + `workflow_dispatch` (`dry_run`) | `issues: write` |
 | **PR Policy Check (Advisory)** | [.github/workflows/pr-policy.yml](../.github/workflows/pr-policy.yml) | `pull_request_target` (`opened`, `edited`, `reopened`, `synchronize`, `ready_for_review`) | `pull-requests: write`, `issues: read` |
+| **PR Summary & Status Labels** | [.github/workflows/pr-status.yml](../.github/workflows/pr-status.yml) | `workflow_run` (`CI/CD Pipeline` `completed`) | `issues: write`, `pull-requests: write`, `actions: read` |
 
 `assign.yml` and `assignment-expiry.yml` share `.github/scripts/assignment-policy.mjs` and run inside the same repository-wide concurrency group:
 
@@ -50,3 +53,12 @@ concurrency:
    - **Re-running**: Edit the PR description, push a commit, or re-run the workflow in Actions after approval/assignment.
 8. **Label Synchronization (`labels.yml`)**:
    - Validates and syncs [.github/labels.yml](../.github/labels.yml) on merge to `main` (or manually via `workflow_dispatch` with optional `dry_run`), preserving unrelated labels.
+9. **Path-Filtered CI & Required Status Check (`ci.yml`)**:
+   - Detects changes across the root extension, `landing/`, and `promo-video/` so unrelated projects are skipped cleanly (while `promo-video/` only runs TypeScript + asset presence checks, never video renders).
+   - The always-running **`CI Summary`** job evaluates all upstream jobs (allowing `skipped` or `success`) and serves as the single required status check for `main` branch protection.
+10. **Dependabot & Draft Releases (`dependabot.yml`, `release.yml`)**:
+    - [.github/dependabot.yml](../.github/dependabot.yml) schedules weekly grouped minor/patch updates for root `pnpm`, `/landing` `npm`, `/promo-video` `npm`, and `github-actions` (without auto-merge).
+    - [.github/workflows/release.yml](../.github/workflows/release.yml) creates a **draft** GitHub Release on `v*` semantic tags after verifying `main` ancestry, `package.json` / `CHANGELOG.md` parity, tests, and ZIP safety; see [RELEASE.md](./RELEASE.md).
+11. **PR Summary & Merge-Readiness Labels (`pr-status.yml`)**:
+    - Runs on `workflow_run` after `CI/CD Pipeline` completes (safe for fork PRs without checking out PR code).
+    - Posts/updates a single summary comment (`<!-- pr-status-summary -->`) listing touched project areas, changed files, and CI job results, and applies `ready-to-merge` on success or `needs-fixes` on failure.
