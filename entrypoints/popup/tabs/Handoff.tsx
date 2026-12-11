@@ -200,6 +200,7 @@ export default function Handoff({ onOpenSettings }: { onOpenSettings?: () => voi
         <Card className="flex flex-col gap-2.5">
           <textarea
             className="field h-44 resize-none font-mono text-[12px] leading-relaxed"
+            aria-label="Captured conversation text"
             value={text}
             onChange={(e) => setText(e.target.value)}
           />

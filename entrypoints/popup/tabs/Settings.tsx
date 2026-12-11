@@ -128,12 +128,14 @@ export default function Settings() {
               className="field"
               type="password"
               placeholder="Gemini API Key (AIzaSy...)"
+              aria-label="Gemini API Key"
               value={s.geminiKey}
               onChange={(e) => setS({ ...s, geminiKey: e.target.value.trim() })}
             />
             <input
               className="field"
               placeholder="Model (e.g. gemini-1.5-flash)"
+              aria-label="Model"
               value={s.model}
               onChange={(e) => setS({ ...s, model: e.target.value.trim() })}
             />
@@ -147,12 +149,14 @@ export default function Settings() {
               className="field"
               type="password"
               placeholder="Groq API Key (gsk_...)"
+              aria-label="Groq API Key"
               value={s.groqKey}
               onChange={(e) => setS({ ...s, groqKey: e.target.value.trim() })}
             />
             <input
               className="field"
               placeholder="Model (e.g. llama-3.3-70b-versatile)"
+              aria-label="Model"
               value={s.model}
               onChange={(e) => setS({ ...s, model: e.target.value.trim() })}
             />
@@ -166,12 +170,14 @@ export default function Settings() {
               className="field"
               type="password"
               placeholder="OpenAI API Key (sk-...)"
+              aria-label="OpenAI API Key"
               value={s.openaiKey}
               onChange={(e) => setS({ ...s, openaiKey: e.target.value.trim() })}
             />
             <input
               className="field"
               placeholder="Model (e.g. gpt-4o-mini)"
+              aria-label="Model"
               value={s.model}
               onChange={(e) => setS({ ...s, model: e.target.value.trim() })}
             />
@@ -184,12 +190,14 @@ export default function Settings() {
               className="field"
               type="password"
               placeholder="Anthropic API Key (sk-ant-...)"
+              aria-label="Anthropic API Key"
               value={s.anthropicKey}
               onChange={(e) => setS({ ...s, anthropicKey: e.target.value.trim() })}
             />
             <input
               className="field"
               placeholder="Model (e.g. claude-3-5-haiku-latest)"
+              aria-label="Model"
               value={s.model}
               onChange={(e) => setS({ ...s, model: e.target.value.trim() })}
             />
@@ -234,6 +242,7 @@ export default function Settings() {
           min={50}
           max={100}
           step={5}
+          aria-label="Usage alert threshold"
           value={Math.round(s.threshold * 100)}
           onChange={(e) => setS({ ...s, threshold: Number(e.target.value) / 100 })}
         />
@@ -256,6 +265,7 @@ export default function Settings() {
                 <input
                   className="field !w-16 !py-1"
                   type="number"
+                  aria-label={`${PROVIDERS[p].name} message limit`}
                   value={limit(p).messages}
                   onChange={(e) => setLimit(p, 'messages', Number(e.target.value))}
                 />
@@ -263,6 +273,7 @@ export default function Settings() {
                 <input
                   className="field !w-14 !py-1"
                   type="number"
+                  aria-label={`${PROVIDERS[p].name} limit window hours`}
                   value={limit(p).windowHours}
                   onChange={(e) => setLimit(p, 'windowHours', Number(e.target.value))}
                 />
@@ -354,6 +365,7 @@ export default function Settings() {
             <textarea
               className="field h-20 resize-none text-[11px]"
               placeholder="What can we improve? Encountered any issues?"
+              aria-label="Feedback message"
               value={feedbackText}
               onChange={(e) => setFeedbackText(e.target.value)}
             />
