@@ -1,0 +1,62 @@
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build outputs and generated files
+.output/
+.wxt/
+.next/
+out/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+landing/.next/
+landing/out/
+landing/tsconfig.tsbuildinfo
+promo-video/out/
+promo-video/.remotion/
+
+# Lockfiles
+pnpm-lock.yaml
+package-lock.json
+npm-shrinkwrap.json
+yarn.lock
+
+# Logs and caches
+*.log
+*.zip
+.DS_Store
+
+# Binary and media assets
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.ico
+*.svg
+*.mp4
+*.mov
+*.webm
+*.mp3
+*.wav
+*.woff
+*.woff2
+*.ttf
+*.otf
+*.pdf
+public/
+landing/public/
+promo-video/public/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Generated framework files
+landing/next-env.d.ts
+
+# CI workflows — changes require maintainer approval (see issue #23)
+.github/workflows/

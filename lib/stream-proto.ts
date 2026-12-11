@@ -227,7 +227,8 @@ export function describeProtoShape(fields: PField[], depth = 0): unknown[] {
   return fields.slice(0, 40).map((f) => {
     const d: Record<string, unknown> = { n: f.num, w: f.wt };
     if (f.wt === 2 && f.str && LABELS[f.str]) d.s = f.str;
-    if ((f.wt === 1 || f.wt === 5) && typeof f.f === 'number' && Number.isFinite(f.f) && f.f >= 0 && f.f <= 1) d.f = f.f;
+    if ((f.wt === 1 || f.wt === 5) && typeof f.f === 'number' && Number.isFinite(f.f) && f.f >= 0 && f.f <= 1)
+      d.f = f.f;
     if (f.wt === 0 && typeof f.v === 'number' && f.v >= 1e9) d.v = `varint(${String(Math.trunc(f.v)).length} digits)`;
     if (f.sub && depth < 4) d.c = describeProtoShape(f.sub, depth + 1);
     return d;
