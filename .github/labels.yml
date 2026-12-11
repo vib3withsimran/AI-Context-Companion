@@ -1,0 +1,81 @@
+# Declarative repository label configuration (source of truth).
+# GitHub does not apply this file automatically; apply changes manually or via GitHub CLI (`gh label create --force`).
+
+# Issue Type
+- name: bug
+  color: d73a4a
+  description: Something isn't working as expected
+
+- name: enhancement
+  color: a2eeef
+  description: New feature or workflow improvement
+
+- name: documentation
+  color: 0075ca
+  description: Improvements or additions to documentation
+
+- name: design
+  color: d876e3
+  description: UI/UX, accessibility, website, or motion-design improvements
+
+- name: chore
+  color: e4e669
+  description: Maintenance, dependencies, or repository housekeeping
+
+- name: testing
+  color: 1d76db
+  description: Unit tests, fixtures, or test stability improvements
+
+# Contribution Status
+- name: needs-triage
+  color: fbca04
+  description: New issue awaiting maintainer review and scope approval
+
+- name: ready-for-contribution
+  color: 0e8a16
+  description: Approved by maintainer and open for contributor assignment
+
+- name: in-progress
+  color: 5319e7
+  description: Actively being worked on by an assigned contributor
+
+- name: blocked
+  color: b60205
+  description: Waiting on an external dependency, decision, or fix
+
+- name: good first issue
+  color: 7057ff
+  description: Good starter task for first-time contributors
+
+- name: help wanted
+  color: 008672
+  description: Extra attention or community help is welcome
+
+# Project Area
+- name: "area: extension"
+  color: 1d76db
+  description: Chrome MV3 extension core, background, content scripts, or popup
+
+- name: "area: landing"
+  color: 0e8a16
+  description: Next.js product and support website (landing/)
+
+- name: "area: video"
+  color: c5def5
+  description: Remotion video production studio (promo-video/)
+
+- name: "area: handoff"
+  color: 5319e7
+  description: Chat Handoff and Code Handoff modules
+
+- name: "area: usage"
+  color: 006b75
+  description: Usage Tracker, Claude Usage Radar, and notifications
+
+- name: "area: prompt-improver"
+  color: c2e0c6
+  description: Prompt Improver presets, local rewriter, and BYOK integration
+
+- name: "area: ci-cd"
+  color: ededed
+  description: GitHub Actions workflows and automation

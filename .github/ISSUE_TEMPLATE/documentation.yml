@@ -1,0 +1,50 @@
+name: Documentation Improvement
+description: Fix inaccurate docs, broken links, or missing setup instructions
+title: "[Docs]: "
+labels: ["documentation", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Help keep AI Context Companion's docs clear and accurate! See [CONTRIBUTING.md](https://github.com/vib3withsimran/AI-Context-Companion/blob/main/CONTRIBUTING.md).
+        **Issue-first policy**: Wait for maintainer approval and assignment before opening a PR. Never include secrets or private data.
+
+  - type: input
+    id: document
+    attributes:
+      label: Affected Document or Page
+      placeholder: "README.md, docs/DEVELOPMENT.md, landing/app/privacy/page.tsx"
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Existing Problem
+      description: What is unclear, outdated, or broken?
+    validations:
+      required: true
+
+  - type: textarea
+    id: improvement
+    attributes:
+      label: Proposed Correction or Improvement
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context (optional)
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Pre-Submission Checks
+      options:
+        - label: I searched existing issues and confirmed this is not a duplicate.
+          required: true
+        - label: I removed any sensitive or personal information.
+          required: true
