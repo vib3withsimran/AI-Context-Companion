@@ -14,8 +14,7 @@ export const CAMPAIGN_COLORS = {
 
   iridescentBorder:
     'linear-gradient(135deg, rgba(196, 181, 253, 0.42), rgba(147, 197, 253, 0.28) 45%, rgba(94, 234, 212, 0.38))',
-  glassSurface:
-    'linear-gradient(165deg, rgba(16, 22, 36, 0.86), rgba(10, 14, 24, 0.90))',
+  glassSurface: 'linear-gradient(165deg, rgba(16, 22, 36, 0.86), rgba(10, 14, 24, 0.90))',
   glassCard: 'rgba(255, 255, 255, 0.06)',
   glassCardSubtle: 'rgba(255, 255, 255, 0.05)',
   glassBorder: 'rgba(255, 255, 255, 0.13)',
