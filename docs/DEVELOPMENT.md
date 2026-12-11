@@ -1,6 +1,7 @@
 # Development Guide
 
 AI Context Companion contains three independently installable projects:
+
 1. **Root** — WXT Chrome extension (Manifest V3)
 2. **`landing/`** — Next.js 16 product & support website
 3. **`promo-video/`** — Remotion cinematic video production studio (optional; extension & website contributors do not need to install Remotion)
@@ -29,17 +30,21 @@ git checkout -b fix/your-issue-slug
 ## 2. Browser Extension (Root)
 
 ### Install Dependencies
+
 ```bash
 pnpm install
 ```
-*(No `.env` variables are required to build or run the extension; see [.env.example](../.env.example).)*
+
+_(No `.env` variables are required to build or run the extension; see [.env.example](../.env.example).)_
 
 ### Run in Development Mode (Hot Reload)
+
 ```bash
 pnpm run dev
 ```
 
 ### Load the Unpacked Extension in Chrome
+
 1. Open `chrome://extensions/` in Chrome.
 2. Enable **Developer mode** (top-right toggle).
 3. Click **Load unpacked** and select `.output/chrome-mv3`.
@@ -48,11 +53,13 @@ pnpm run dev
 ### Typecheck, Test, Build & Package
 
 On macOS/Linux (or PowerShell 7+):
+
 ```bash
 pnpm run compile && pnpm test && pnpm run build && pnpm run zip
 ```
 
 On Windows PowerShell 5.1 (which does not support `&&`):
+
 ```powershell
 pnpm run compile; if ($LASTEXITCODE -eq 0) { pnpm test }; if ($LASTEXITCODE -eq 0) { pnpm run build }; if ($LASTEXITCODE -eq 0) { pnpm run zip }
 ```
@@ -81,6 +88,32 @@ npm run dev
 ## 4. Video Production Studio (`promo-video/`)
 
 Extension and landing contributors do **not** need to install Remotion. If you are contributing to motion design or showcase compositions, see [promo-video/README.md](../promo-video/README.md).
+
+---
+
+## 5. Formatting (Prettier + EditorConfig)
+
+Formatting is shared across the extension, `landing/`, and `promo-video/` from the repository root. Install the root dependencies once with `pnpm install`; no separate Prettier install is required for each project.
+
+```bash
+# Format all supported files in place
+pnpm run format
+
+# Check formatting without changing files
+pnpm run format:check
+```
+
+To format only the files you changed (recommended while the repository-wide formatting is still being rolled out):
+
+```bash
+pnpm exec prettier --write path/to/file.ts path/to/component.tsx
+```
+
+Configuration lives in [.prettierrc.json](../.prettierrc.json), [.prettierignore](../.prettierignore), and [.editorconfig](../.editorconfig). Dependencies, lockfiles, build outputs, generated framework files, and binary/media assets are ignored.
+
+**Note**: `landing/` uses double quotes via a Prettier override (`singleQuote: false`) so its existing style is preserved when repo-wide formatting runs.
+
+Repository-wide formatting is intentionally deferred; avoid running `pnpm run format` over the whole repository in unrelated pull requests. There is currently no ESLint configuration. If ESLint is introduced, add `eslint-config-prettier` before enabling formatting checks in CI.
 
 ---
 
