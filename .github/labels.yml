@@ -51,6 +51,14 @@
   color: 008672
   description: Extra attention or community help is welcome
 
+- name: ready-to-merge
+  color: 0e8a16
+  description: All CI/CD checks passed and PR is ready for review/merge
+
+- name: needs-fixes
+  color: d93f0b
+  description: CI/CD checks failed; author fixes required before merge
+
 # Project Area
 - name: "area: extension"
   color: 1d76db
