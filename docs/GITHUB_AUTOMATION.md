@@ -14,6 +14,7 @@ AI Context Companion uses GitHub Actions to enforce the **issue-first** contribu
 | **Assignment Expiration** | [.github/workflows/assignment-expiry.yml](../.github/workflows/assignment-expiry.yml) | Daily `schedule` (`02:15 UTC`) + `workflow_dispatch` (`dry_run`) | `issues: write`, `pull-requests: read` |
 | **Sync Repository Labels** | [.github/workflows/labels.yml](../.github/workflows/labels.yml) | `push` to `main` (`.github/labels.yml`) + `workflow_dispatch` (`dry_run`) | `issues: write` |
 | **PR Policy Check (Advisory)** | [.github/workflows/pr-policy.yml](../.github/workflows/pr-policy.yml) | `pull_request_target` (`opened`, `edited`, `reopened`, `synchronize`, `ready_for_review`) | `pull-requests: write`, `issues: read` |
+| **PR Summary & Status Labels** | [.github/workflows/pr-status.yml](../.github/workflows/pr-status.yml) | `workflow_run` (`CI/CD Pipeline` `completed`) | `issues: write`, `pull-requests: write`, `actions: read` |
 
 `assign.yml` and `assignment-expiry.yml` share `.github/scripts/assignment-policy.mjs` and run inside the same repository-wide concurrency group:
 
@@ -58,3 +59,6 @@ concurrency:
 10. **Dependabot & Draft Releases (`dependabot.yml`, `release.yml`)**:
     - [.github/dependabot.yml](../.github/dependabot.yml) schedules weekly grouped minor/patch updates for root `pnpm`, `/landing` `npm`, `/promo-video` `npm`, and `github-actions` (without auto-merge).
     - [.github/workflows/release.yml](../.github/workflows/release.yml) creates a **draft** GitHub Release on `v*` semantic tags after verifying `main` ancestry, `package.json` / `CHANGELOG.md` parity, tests, and ZIP safety; see [RELEASE.md](./RELEASE.md).
+11. **PR Summary & Merge-Readiness Labels (`pr-status.yml`)**:
+    - Runs on `workflow_run` after `CI/CD Pipeline` completes (safe for fork PRs without checking out PR code).
+    - Posts/updates a single summary comment (`<!-- pr-status-summary -->`) listing touched project areas, changed files, and CI job results, and applies `ready-to-merge` on success or `needs-fixes` on failure.
