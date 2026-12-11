@@ -39,3 +39,4 @@ Closes #
 - [ ] Relevant TypeScript checks, unit tests, and builds pass locally.
 - [ ] No API keys, credentials, private conversations, or personal information are included.
 - [ ] I understand every line of the submitted code (including any AI-assisted edits) and can explain how it works.
+- [ ] I have starred the repo. 
