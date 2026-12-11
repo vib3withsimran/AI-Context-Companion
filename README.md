@@ -13,11 +13,12 @@ AI Context Companion helps developers, researchers, and everyday AI users track 
 
 ---
 
-## Launch Trailer
+## 🎬 Official Launch Trailer
 
-> **Video Placeholder — Official Launch Trailer (`45s`)**  
-> `[Watch Launch Trailer — TODO: Add uploaded video URL]`
+[![Watch the Context Companion launch trailer](https://img.youtube.com/vi/gCRyzfxDDdk/maxresdefault.jpg)](https://www.youtube.com/watch?v=gCRyzfxDDdk)
 
+Discover how Context Companion helps you track AI usage,
+improve prompts and transfer context across AI assistants.
 ---
 
 ## Core Features
