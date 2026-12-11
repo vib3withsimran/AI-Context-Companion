@@ -12,6 +12,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './'),
+      // wxt's #imports virtual module: resolved to a test stand-in.
+      '#imports': path.resolve(__dirname, './tests/mocks/wxt-imports.ts'),
     },
   },
 });

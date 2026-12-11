@@ -78,6 +78,7 @@ import type { ImprovePreset, ProviderId } from '@/lib/types';
           <textarea
             className="field h-24 resize-none"
             placeholder="Paste a prompt, or pull the one you're typing"
+            aria-label="Prompt to improve"
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
