@@ -16,6 +16,7 @@ const TYPED_MAP: Array<[RegExp, string]> = [
  */
 export function sanitizeCodingSecrets(text: string): { cleanText: string; count: number } {
   const base = sanitizeSecrets(text);
+  if (base.count === 0) return base;
   let cleanText = base.cleanText;
   for (const [re, replacement] of TYPED_MAP) {
     cleanText = cleanText.replace(re, replacement);

@@ -89,4 +89,4 @@ Extension and landing contributors do **not** need to install Remotion. If you a
 - **Windows `pnpm` build script warning (`ERR_PNPM_IGNORED_BUILDS`)**: If `pnpm` blocks `esbuild` postinstall scripts on Windows, run `pnpm approve-builds` in a regular terminal and allow `esbuild`.
 - **Content script not responding after reload**: Reload the extension in `chrome://extensions/`, then refresh the open AI chat tab once (`F5`) so the updated content script injects.
 - **Port 3000 already in use (`landing/`)**: Run `npm run dev -- -p 3001` inside `landing/`.
-- **Zip-bomb test slow on busy laptops**: `tests/coding-handoff.test.ts` streams >20 MB of test data through `fflate`; if running tests while other heavy builds are active, run `npx vitest run tests/coding-handoff.test.ts` on its own.
+- **Zip-bomb test**: `tests/coding-handoff.test.ts` streams >20 MB of compressible test data through `fflate` to verify the 20 MB inflation cap; run `npx vitest run tests/coding-handoff.test.ts` to isolate it.
