@@ -1,0 +1,8 @@
+node_modules/
+out/
+.remotion/
+*.mp4
+*.mov
+*.png.tmp
+public/clips/
+.DS_Store
