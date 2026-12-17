@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import Improve from './tabs/Improve';
 import { useItem } from './ui';
 import { DEFAULT_SETTINGS, settingsItem, streamPromptDismissedItem, updateBannerItem, type UpdateBannerState } from '@/lib/storage';
@@ -13,12 +13,20 @@ const Settings = lazy(() => import('./tabs/Settings'));
 const TABS = ['Improve', 'Usage', 'Handoff', 'Settings'] as const;
 type Tab = (typeof TABS)[number];
 
+const TAB_PANEL_IDS: Record<Tab, string> = {
+  Improve: 'tabpanel-improve',
+  Usage: 'tabpanel-usage',
+  Handoff: 'tabpanel-handoff',
+  Settings: 'tabpanel-settings',
+};
+
 export default function App() {
   const [tab, setTab] = useState<Tab>('Improve');
   const [settings] = useItem(settingsItem, DEFAULT_SETTINGS);
   const [promptDismissed, setPromptDismissed] = useItem<boolean>(streamPromptDismissedItem, false);
   const [updateBanner, setUpdateBanner] = useItem<UpdateBannerState | null>(updateBannerItem, null);
   const [scriptingGranted, setScriptingGranted] = useState(true);
+  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
 
   const showUpdateBanner =
     !!updateBanner &&
@@ -29,6 +37,23 @@ export default function App() {
   useEffect(() => {
     hasStreamPermission().then(setScriptingGranted);
   }, [settings.claudeStreamOptIn]);
+
+  // WAI-ARIA tabs pattern: arrow keys move the selection (and focus), Home
+  // and End jump to the first and last tab, and only the active tab is in
+  // the page tab order.
+  const onTablistKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    const index = TABS.indexOf(tab);
+    let next: Tab | null = null;
+    if (e.key === 'ArrowRight') next = TABS[(index + 1) % TABS.length];
+    else if (e.key === 'ArrowLeft') next = TABS[(index - 1 + TABS.length) % TABS.length];
+    else if (e.key === 'Home') next = TABS[0];
+    else if (e.key === 'End') next = TABS[TABS.length - 1];
+    if (next && next !== tab) {
+      e.preventDefault();
+      setTab(next);
+      tabRefs.current[next]?.focus();
+    }
+  };
 
   return (
     <div className="flex h-[580px] w-[380px] max-h-[580px] flex-col p-3.5 gap-2.5 overflow-hidden box-border">
@@ -64,12 +89,18 @@ export default function App() {
         </div>
       </header>
 
-      <nav className="glass flex rounded-2xl p-1 shrink-0" role="tablist">
+      <nav className="glass flex rounded-2xl p-1 shrink-0" role="tablist" aria-label="Popup sections" onKeyDown={onTablistKeyDown}>
         {TABS.map((t) => (
           <button
             key={t}
+            ref={(el) => {
+              tabRefs.current[t] = el;
+            }}
             role="tab"
+            id={`tab-${t.toLowerCase()}`}
             aria-selected={tab === t}
+            aria-controls={TAB_PANEL_IDS[t]}
+            tabIndex={tab === t ? 0 : -1}
             onClick={() => setTab(t)}
             className={`flex-1 rounded-xl py-1.5 text-[12px] font-medium transition ${
               tab === t ? 'bg-white/15 text-white' : 'text-white/50 hover:text-white/80'
@@ -108,11 +139,27 @@ export default function App() {
             </div>
           </div>
         )}
-        {tab === 'Improve' && <Improve onOpenSettings={() => setTab('Settings')} />}
+        {tab === 'Improve' && (
+          <div role="tabpanel" id={TAB_PANEL_IDS.Improve} aria-labelledby="tab-improve">
+            <Improve onOpenSettings={() => setTab('Settings')} />
+          </div>
+        )}
         <Suspense fallback={<div className="p-4 text-[12px] text-white/50">Loading…</div>}>
-          {tab === 'Usage' && <Usage onOpenSettings={() => setTab('Settings')} />}
-          {tab === 'Handoff' && <Handoff onOpenSettings={() => setTab('Settings')} />}
-          {tab === 'Settings' && <Settings />}
+          {tab === 'Usage' && (
+            <div role="tabpanel" id={TAB_PANEL_IDS.Usage} aria-labelledby="tab-usage">
+              <Usage onOpenSettings={() => setTab('Settings')} />
+            </div>
+          )}
+          {tab === 'Handoff' && (
+            <div role="tabpanel" id={TAB_PANEL_IDS.Handoff} aria-labelledby="tab-handoff">
+              <Handoff onOpenSettings={() => setTab('Settings')} />
+            </div>
+          )}
+          {tab === 'Settings' && (
+            <div role="tabpanel" id={TAB_PANEL_IDS.Settings} aria-labelledby="tab-settings">
+              <Settings />
+            </div>
+          )}
         </Suspense>
       </main>
 

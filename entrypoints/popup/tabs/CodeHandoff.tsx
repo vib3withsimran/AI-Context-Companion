@@ -306,6 +306,7 @@ export default function CodeHandoff() {
             <select
               value={targetProvider}
               onChange={(e) => onTargetChange(e.target.value as ProviderId)}
+              aria-label="Target provider"
               className="rounded-lg bg-[#14162a] border border-white/15 px-2 py-1 text-[11px] text-white"
             >
               {PROVIDER_IDS.map((id) => (
@@ -359,6 +360,7 @@ export default function CodeHandoff() {
                         onChange={(e) => setRenameDraft(e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && commitRename(a.id)}
                         onBlur={() => commitRename(a.id)}
+                        aria-label="Rename file"
                         className="w-28 rounded bg-black/40 px-1 text-[11px] text-white border border-indigo-400/50"
                         autoFocus
                       />
