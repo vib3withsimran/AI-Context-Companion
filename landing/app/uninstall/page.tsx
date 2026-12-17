@@ -13,12 +13,9 @@ const REASONS = [
   "Other",
 ];
 
-const rawStoreUrl =
-  process.env.NEXT_PUBLIC_CHROME_STORE_URL ||
-  "https://chromewebstore.google.com/detail/ai-context-companion/dchpdeefnchcehnjjeggbamkmehhmahp";
-const REINSTALL_URL = rawStoreUrl.includes("utm_source=")
-  ? rawStoreUrl.replace(/utm_source=[^&]+/, "utm_source=uninstall")
-  : `${rawStoreUrl}${rawStoreUrl.includes("?") ? "&" : "?"}utm_source=uninstall`;
+import { getChromeStoreUrl } from "@/lib/chrome-store";
+
+const REINSTALL_URL = getChromeStoreUrl("uninstall");
 
 export default function UninstallPage() {
   const [reason, setReason] = useState("");
