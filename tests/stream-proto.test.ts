@@ -44,6 +44,38 @@ const sec = (ms: number) => Math.floor(ms / 1000);
 const HOUR = 3_600_000;
 
 describe('Connect framing', () => {
+  const stream = cat(frame(bytes(1, 2, 3)), frame(bytes(4, 5), 2));
+  const cuts = Array.from({ length: stream.length + 1 }, (_, i) => i);
+
+  it.each(cuts)('reconstructs both frames at byte offset %i', (cut) => {
+    const first = takeConnectFrames(stream.subarray(0, cut));
+    const second = takeConnectFrames(cat(first.rest, stream.subarray(cut)));
+    expect(first.error).toBeUndefined();
+    expect(second.error).toBeUndefined();
+    expect([...first.frames, ...second.frames]).toEqual([
+      { flags: 0, payload: bytes(1, 2, 3) },
+      { flags: 2, payload: bytes(4, 5) },
+    ]);
+    expect(second.rest).toHaveLength(0);
+  });
+
+  it('emits an empty frame and continues at the next header', () => {
+    expect(takeConnectFrames(cat(frame(bytes()), frame(bytes(7), 2)))).toEqual({
+      frames: [{ flags: 0, payload: bytes() }, { flags: 2, payload: bytes(7) }],
+      rest: bytes(),
+    });
+  });
+
+  it('retains the final header and partial payload until the last byte arrives', () => {
+    const partial = takeConnectFrames(stream.subarray(0, -1));
+    expect(partial.frames).toEqual([{ flags: 0, payload: bytes(1, 2, 3) }]);
+    expect(partial.rest).toEqual(frame(bytes(4, 5), 2).subarray(0, -1));
+    expect(takeConnectFrames(cat(partial.rest, stream.subarray(-1)))).toEqual({
+      frames: [{ flags: 2, payload: bytes(4, 5) }],
+      rest: bytes(),
+    });
+  });
+
   it('splits a stream into frames and keeps incomplete data for the next chunk', () => {
     const f1 = frame(bytes(1, 2, 3));
     const f2 = frame(bytes(9, 9));
