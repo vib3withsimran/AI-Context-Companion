@@ -1,3 +1,4 @@
+import { SESSION_LABEL, WEEKLY_LABEL, WEEKLY_SHORT_LABEL, validReset } from './limits';
 import type {
   AccountUsageState,
   BucketCalibration,
@@ -12,8 +13,6 @@ import type {
 } from './usage-types';
 
 const FIVE_HOURS_MS = 5 * 3_600_000;
-const SEVEN_DAYS_MS = 7 * 24 * 3_600_000;
-const MAX_RESET_BOUND_MS = 8 * 24 * 3_600_000; // Realistic upper bound for any reset timestamp
 const FRESH_TTL_MS = 5 * 60_000;
 const LAG_MARGIN_MS = 30_000; // 30s server aggregation lag margin
 const CALIB_MAX_GAP_MS = 30 * 60_000; // wider gaps mix in usage from other devices/surfaces
@@ -110,9 +109,9 @@ export function redactSchema(val: unknown, depth = 0): unknown {
 
 function mapKeyToKindAndLabel(key: string): { kind: BucketKind; label: string } {
   const labelMap: Record<string, { kind: BucketKind; label: string }> = {
-    five_hour: { kind: 'session', label: '5-Hour Session' },
-    session: { kind: 'session', label: '5-Hour Session' },
-    seven_day: { kind: 'weekly_all', label: 'Weekly Limit (All Models)' },
+    five_hour: { kind: 'session', label: SESSION_LABEL },
+    session: { kind: 'session', label: SESSION_LABEL },
+    seven_day: { kind: 'weekly_all', label: WEEKLY_LABEL },
     seven_day_sonnet: { kind: 'weekly_model', label: 'Sonnet Weekly' },
     seven_day_opus: { kind: 'weekly_model', label: 'Opus Weekly' },
     fable: { kind: 'other', label: 'Weekly Fable Limit' },
@@ -122,7 +121,7 @@ function mapKeyToKindAndLabel(key: string): { kind: BucketKind; label: string } 
 
   const lower = key.toLowerCase();
   if (lower.includes('five_hour') || lower.includes('session')) {
-    return { kind: 'session', label: '5-Hour Session' };
+    return { kind: 'session', label: SESSION_LABEL };
   }
   if (lower.includes('seven_day_') || lower.includes('weekly_')) {
     const suffix = key.replace(/^seven_day_|^weekly_/i, '').replace(/_/g, ' ');
@@ -132,7 +131,7 @@ function mapKeyToKindAndLabel(key: string): { kind: BucketKind; label: string } 
     };
   }
   if (lower.includes('seven_day') || lower.includes('weekly')) {
-    return { kind: 'weekly_all', label: 'Weekly Limit' };
+    return { kind: 'weekly_all', label: WEEKLY_SHORT_LABEL };
   }
   return { kind: 'other', label: key.replace(/_/g, ' ') };
 }
@@ -283,24 +282,12 @@ export function parseUsage(
 }
 
 /**
- * Dynamically discover Claude quota buckets by response shape.
- * Never hardcodes plan names or bucket limits.
- */
-export function discoverClaudeBuckets(
-  rawData: unknown,
-  accountKey: string,
-  fetchedAt: number = Date.now(),
-): BucketReading[] {
-  return parseUsage(rawData, accountKey, fetchedAt).buckets;
-}
-
-/**
  * Reset instants in reply-stream frames may be epoch SECONDS or epoch MILLISECONDS (or an ISO string).
  * The two differ by 1000x, so exactly one of them can land inside the valid window [now - 60s, now + 8d].
  * We pick the interpretation that is valid; if neither or both are, the value is unusable (null).
  */
 export function parseResetFlexible(v: unknown, now: number = Date.now()): number | null {
-  const inRange = (ms: number) => ms > now - 60_000 && ms <= now + MAX_RESET_BOUND_MS;
+  const inRange = (ms: number) => validReset(ms, now);
   if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
     const msOk = inRange(v);
     const secOk = inRange(v * 1000);
@@ -317,8 +304,8 @@ export function parseResetFlexible(v: unknown, now: number = Date.now()): number
 
 function windowTarget(key: string): { bucketId: string; kind: BucketKind; label: string } | null {
   const k = key.toLowerCase();
-  if (/^5h$|five|session/.test(k)) return { bucketId: 'five_hour', kind: 'session', label: '5-Hour Session' };
-  if (/^7d$|seven|week/.test(k)) return { bucketId: 'seven_day', kind: 'weekly_all', label: 'Weekly Limit (All Models)' };
+  if (/^5h$|five|session/.test(k)) return { bucketId: 'five_hour', kind: 'session', label: SESSION_LABEL };
+  if (/^7d$|seven|week/.test(k)) return { bucketId: 'seven_day', kind: 'weekly_all', label: WEEKLY_LABEL };
   return null; // e.g. overage windows are not tracked here
 }
 
@@ -355,10 +342,6 @@ export function describeFrameShape(val: unknown, depth = 0, key = ''): unknown {
   return typeof val;
 }
 
-const ALLOWED_STREAM_EVENT_TYPES = new Set([
-  'message_limit',
-]);
-
 /**
  * Extract ONLY whitelisted numeric utilization & reset fields from allow-listed Claude SSE frames.
  * Scale is determined strictly by source/field (never guessed by magnitude):
@@ -375,7 +358,7 @@ export function extractStreamUsageFromFrame(
   const obj = frame as Record<string, any>;
 
   // Pure allow-list: if `type` is present, it must be an explicitly allowed limit event type
-  if (typeof obj.type === 'string' && !ALLOWED_STREAM_EVENT_TYPES.has(obj.type)) {
+  if (typeof obj.type === 'string' && obj.type !== 'message_limit') {
     return [];
   }
 
@@ -387,8 +370,6 @@ export function extractStreamUsageFromFrame(
     Array.isArray(obj.limits);
   if (!hasAllowedTopKey) return [];
 
-  const isValidReset = (ts: number | null) =>
-    ts === null || (ts > now - 60_000 && ts <= now + MAX_RESET_BOUND_MS);
 
   const readings: BucketReading[] = [];
 
@@ -396,7 +377,7 @@ export function extractStreamUsageFromFrame(
   if ('five_hour' in obj || 'seven_day' in obj || Array.isArray(obj.limits)) {
     const parsed = parseUsage(obj, accountKey, now);
     for (const b of parsed.buckets) {
-      if (b.pct !== null && Number.isFinite(b.pct) && isValidReset(b.resetsAt)) {
+      if (b.pct !== null && Number.isFinite(b.pct) && validReset(b.resetsAt, now)) {
         readings.push({ ...b, source: 'stream' });
       }
     }
@@ -451,10 +432,10 @@ export function extractStreamUsageFromFrame(
       }
     }
 
-    if (pct !== null && isValidReset(resetsAt)) {
+    if (pct !== null && validReset(resetsAt, now)) {
       const bucketId = typeof ml.window === 'string' && ml.window.includes('week') ? 'seven_day' : 'five_hour';
       const kind: BucketKind = bucketId === 'seven_day' ? 'weekly_all' : 'session';
-      const label = kind === 'weekly_all' ? 'Weekly Limit' : '5-Hour Session';
+      const label = kind === 'weekly_all' ? WEEKLY_SHORT_LABEL : SESSION_LABEL;
       if (!readings.some((r) => r.bucketId === bucketId)) {
         readings.push({
           accountKey,
@@ -737,7 +718,7 @@ export function recordTurnEvent(
     nextBuckets['five_hour'] = {
       bucketId: 'five_hour',
       kind: 'session',
-      label: '5-Hour Session',
+      label: SESSION_LABEL,
       phase: 'unknown',
       windowId: makeWindowId('five_hour', null, turn.t),
       pending: [],

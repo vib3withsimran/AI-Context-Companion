@@ -1,3 +1,4 @@
+import { DEFAULT_MODELS } from '@/lib/settings';
 import type { Settings } from '@/lib/types';
 
 export function makeTestSettings(overrides: Partial<Settings> = {}): Settings {
@@ -18,8 +19,8 @@ export function makeTestSettings(overrides: Partial<Settings> = {}): Settings {
     openaiKey: '',
     anthropicKey: '',
     groqKey: '',
-    model: 'gemini-2.0-flash',
-    analytics: true,
+    version: 2,
+    models: { ...DEFAULT_MODELS, gemini: 'gemini-2.0-flash' },
     showFloatingPill: true,
     improvePreset: 'clear',
     ...overrides,

@@ -1,33 +1,10 @@
-import { storage } from '#imports';
-import type { Handoff, Pending, ProviderId, Session, Settings, UsageEvent } from './types';
+import { mutate } from './mutate';
+import { browser, storage } from '#imports';
+import type { Handoff, Pending, Session, Settings, UsageEvent } from './types';
 import type { UsageEngineStorage } from './usage-types';
 
-// Known limits are only ESTIMATES - providers change them often and vary by plan. Users can edit them in Settings.
-export const DEFAULT_SETTINGS: Settings = {
-  threshold: 0.8,
-  llmProvider: 'local',
-  geminiKey: '',
-  openaiKey: '',
-  anthropicKey: '',
-  groqKey: '',
-  model: 'gemini-2.5-flash',
-  analytics: true,
-  showFloatingPill: true,
-  notificationsEnabled: true,
-  claudeEndpointOptIn: true,
-  claudeStreamOptIn: true,
-  improvePreset: 'clear',
-  codingMode: false,
-  limits: {
-    chatgpt: { messages: 80, windowHours: 3 },
-    claude: { messages: 45, windowHours: 5 },
-    gemini: { messages: 100, windowHours: 24 },
-    perplexity: { messages: 100, windowHours: 24 },
-    grok: { messages: 50, windowHours: 2 },
-    deepseek: { messages: 100, windowHours: 24 },
-    copilot: { messages: 30, windowHours: 24 },
-  } as Record<ProviderId, { messages: number; windowHours: number }>,
-};
+import { DEFAULT_SETTINGS, normalizeSettings } from './settings';
+export { DEFAULT_SETTINGS, normalizeSettings };
 
 export const USAGE_ENGINE_SCHEMA_VERSION = 3;
 
@@ -37,16 +14,37 @@ export const DEFAULT_USAGE_ENGINE: UsageEngineStorage = {
   activeAccountKey: 'default',
 };
 
-export const settingsItem = storage.defineItem<Settings>('local:settings', { fallback: DEFAULT_SETTINGS });
-export const eventsItem = storage.defineItem<UsageEvent[]>('local:events', { fallback: [] });
+export const settingsItem = storage.defineItem<Settings>('local:settings', {
+  fallback: DEFAULT_SETTINGS,
+  version: 2,
+  migrations: { 2: (old: Settings) => normalizeSettings(old) },
+});
+const legacyEvents = storage.defineItem<UsageEvent[]>('local:events', { fallback: [] });
 export const sessionsItem = storage.defineItem<Record<string, Session>>('local:sessions', { fallback: {} });
 export const handoffsItem = storage.defineItem<Handoff[]>('local:handoffs', { fallback: [] });
 export const pendingItem = storage.defineItem<Pending | null>('local:pending', { fallback: null });
 export const warnedItem = storage.defineItem<Record<string, number>>('local:warned', { fallback: {} });
 export const usageWasActiveItem = storage.defineItem<Record<string, boolean>>('local:usage_was_active', { fallback: {} });
-export const distinctIdItem = storage.defineItem<string>('local:distinctId', { fallback: '' });
-export const usageEngineItem = storage.defineItem<UsageEngineStorage>('local:usage_engine_v2', { fallback: DEFAULT_USAGE_ENGINE });
-export const usageLockItem = storage.defineItem<number>('local:usage_fetch_lock', { fallback: 0 });
+export const usageEngineItem = storage.defineItem<UsageEngineStorage>('local:usage_engine_v2', {
+  fallback: DEFAULT_USAGE_ENGINE,
+});
+
+// Only the worker calls this. Importing storage in a popup or tab must never
+// start an independent WXT initialization write. An empty events array is a
+// completed migration too, so a cleared log never reimports legacy events.
+export function mutateEngine(update: (state: UsageEngineStorage) => UsageEngineStorage) {
+  return mutate(usageEngineItem, async (state) => {
+    if (Array.isArray(state.events)) return update(state);
+    const events = await legacyEvents.getValue();
+    return update({ ...state, events: Array.isArray(events) ? events : [] });
+  }, getUsageEngineState);
+}
+
+export const syncItem = storage.defineItem<{ lastAttempt: number; owner?: string }>('local:sync', {
+  fallback: { lastAttempt: 0 },
+});
+export const streamTimeItem = storage.defineItem<number>('local:lastStream', { fallback: 0 });
+export const schemaItem = storage.defineItem<unknown>('local:usageSchema', { fallback: null });
 export const streamPromptDismissedItem = storage.defineItem<boolean>('local:stream_prompt_dismissed', { fallback: false });
 export interface StreamDiag {
   updatedAt: number;
@@ -85,7 +83,7 @@ export const supportBannerDismissedAtItem = storage.defineItem<number>('local:su
 
 export async function getSettings(): Promise<Settings> {
   const s = await settingsItem.getValue();
-  return { ...DEFAULT_SETTINGS, ...s, limits: { ...DEFAULT_SETTINGS.limits, ...s.limits } };
+  return normalizeSettings(s);
 }
 
 export async function getUsageEngineState(): Promise<UsageEngineStorage> {
@@ -94,10 +92,20 @@ export async function getUsageEngineState(): Promise<UsageEngineStorage> {
     // v3 changed bucket identity (canonical ids) and stopped inventing local estimates.
     // Old bucket state can contain duplicate or colliding buckets, so rebuild from the next provider reading.
     return {
+      ...(state?.events ? { events: state.events } : {}),
       schemaVersion: USAGE_ENGINE_SCHEMA_VERSION,
       accounts: {},
       activeAccountKey: 'default',
     };
   }
   return state;
+}
+
+export function updateSettings(change: (settings: Settings) => Settings) {
+  return mutate(settingsItem, (raw) => change(normalizeSettings(raw)));
+}
+
+export async function queueHandoff(pending: Pending) {
+  const result = await browser.runtime.sendMessage({ type: 'QUEUE_HANDOFF', pending });
+  if (!result?.ok) throw new Error('Could not store handoff');
 }

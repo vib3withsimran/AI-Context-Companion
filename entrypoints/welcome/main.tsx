@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import { browser } from '#imports';
-import { DEFAULT_SETTINGS, getSettings, settingsItem, streamPromptDismissedItem } from '@/lib/storage';
+import { getSettings, updateSettings, streamPromptDismissedItem } from '@/lib/storage';
 import { enableStreamReader, hasStreamPermission } from '@/lib/stream-permission';
-import type { LLMProvider, Settings } from '@/lib/types';
+import type { LLMProvider } from '@/lib/types';
 import './welcome.css';
 
 const AI_TARGETS = [
@@ -17,17 +17,15 @@ const BYOK_PROVIDERS: Array<{
   id: Exclude<LLMProvider, 'local'>;
   label: string;
   keyField: 'geminiKey' | 'groqKey' | 'openaiKey' | 'anthropicKey';
-  defaultModel: string;
   placeholder: string;
 }> = [
-  { id: 'gemini', label: 'Google Gemini (Free tier)', keyField: 'geminiKey', defaultModel: 'gemini-2.5-flash', placeholder: 'AIza...' },
-  { id: 'groq', label: 'Groq (Llama 3.3 70B)', keyField: 'groqKey', defaultModel: 'llama-3.3-70b-versatile', placeholder: 'gsk_...' },
-  { id: 'openai', label: 'OpenAI (GPT-4o mini)', keyField: 'openaiKey', defaultModel: 'gpt-4o-mini', placeholder: 'sk-...' },
-  { id: 'anthropic', label: 'Anthropic (Claude Haiku 4.5)', keyField: 'anthropicKey', defaultModel: 'claude-haiku-4-5-20251001', placeholder: 'sk-ant-...' },
+  { id: 'gemini', label: 'Google Gemini (Free tier)', keyField: 'geminiKey', placeholder: 'AIza...' },
+  { id: 'groq', label: 'Groq (Llama 3.3 70B)', keyField: 'groqKey', placeholder: 'gsk_...' },
+  { id: 'openai', label: 'OpenAI (GPT-4o mini)', keyField: 'openaiKey', placeholder: 'sk-...' },
+  { id: 'anthropic', label: 'Anthropic (Claude Haiku 4.5)', keyField: 'anthropicKey', placeholder: 'sk-ant-...' },
 ];
 
 function WelcomeApp() {
-  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [claudeSync, setClaudeSync] = useState(true);
   const [claudeStream, setClaudeStream] = useState(true);
   const [byokProvider, setByokProvider] = useState<Exclude<LLMProvider, 'local'>>('gemini');
@@ -41,7 +39,6 @@ function WelcomeApp() {
 
   useEffect(() => {
     getSettings().then((s) => {
-      setSettings(s);
       setClaudeSync(s.claudeEndpointOptIn ?? true);
       setClaudeStream(s.claudeStreamOptIn ?? true);
       if (s.llmProvider !== 'local') {
@@ -72,25 +69,21 @@ function WelcomeApp() {
   const activeStep = !step2Done ? 2 : !step3Done ? 3 : !step4Done ? 4 : !step5Done ? 5 : 6;
 
   const handleSaveClaudeUsage = async () => {
-    const next: Settings = {
-      ...settings,
+    const next = await updateSettings((current) => ({
+      ...current,
       claudeEndpointOptIn: claudeSync,
-      claudeStreamOptIn: claudeStream,
-    };
-    await settingsItem.setValue(next);
+      claudeStreamOptIn: false,
+    }));
     await streamPromptDismissedItem.setValue(true);
 
     if (claudeStream) {
       const ok = await enableStreamReader(next);
       if (ok) {
-        setSettings(next);
         setReaderStatus('Claude usage sync & reply reader enabled.');
       } else {
-        setSettings({ ...next, claudeStreamOptIn: false });
         setReaderStatus('Session sync saved; reply reader permission was skipped.');
       }
     } else {
-      setSettings(next);
       setReaderStatus(claudeSync ? 'Session sync enabled.' : 'Saved. You can enable Claude tracking anytime in Settings.');
     }
     setStep2Done(true);
@@ -100,14 +93,11 @@ function WelcomeApp() {
     const trimmed = byokKey.trim();
     if (!trimmed) return;
     const providerMeta = BYOK_PROVIDERS.find((p) => p.id === byokProvider) ?? BYOK_PROVIDERS[0];
-    const next: Settings = {
-      ...settings,
+    await updateSettings((current) => ({
+      ...current,
       llmProvider: providerMeta.id,
-      model: providerMeta.defaultModel,
       [providerMeta.keyField]: trimmed,
-    };
-    await settingsItem.setValue(next);
-    setSettings(next);
+    }));
     setByokStatus(`Saved ${providerMeta.label} key locally.`);
     setStep4Done(true);
   };

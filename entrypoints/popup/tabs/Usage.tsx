@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Bar, Card, Muted, useItem } from '../ui';
-import { DEFAULT_SETTINGS, DEFAULT_USAGE_ENGINE, eventsItem, sessionsItem, settingsItem, usageEngineItem } from '@/lib/storage';
+import { DEFAULT_SETTINGS, DEFAULT_USAGE_ENGINE, normalizeSettings, sessionsItem, settingsItem, usageEngineItem } from '@/lib/storage';
 import { PROVIDERS, PROVIDER_IDS } from '@/lib/providers';
-import { formatReset, usageFor } from '@/lib/usage';
-import { estimateUsage, type LimitWindow } from '@/lib/estimator';
+import { quotaView, usageFor } from '@/lib/usage';
+import { formatLocalReset } from '@/lib/limits';
 import { activeProvider, askTab } from '@/lib/tab';
 import { browser } from '#imports';
 import type { LimitWarning, ProviderId } from '@/lib/types';
@@ -18,33 +18,11 @@ function formatAge(ts: number | null): string {
   return `${hrs}h ${mins % 60}m ago`;
 }
 
-function formatLocalTime(epochMs: number | null): string {
-  if (!epochMs) return '';
-  try {
-    const d = new Date(epochMs);
-    const diffMs = epochMs - Date.now();
-    const timeStr = new Intl.DateTimeFormat(undefined, {
-      weekday: diffMs > 12 * 3_600_000 ? 'short' : undefined,
-      hour: '2-digit',
-      minute: '2-digit',
-    }).format(d);
-    if (diffMs <= 0) return 'Resetting…';
-    const mins = Math.round(diffMs / 60_000);
-    const hrs = Math.floor(mins / 60);
-    const rem = mins % 60;
-    const dur = hrs > 0 ? `${hrs}h ${rem}m` : `${rem}m`;
-    return `in ${dur} (${timeStr})`;
-  } catch {
-    return '';
-  }
-}
-
 export default function Usage({ onOpenSettings }: { onOpenSettings?: () => void }) {
-  const [settings] = useItem(settingsItem, DEFAULT_SETTINGS);
-  const [events] = useItem(eventsItem, []);
+  const [stored] = useItem(settingsItem, DEFAULT_SETTINGS);
+  const settings = normalizeSettings(stored);
   const [sessions] = useItem(sessionsItem, {});
   const [current, setCurrent] = useState<ProviderId | null>(null);
-  const [activeQuota, setActiveQuota] = useState<LimitWindow | null>(null);
   const [claudeBuckets, setClaudeBuckets] = useState<ComputedBucketView[]>([]);
   const [claudeSyncAt, setClaudeSyncAt] = useState<number>(0);
   const [claudeError, setClaudeError] = useState<string | undefined>(undefined);
@@ -90,9 +68,13 @@ export default function Usage({ onOpenSettings }: { onOpenSettings?: () => void 
     loadClaude(false);
   }, [engine]);
 
+  const eventCount = engine.events?.length;
+  const lastSent = eventCount ? engine.events?.[eventCount - 1].t : undefined;
   useEffect(() => {
+    let cancelled = false;
     setLoading(true);
     activeProvider().then(async (p) => {
+      if (cancelled) return;
       setCurrent(p);
 
       if (p) {
@@ -106,38 +88,15 @@ export default function Usage({ onOpenSettings }: { onOpenSettings?: () => void 
           } catch { /* ignore */ }
         }
 
-        if (live?.detected) {
-          setBannerWarning(live);
-        }
-
-        if (p !== 'claude') {
-          const lim = { ...DEFAULT_SETTINGS.limits[p], ...settings.limits?.[p] };
-          const stat = usageFor(events, p, lim);
-          if (live?.detected && (live.confidence === 'exact' || live.confidence === 'observed') && live.percentage != null) {
-            setActiveQuota({
-              id: 'live',
-              provider: p,
-              usedPct: live.percentage,
-              resetsInText: live.resetsIn ?? undefined,
-              remaining: live.remaining,
-              source: live.source ?? (live.confidence === 'exact' ? 'api' : 'banner'),
-              confidence: live.confidence,
-              observedAt: Date.now(),
-            });
-          } else {
-            const est = estimateUsage(p, stat.used);
-            if (!est.resetsInText && stat.resetsAt) {
-              est.resetsInText = formatReset(stat.resetsAt);
-            }
-            setActiveQuota(est);
-          }
-        }
+        if (cancelled) return;
+        setBannerWarning(live?.detected ? { ...live, fetchedAt: Date.now() } : null);
       }
 
       await loadClaude(p === 'claude');
       setLoading(false);
     });
-  }, [events, settings.claudeEndpointOptIn]);
+    return () => { cancelled = true; };
+  }, [eventCount, lastSent, stored]);
 
   const handlePickOrg = async (orgId: string) => {
     setSyncing(true);
@@ -241,7 +200,7 @@ export default function Usage({ onOpenSettings }: { onOpenSettings?: () => void 
               </div>
               {b.resetsAt && b.phase !== 'expired_idle' && (
                 <span className="text-[10.5px] text-white/65">
-                  Resets {formatLocalTime(b.resetsAt)}
+                  Resets {formatLocalReset(b.resetsAt, true)}
                 </span>
               )}
             </div>
@@ -338,16 +297,18 @@ export default function Usage({ onOpenSettings }: { onOpenSettings?: () => void 
   };
 
   const renderActiveNonClaudeCard = () => {
-    if (!current || current === 'claude' || !activeQuota) return null;
-    const lim = { ...DEFAULT_SETTINGS.limits[current], ...settings.limits?.[current] };
-    const stat = usageFor(events, current, lim);
+    if (!current || current === 'claude') return null;
+    const lim = settings.limits[current];
+    const stat = usageFor(engine, current, lim);
+    const activeQuota = quotaView(stat, bannerWarning);
+    if (activeQuota.pct === null) return null;
 
     return (
       <Card
         className={`flex flex-col gap-2 border ${
-          activeQuota.usedPct >= 80
+          activeQuota.pct >= settings.threshold * 100
             ? 'border-rose-400/30 bg-rose-500/10'
-            : activeQuota.confidence === 'exact'
+            : activeQuota.confidence === 'exact_fresh'
             ? 'border-emerald-400/30 bg-emerald-500/10'
             : activeQuota.confidence === 'observed'
             ? 'border-amber-400/30 bg-amber-500/10'
@@ -365,14 +326,14 @@ export default function Usage({ onOpenSettings }: { onOpenSettings?: () => void 
           </div>
           <span
             className={`px-1.5 py-0.5 rounded text-[10px] font-medium uppercase tracking-wide ${
-              activeQuota.confidence === 'exact'
+              activeQuota.confidence === 'exact_fresh'
                 ? 'bg-emerald-500/25 text-emerald-300 border border-emerald-400/30'
                 : activeQuota.confidence === 'observed'
                 ? 'bg-amber-500/25 text-amber-300 border border-amber-400/30'
                 : 'bg-white/10 text-white/75 border border-white/15'
             }`}
           >
-            {activeQuota.confidence === 'exact'
+            {activeQuota.confidence === 'exact_fresh'
               ? '🎯 Exact API'
               : activeQuota.confidence === 'observed'
               ? '⚠️ Banner'
@@ -383,20 +344,15 @@ export default function Usage({ onOpenSettings }: { onOpenSettings?: () => void 
         <div className="flex items-baseline justify-between mt-1">
           <div className="flex items-baseline gap-1.5">
             <span className="text-[22px] font-bold tracking-tight text-white tabular-nums">
-              {activeQuota.usedPct}%
+              {activeQuota.pct}%
             </span>
-            {activeQuota.confidence === 'estimated' && activeQuota.lo != null && activeQuota.hi != null && (
-              <span className="text-[11px] text-white/55 tabular-nums">
-                ({activeQuota.lo}% – {activeQuota.hi}%)
-              </span>
-            )}
           </div>
           {activeQuota.resetsInText && (
             <span className="text-[10.5px] text-white/70">{activeQuota.resetsInText}</span>
           )}
         </div>
 
-        <Bar ratio={activeQuota.usedPct / 100} danger={activeQuota.usedPct >= settings.threshold * 100} />
+        <Bar ratio={activeQuota.pct / 100} danger={activeQuota.pct >= settings.threshold * 100} />
 
         {activeQuota.remaining !== undefined && (
           <p className="text-[10.5px] text-emerald-200/85">
@@ -442,8 +398,8 @@ export default function Usage({ onOpenSettings }: { onOpenSettings?: () => void 
         </div>
         <div className="flex flex-col gap-2">
           {PROVIDER_IDS.filter((p) => p !== current).map((p) => {
-            const lim = { ...DEFAULT_SETTINGS.limits[p], ...settings.limits?.[p] };
-            const stat = usageFor(events, p, lim);
+            const lim = settings.limits[p];
+            const stat = usageFor(engine, p, lim);
             const claudeSession =
               p === 'claude'
                 ? claudeBuckets.find(

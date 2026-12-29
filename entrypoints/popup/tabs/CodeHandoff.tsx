@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Btn, Card, Muted, useFlash } from '../ui';
 import { askTab } from '@/lib/tab';
-import { getSettings, pendingItem } from '@/lib/storage';
+import { getSettings, queueHandoff } from '@/lib/storage';
 import { PROVIDERS, PROVIDER_IDS } from '@/lib/providers';
 import { countTokens } from '@/lib/tokens';
 import { browser } from '#imports';
@@ -213,7 +213,7 @@ export default function CodeHandoff() {
 
   const transfer = async () => {
     if (!capsule) return;
-    await pendingItem.setValue({
+    await queueHandoff({
       provider: targetProvider,
       text: capsule.text,
       expires: Date.now() + 120_000,

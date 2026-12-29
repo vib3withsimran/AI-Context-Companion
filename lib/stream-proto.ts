@@ -1,3 +1,4 @@
+import { SESSION_LABEL, WEEKLY_LABEL } from './limits';
 /**
  * Reading Claude's limit numbers from the newer "unified chat" reply route (Connect + Protobuf).
  *
@@ -122,8 +123,8 @@ export function decodeProto(b: Uint8Array, depth = 0, budget = { left: 4000 }): 
 }
 
 const LABELS: Record<string, { bucketId: string; kind: 'session' | 'weekly_all'; label: string }> = {
-  '5h': { bucketId: 'five_hour', kind: 'session', label: '5-Hour Session' },
-  '7d': { bucketId: 'seven_day', kind: 'weekly_all', label: 'Weekly Limit (All Models)' },
+  '5h': { bucketId: 'five_hour', kind: 'session', label: SESSION_LABEL },
+  '7d': { bucketId: 'seven_day', kind: 'weekly_all', label: WEEKLY_LABEL },
 };
 
 export interface TimelineLimit {

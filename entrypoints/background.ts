@@ -4,20 +4,21 @@ import {
   claudeOrgPinnedItem,
   claudeOrgsItem,
   streamDiagItem,
-  eventsItem,
+  syncItem, streamTimeItem, schemaItem,
   getSettings,
   getUsageEngineState,
-  sessionsItem,
+  sessionsItem, pendingItem,
   settingsItem,
   updateBannerItem,
-  usageEngineItem,
-  usageLockItem,
+  mutateEngine,
   usageWasActiveItem,
   warnedItem,
 } from '@/lib/storage';
-import { pickClaudeOrg } from '@/lib/claude-org';
+import { fetchChatGPTQuota, fetchClaudeUsage } from '@/lib/quota';
+import { formatLocalReset, validReset } from '@/lib/limits';
+import { acquireSync, releaseSync, claim, mutate } from '@/lib/mutate';
 import { detectProvider, PROVIDER_IDS, PROVIDERS } from '@/lib/providers';
-import { usageFor } from '@/lib/usage';
+import { appendEvent, badge, shouldAlert, usageFor } from '@/lib/usage';
 import { improvePrompt } from '@/lib/improve';
 import {
   clearCodingSnapshot,
@@ -32,104 +33,46 @@ import {
   computeBucketView,
   getOrCreateAccount,
   ingestReadings,
-  parseUsage,
   recordTurnEvent,
-  redactSchema,
   resolveAccountKey,
 } from '@/lib/usage-engine';
 import type { LimitWarning, ProviderId } from '@/lib/types';
 import type { BucketReading, ComputedBucketView, TurnEvent, UsageEngineStorage } from '@/lib/usage-types';
 
-const WEEK = 7 * 24 * 3_600_000;
-const MAX_RESET_BOUND_MS = 8 * 24 * 3_600_000;
-const LOCK_TTL_MS = 15_000;
-let lastSchemaReport: unknown = null;
-let lastStreamIngestAt = 0;
-
-function formatLocalReset(resetsAt: number | null): string | null {
-  if (!resetsAt) return null;
-  try {
-    const d = new Date(resetsAt);
-    const diffMs = resetsAt - Date.now();
-    const timeStr = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(d);
-    if (diffMs <= 0) return `Resets at ${timeStr}`;
-    const mins = Math.round(diffMs / 60000);
-    const hrs = Math.floor(mins / 60);
-    const rem = mins % 60;
-    const dur = hrs > 0 ? `${hrs}h ${rem}m` : `${rem}m`;
-    return `Resets at ${timeStr} (in ${dur})`;
-  } catch {
-    return null;
-  }
-}
-
-async function fetchJsonWithTimeout(url: string, timeoutMs = 10_000): Promise<Response> {
-  const ac = new AbortController();
-  const id = setTimeout(() => ac.abort(), timeoutMs);
-  try {
-    return await fetch(url, {
-      method: 'GET',
-      credentials: 'include',
-      headers: { Accept: 'application/json' },
-      signal: ac.signal,
-    });
-  } finally {
-    clearTimeout(id);
-  }
-}
-
-/**
- * Serialize every read-modify-write of the usage engine state.
- * Turn recording, stream readings, endpoint syncs and UI ingests all run in this worker; without a queue,
- * two of them can read the same old state and the later write silently erases the earlier one
- * (for example a just-recorded turn or a fresh provider reading).
- */
-let engineChain: Promise<unknown> = Promise.resolve();
-function mutateEngine(fn: (state: UsageEngineStorage) => UsageEngineStorage): Promise<UsageEngineStorage> {
-  const run = engineChain.then(async () => {
-    const next = fn(await getUsageEngineState());
-    await usageEngineItem.setValue(next);
-    return next;
-  });
-  engineChain = run.catch(() => undefined);
-  return run;
-}
-
-async function saveOrgs(orgs: Array<{ id: string; label: string; plan?: string | null }> | undefined) {
+async function saveOrgs(orgs: ReadonlyArray<{ id: string; label: string; plan?: string | null }> | undefined) {
   if (!orgs?.length) return;
-  await claudeOrgsItem.setValue(orgs.map((o) => ({ id: o.id, label: o.label, plan: o.plan ?? null })));
+  await mutate(claudeOrgsItem, () => orgs.map((o) => ({ id: o.id, label: o.label, plan: o.plan ?? null })));
 }
-
-const MIN_SYNC_GAP_MS = 20_000;
-let lastSyncAttemptAt = 0;
 
 /**
  * Fetch Claude quota via opt-in internal endpoint with single-flight lock and backoff.
  * The organization is chosen deliberately (user pin > organization claude.ai is using > last synced > chat-capable),
  * never blindly `orgs[0]`, because each organization reports different usage.
  */
-async function syncClaudeEndpoint(force = false): Promise<{ ok: boolean; error?: string }> {
+let syncTail: Promise<void> = Promise.resolve();
+
+function syncClaudeEndpoint(force = false) {
+  // Re-read the pin and acquire a fresh lease only after the previous sync
+  // has finished its finally block. The persisted lease still guards restarts.
+  const run = syncTail.then(() => runClaudeSync(force));
+  syncTail = run.then(() => undefined, () => undefined);
+  return run;
+}
+
+async function runClaudeSync(force: boolean): Promise<{ ok: boolean; error?: string }> {
   const settings = await getSettings();
   if (!force && !settings.claudeEndpointOptIn) {
     return { ok: false, error: 'Auto-sync disabled' };
   }
 
   const now = Date.now();
-  const lockTs = await usageLockItem.getValue();
-  if (!force && lockTs && now - lockTs < LOCK_TTL_MS) {
-    return { ok: false, error: 'Sync already in progress' };
-  }
-  if (!force && now - lastSyncAttemptAt < MIN_SYNC_GAP_MS) {
-    return { ok: false, error: 'Throttled' };
-  }
-
   const state = await getUsageEngineState();
   if (!force && state.backoffUntil && now < state.backoffUntil) {
     return { ok: false, error: 'Backing off after recent rate limit or server error' };
   }
 
-  await usageLockItem.setValue(now);
-  lastSyncAttemptAt = now;
+  const owner = await acquireSync(syncItem, now, force);
+  if (!owner) return { ok: false, error: 'Sync already in progress or throttled' };
 
   const setBackoff = (attempts: number, delayMs: number) =>
     mutateEngine((s) => ({ ...s, backoffAttempts: attempts, backoffUntil: Date.now() + delayMs }));
@@ -151,62 +94,37 @@ async function syncClaudeEndpoint(force = false): Promise<{ ok: boolean; error?:
         const tabRes: any = await browser.tabs
           .sendMessage(t.id, { type: 'SYNC_CLAUDE_SAME_ORIGIN', pinnedOrgId: pinned, stickyOrgId: sticky })
           .catch(() => null);
-        if (tabRes?.schemaReport) lastSchemaReport = tabRes.schemaReport;
+        await saveOrgs(tabRes?.orgs);
+        if (tabRes?.schemaReport) await mutate(schemaItem, () => tabRes.schemaReport);
         if (tabRes?.ok && Array.isArray(tabRes.readings) && tabRes.readings.length > 0) {
-          await saveOrgs(tabRes.orgs);
           await mutateEngine((s) => clearBackoff(ingestReadings(s, tabRes.readings as BucketReading[], Date.now())));
           return { ok: true };
         }
         if (tabRes?.ok && tabRes.shape === 'empty') {
-          await saveOrgs(tabRes.orgs);
           return { ok: true };
         }
       }
     } catch { /* fall back to background fetch */ }
 
     // 2. Background fetch fallback (uses credentials: 'include', no cookies permission needed)
-    const orgRes = await fetchJsonWithTimeout('https://claude.ai/api/organizations');
-    if (orgRes.status === 401 || orgRes.status === 403) {
-      await setBackoff(1, 15 * 60_000);
-      return { ok: false, error: 'Not signed in to claude.ai' };
+    const result = await fetchClaudeUsage([pinned, sticky]);
+    await saveOrgs(result.orgs);
+    if (!result.ok) {
+      const { status } = result;
+      if (status === 401 || status === 403) {
+        await setBackoff(1, 15 * 60_000);
+        return { ok: false, error: 'Not signed in to claude.ai' };
+      }
+      if (status === 429 || status >= 500) {
+        const attempts = (state.backoffAttempts ?? 0) + 1;
+        await setBackoff(attempts, Math.min(30 * 60_000, 30_000 * Math.pow(2, attempts - 1)));
+      }
+      return { ok: false, error: status ? `HTTP ${status}` : result.orgs?.length ? 'Unable to load Claude usage' : 'No Claude organization found' };
     }
-    let pick = pickClaudeOrg(null, []);
-    if (orgRes.ok && (orgRes.headers.get('content-type') || '').includes('application/json')) {
-      pick = pickClaudeOrg(await orgRes.json(), [pinned, sticky]);
-    }
-    await saveOrgs(pick.orgs);
-    const orgId = pick.id;
-    if (!orgId) return { ok: false, error: 'No Claude organization found' };
-
-    const usageRes = await fetchJsonWithTimeout(`https://claude.ai/api/organizations/${orgId}/usage`);
-
-    if (usageRes.status === 401 || usageRes.status === 403) {
-      await setBackoff(1, 15 * 60_000);
-      return { ok: false, error: 'Session unauthorized — please visit claude.ai' };
-    }
-
-    if (usageRes.status === 429 || usageRes.status >= 500) {
-      const attempts = (state.backoffAttempts ?? 0) + 1;
-      await setBackoff(attempts, Math.min(30 * 60_000, 30_000 * Math.pow(2, attempts - 1)));
-      return { ok: false, error: `HTTP ${usageRes.status} — backing off` };
-    }
-
-    if (!usageRes.ok) {
-      return { ok: false, error: `HTTP ${usageRes.status}` };
-    }
-
-    const data = await usageRes.json();
-    const parsed = parseUsage(data, orgId, Date.now());
-    lastSchemaReport = {
-      shape: parsed.shape,
-      unknownKeys: parsed.unknownKeys,
-      orgCount: pick.orgs.length,
-      orgPick: { reason: pick.reason, ambiguous: pick.ambiguous },
-      schema: redactSchema(data),
-    };
-    const readings = parsed.buckets;
+    const { readings, orgId } = result;
+    await mutate(schemaItem, () => result.schemaReport);
     if (readings.length === 0) {
-      if (parsed.shape === 'empty') {
+      if (result.shape === 'empty') {
         // Free plan or idle account with all-null fields and empty limits[] — valid, not schema drift
         return { ok: true };
       }
@@ -226,7 +144,7 @@ async function syncClaudeEndpoint(force = false): Promise<{ ok: boolean; error?:
   } catch (e: any) {
     return { ok: false, error: e?.message || 'Network error' };
   } finally {
-    await usageLockItem.setValue(0);
+    await releaseSync(syncItem, owner);
   }
 }
 
@@ -248,7 +166,7 @@ async function getClaudeBucketsSummary(): Promise<{
     claudeOrgsItem.getValue(),
     streamDiagItem.getValue(),
   ]);
-  const key = pinned && state.accounts[pinned] ? pinned : state.activeAccountKey || 'default';
+  const key = pinned || state.activeAccountKey || 'default';
   const acc = getOrCreateAccount(state, key);
   const now = Date.now();
   const buckets = Object.values(acc.buckets)
@@ -267,41 +185,6 @@ async function getClaudeBucketsSummary(): Promise<{
   };
 }
 
-async function fetchChatGPTQuota(): Promise<LimitWarning | null> {
-  for (const endpoint of [
-    'https://chatgpt.com/backend-api/accounts/check/v4-2023-04-27',
-    'https://chatgpt.com/backend-api/sentinel/chat-requirements',
-  ]) {
-    try {
-      const res = await fetch(endpoint, {
-        credentials: 'include',
-        headers: { Accept: 'application/json' },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        const ml = data?.message_limit || data?.limits_progress?.default;
-        if (ml && (ml.cap !== undefined || ml.remaining !== undefined)) {
-          const cap = ml.cap ?? 80;
-          const remaining = ml.remaining ?? cap;
-          const used = cap - remaining;
-          const pct = Math.round((used / cap) * 100);
-          return {
-            detected: true,
-            message: `ChatGPT: ${remaining} messages left of ${cap}`,
-            resetsIn: ml.reset_time ? formatLocalReset(ml.reset_time * 1000) : null,
-            percentage: pct,
-            isRealQuota: true,
-            confidence: 'exact',
-            source: 'api',
-            remaining,
-          };
-        }
-      }
-    } catch { /* try next */ }
-  }
-  return null;
-}
-
 async function getClaudeLimitSummary(): Promise<LimitWarning | null> {
   const { buckets } = await getClaudeBucketsSummary();
   const session = buckets.find((b) => b.kind === 'session') ?? buckets[0];
@@ -317,12 +200,7 @@ async function getClaudeLimitSummary(): Promise<LimitWarning | null> {
     lo: session.lo,
     hi: session.hi,
     isRealQuota: session.source !== 'local',
-    confidence:
-      session.confidence === 'exact_fresh' || session.confidence === 'exact_stale'
-        ? 'exact'
-        : session.confidence === 'observed'
-        ? 'observed'
-        : 'estimated',
+    confidence: session.confidence,
     source: session.source === 'provider_api' ? 'api' : session.source === 'provider_ui' ? 'dom' : 'estimate',
   };
 }
@@ -371,27 +249,17 @@ async function updateBadge() {
     return;
   }
 
-  const warnPct = s.threshold * 100;
-
   if (activeProvider !== 'claude') {
-    const events = await eventsItem.getValue();
+    const engine = await getUsageEngineState();
     const limit = s.limits[activeProvider];
-    const stat = usageFor(events, activeProvider, limit);
-    const pct = Math.min(100, Math.round(stat.ratio * 100));
+    const stat = usageFor(engine, activeProvider, limit);
+    const { pct } = stat;
     await browser.action.setTitle({
       title: `AI Context Companion — ${PROVIDERS[activeProvider].name}: ${pct}% (${stat.used}/${stat.limit})`,
     });
-    await browser.action.setBadgeText({ text: `${pct}%` });
-    await browser.action.setBadgeBackgroundColor({
-      color:
-        pct === 0
-          ? '#10b981'
-          : pct >= warnPct
-          ? '#f43f5e'
-          : pct >= 60
-          ? '#f59e0b'
-          : '#6366f1',
-    });
+    const { text, color } = badge(stat, s.threshold);
+    await browser.action.setBadgeText({ text });
+    await browser.action.setBadgeBackgroundColor({ color });
     return;
   }
 
@@ -412,21 +280,9 @@ async function updateBadge() {
     return;
   }
 
-  const pct = session.pct;
-  const badgeText = `${pct}%`;
-  await browser.action.setBadgeText({ text: badgeText });
-  await browser.action.setBadgeBackgroundColor({
-    color:
-      session.phase === 'expired_idle' || session.phase === 'not_started' || pct === 0
-        ? '#10b981'
-        : session.confidence === 'exact_stale'
-        ? '#6b7280'
-        : pct >= warnPct
-        ? '#f43f5e'
-        : pct >= 60
-        ? '#f59e0b'
-        : '#6366f1',
-  });
+  const { text, color } = badge(session, s.threshold);
+  await browser.action.setBadgeText({ text });
+  await browser.action.setBadgeBackgroundColor({ color });
 }
 
 async function checkClaudeThresholdAlerts(tabId: number | undefined, threshold: number, now: number) {
@@ -434,19 +290,10 @@ async function checkClaudeThresholdAlerts(tabId: number | undefined, threshold: 
   if (settings.notificationsEnabled === false) return;
 
   const { buckets } = await getClaudeBucketsSummary();
-  const hit = buckets.find(
-    (b) =>
-      b.pct !== null &&
-      b.pct / 100 >= threshold &&
-      (b.confidence === 'exact_fresh' ||
-        (b.confidence === 'as_of_last_reply' && b.fetchedAt !== null && now - b.fetchedAt <= 300_000)),
-  );
+  const hit = buckets.find((view) => shouldAlert(view, threshold, now));
   if (!hit) return;
 
-  const warned = await warnedItem.getValue();
-  if (!warned.claude || now - warned.claude > 3_600_000) {
-    warned.claude = now;
-    await warnedItem.setValue(warned);
+  if (await claim(warnedItem, 'claude', now, 3_600_000)) {
     await sendToastToTab(
       `Claude (${hit.label}): ~${hit.pct}% used. Consider saving a handoff.`,
       tabId,
@@ -461,9 +308,7 @@ async function checkClaudeThresholdAlerts(tabId: number | undefined, threshold: 
       const url = tab?.url ? new URL(tab.url) : null;
       if (url && url.hostname === 'claude.ai') {
         const chatId = `claude:${url.pathname}`;
-        const offered = await codingCheckpointOfferedItem.getValue();
-        if (!offered[chatId]) {
-          await codingCheckpointOfferedItem.setValue({ ...offered, [chatId]: now });
+        if (await claim(codingCheckpointOfferedItem, chatId, now)) {
           await browser.tabs.sendMessage(tabId, { type: 'OFFER_CHECKPOINT_TOAST' }).catch(() => {});
         }
       }
@@ -472,60 +317,30 @@ async function checkClaudeThresholdAlerts(tabId: number | undefined, threshold: 
 }
 
 async function checkUsageResets(preferredTabId?: number) {
-  const [settings, events, wasActive, claudeSummary] = await Promise.all([
-    getSettings(),
-    eventsItem.getValue(),
-    usageWasActiveItem.getValue(),
-    getClaudeBucketsSummary(),
-  ]);
-
-  const nextActive: Record<string, boolean> = { ...wasActive };
-  let changed = false;
-
-  // 1. Check Claude buckets for >0% -> 0% / expired reset
-  const usableClaude = claudeSummary.buckets.filter(
-    (b) => !(b.confidence === 'estimated' && b.source === 'local'),
-  );
-  const claudeAboveZero = usableClaude.some(
-    (b) => b.pct !== null && b.pct > 0 && b.phase !== 'expired_idle',
-  );
-  const claudeResetToZero =
-    usableClaude.length > 0 &&
-    usableClaude.every((b) => b.phase === 'expired_idle' || b.pct === 0 || b.pct === null);
-
-  if (claudeAboveZero) {
-    if (!nextActive.claude) {
-      nextActive.claude = true;
+  const reset: ProviderId[] = [];
+  const settings = await getSettings();
+  await mutate(usageWasActiveItem, async (previous) => {
+    const state = await getUsageEngineState();
+    const { buckets } = await getClaudeBucketsSummary();
+    const usable = buckets.filter((v) => v.source !== 'local' || v.confidence !== 'estimated');
+    const next = { ...previous };
+    let changed = false;
+    for (const id of PROVIDER_IDS) {
+      if (id === 'claude' && !usable.length) continue;
+      const active = id === 'claude'
+        ? usable.some((v) => (v.pct ?? 0) > 0 && v.phase !== 'expired_idle')
+        : usageFor(state, id, settings.limits[id]).used > 0;
+      if (active === !!previous[id]) continue;
+      if (!active) reset.push(id);
+      next[id] = active;
       changed = true;
     }
-  } else if (nextActive.claude && claudeResetToZero) {
-    nextActive.claude = false;
-    changed = true;
-    if (settings.notificationsEnabled !== false) {
-      await sendToastToTab('Claude usage window has reset to 0%.', preferredTabId, 'claude');
+    return changed ? next : previous;
+  });
+  if (settings.notificationsEnabled !== false) {
+    for (const id of reset) {
+      await sendToastToTab(`${PROVIDERS[id].name} usage window has reset to 0%.`, preferredTabId, id);
     }
-  }
-
-  // 2. Check all other AI tools for >0 -> 0% reset
-  for (const p of PROVIDER_IDS) {
-    if (p === 'claude') continue;
-    const stat = usageFor(events, p, settings.limits[p]);
-    if (stat.used > 0) {
-      if (!nextActive[p]) {
-        nextActive[p] = true;
-        changed = true;
-      }
-    } else if (nextActive[p]) {
-      nextActive[p] = false;
-      changed = true;
-      if (settings.notificationsEnabled !== false) {
-        await sendToastToTab(`${PROVIDERS[p].name} usage window has reset to 0%.`, preferredTabId, p);
-      }
-    }
-  }
-
-  if (changed) {
-    await usageWasActiveItem.setValue(nextActive);
   }
 }
 
@@ -534,31 +349,11 @@ async function onMessageSent(msg: any, tabId?: number) {
   const now = Date.now();
   const settings = await getSettings();
 
-  // Legacy event log for session history & activity stats
-  const events = (await eventsItem.getValue()).filter((e) => e.t > now - WEEK);
-  events.push({ t: now, provider, model: msg.model ?? null, session: msg.sessionId });
-  await eventsItem.setValue(events.slice(-5000));
-
-  const sessions = await sessionsItem.getValue();
-  const cur = sessions[msg.sessionId] ?? {
-    id: msg.sessionId,
-    provider,
-    model: msg.model ?? null,
-    title: msg.title || PROVIDERS[provider].name,
-    startedAt: now,
-    lastActive: now,
-    messages: 0,
-  };
-  cur.messages += 1;
-  cur.lastActive = now;
-  cur.model = msg.model ?? cur.model;
-  cur.title = msg.title || cur.title;
-  sessions[msg.sessionId] = cur;
-  const keep = Object.values(sessions).sort((a, b) => b.lastActive - a.lastActive).slice(0, 50);
-  await sessionsItem.setValue(Object.fromEntries(keep.map((x) => [x.id, x])));
-
-  // Track 2: Record rich TurnEvent in Claude usage engine
-  if (provider === 'claude') {
+  const engine = await mutateEngine((state) => {
+    const next = appendEvent(state, {
+      t: now, provider, model: msg.model ?? null, session: msg.sessionId,
+    });
+    if (provider !== 'claude') return next;
     const turn: TurnEvent = {
       id: msg.turnId || `${msg.sessionId}:${now}`,
       accountKey: msg.accountKey || 'default', // resolved against the account that has provider data
@@ -572,8 +367,30 @@ async function onMessageSent(msg: any, tabId?: number) {
       aborted: false,
       settled: true,
     };
-    await mutateEngine((state) => recordTurnEvent(state, turn));
+    return recordTurnEvent(next, turn);
+  });
 
+  await mutate(sessionsItem, (previous) => {
+    const sessions = { ...previous };
+    const cur = sessions[msg.sessionId] ? { ...sessions[msg.sessionId] } : {
+      id: msg.sessionId,
+      provider,
+      model: msg.model ?? null,
+      title: msg.title || PROVIDERS[provider].name,
+      startedAt: now,
+      lastActive: now,
+      messages: 0,
+    };
+    cur.messages += 1;
+    cur.lastActive = now;
+    cur.model = msg.model ?? cur.model;
+    cur.title = msg.title || cur.title;
+    sessions[msg.sessionId] = cur;
+    const keep = Object.values(sessions).sort((a, b) => b.lastActive - a.lastActive).slice(0, 50);
+    return Object.fromEntries(keep.map((x) => [x.id, x]));
+  });
+
+  if (provider === 'claude') {
     // Re-read the provider's number shortly after the reply instead of showing a guess in the meantime.
     // Re-creating the alarm debounces rapid consecutive sends. (Chrome alarms fire no sooner than ~30 s.)
     if (settings.claudeEndpointOptIn) {
@@ -583,13 +400,10 @@ async function onMessageSent(msg: any, tabId?: number) {
     // Check threshold across all buckets (exact_fresh or recent as_of_last_reply within 5m)
     await checkClaudeThresholdAlerts(tabId, settings.threshold, now);
   } else if (settings.notificationsEnabled !== false && tabId) {
-    const stat = usageFor(events, provider, settings.limits[provider]);
-    if (stat.ratio >= settings.threshold) {
-      const warned = await warnedItem.getValue();
+    const stat = usageFor(engine, provider, settings.limits[provider]);
+    if (shouldAlert(stat, settings.threshold, now)) {
       const windowMs = settings.limits[provider].windowHours * 3_600_000;
-      if (!warned[provider] || now - warned[provider] > windowMs) {
-        warned[provider] = now;
-        await warnedItem.setValue(warned);
+      if (await claim(warnedItem, provider, now, windowMs)) {
         await sendToastToTab(
           `${PROVIDERS[provider].name}: ${stat.used}/${stat.limit} messages used (${Math.round(stat.ratio * 100)}%). Consider saving a handoff.`,
           tabId,
@@ -648,14 +462,36 @@ async function doSyncStreamScript() {
 }
 
 export default defineBackground(() => {
+  // Enqueue bootstrap before any messages, without delaying listener registration.
+  void mutateEngine((state) => state).catch(() => {
+    console.warn('Usage initialization failed. The next usage write will retry.');
+  });
   browser.runtime.onMessage.addListener((msg: any, sender, sendResponse) => {
     if (sender.id !== browser.runtime.id) {
       sendResponse({ ok: false, error: 'Unauthorized sender' });
       return false;
     }
 
+    if (msg?.type === 'QUEUE_HANDOFF' || msg?.type === 'TAKE_HANDOFF') {
+      const pending = msg.pending;
+      const take = msg.type === 'TAKE_HANDOFF';
+      if (!pending || !PROVIDER_IDS.includes(pending.provider) || typeof pending.text !== 'string' ||
+          !Number.isFinite(pending.expires) || pending.expires < Date.now()) {
+        sendResponse({ ok: false });
+        return false;
+      }
+      let ok = false;
+      mutate(pendingItem, (current) => {
+        if (take && (current?.provider !== pending.provider || current?.text !== pending.text ||
+            current?.expires !== pending.expires)) return current;
+        ok = true;
+        return take ? null : pending;
+      }).then(() => sendResponse({ ok })).catch(() => sendResponse({ ok: false }));
+      return true;
+    }
+
     if (msg?.type === 'MSG_SENT') {
-      onMessageSent(msg, sender.tab?.id).then(() => sendResponse({ ok: true }));
+      onMessageSent(msg, sender.tab?.id).then(() => sendResponse({ ok: true })).catch(() => sendResponse({ ok: false }));
       return true;
     }
 
@@ -682,44 +518,46 @@ export default defineBackground(() => {
             typeof v === 'string' && /^[A-Za-z0-9_.:/+\[\] -]{0,160}$/.test(v);
           const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.min(v, 1e6) : 0);
           const d = msg.diag as any;
-          const prev = { ...DEFAULT_STREAM_DIAG, ...(await streamDiagItem.getValue()) };
-          const inspected = Array.isArray(d.paths) && d.paths.length > 0;
-          const newFrames = (Array.isArray(d.frames) ? d.frames : [])
-            .filter((f: any) => f && safe(f.event) && safe(f.type) && JSON.stringify(f.shape ?? null).length <= 3000)
-            .map((f: any) => ({ event: f.event, type: f.type, matched: !!f.matched, shape: f.shape ?? null }));
-          const seen = new Set<string>();
-          const frames = [...newFrames, ...prev.frames]
-            .filter((f) => {
-              const k = JSON.stringify([f.event, f.type, f.shape]);
-              if (seen.has(k)) return false;
-              seen.add(k);
-              return true;
-            })
-            .slice(0, 10);
-          const t = d.timeline && typeof d.timeline === 'object' ? d.timeline : {};
-          await streamDiagItem.setValue({
-            updatedAt: Date.now(),
-            responses: prev.responses + (inspected ? 1 : 0),
-            matchedReadings: prev.matchedReadings + num(d.matchedReadings),
-            paths: Array.from(new Set([...(Array.isArray(d.paths) ? d.paths.filter(safe) : []), ...prev.paths])).slice(0, 10),
-            eventTypes: Array.from(
-              new Set([...(Array.isArray(d.eventTypes) ? d.eventTypes.filter(safe) : []), ...prev.eventTypes]),
-            ).slice(0, 40),
-            frames,
-            requests: Array.from(
-              new Set([...(Array.isArray(d.requests) ? d.requests.filter(safeRequest) : []), ...prev.requests]),
-            ).slice(0, 30),
-            timeline: {
-              frames: prev.timeline.frames + num(t.frames),
-              compressed: prev.timeline.compressed + num(t.compressed),
-              decoded: prev.timeline.decoded + num(t.decoded),
-              matched: prev.timeline.matched + num(t.matched),
-            },
+          await mutate(streamDiagItem, (current) => {
+            const prev = { ...DEFAULT_STREAM_DIAG, ...current };
+            const inspected = Array.isArray(d.paths) && d.paths.length > 0;
+            const newFrames = (Array.isArray(d.frames) ? d.frames : [])
+              .filter((f: any) => f && safe(f.event) && safe(f.type) && JSON.stringify(f.shape ?? null).length <= 3000)
+              .map((f: any) => ({ event: f.event, type: f.type, matched: !!f.matched, shape: f.shape ?? null }));
+            const seen = new Set<string>();
+            const frames = [...newFrames, ...prev.frames]
+              .filter((f) => {
+                const k = JSON.stringify([f.event, f.type, f.shape]);
+                if (seen.has(k)) return false;
+                seen.add(k);
+                return true;
+              })
+              .slice(0, 10);
+            const t = d.timeline && typeof d.timeline === 'object' ? d.timeline : {};
+            return {
+              updatedAt: Date.now(),
+              responses: prev.responses + (inspected ? 1 : 0),
+              matchedReadings: prev.matchedReadings + num(d.matchedReadings),
+              paths: Array.from(new Set([...(Array.isArray(d.paths) ? d.paths.filter(safe) : []), ...prev.paths])).slice(0, 10),
+              eventTypes: Array.from(
+                new Set([...(Array.isArray(d.eventTypes) ? d.eventTypes.filter(safe) : []), ...prev.eventTypes]),
+              ).slice(0, 40),
+              frames,
+              requests: Array.from(
+                new Set([...(Array.isArray(d.requests) ? d.requests.filter(safeRequest) : []), ...prev.requests]),
+              ).slice(0, 30),
+              timeline: {
+                frames: prev.timeline.frames + num(t.frames),
+                compressed: prev.timeline.compressed + num(t.compressed),
+                decoded: prev.timeline.decoded + num(t.decoded),
+                matched: prev.timeline.matched + num(t.matched),
+              },
+            };
           });
         })
-        .catch(() => {});
-      sendResponse({ ok: true });
-      return false;
+        .then(() => sendResponse({ ok: true }))
+        .catch(() => sendResponse({ ok: false }));
+      return true;
     }
 
     if (msg?.type === 'STREAM_USAGE' && Array.isArray(msg?.readings)) {
@@ -732,11 +570,6 @@ export default defineBackground(() => {
       }
 
       const now = Date.now();
-      if (now - lastStreamIngestAt < 2_000) {
-        sendResponse({ ok: false, error: 'Rate limited' });
-        return false;
-      }
-
       getSettings()
         .then(async (settings) => {
           if (!settings.claudeStreamOptIn) {
@@ -751,10 +584,7 @@ export default defineBackground(() => {
                 Number.isFinite(r.pct) &&
                 r.pct >= 0 &&
                 r.pct <= 100 &&
-                (r.resetsAt === null ||
-                  (typeof r.resetsAt === 'number' &&
-                    r.resetsAt > now - 60_000 &&
-                    r.resetsAt <= now + MAX_RESET_BOUND_MS)),
+                validReset(r.resetsAt, now),
             )
             .map((r) => ({ ...r, source: 'stream' as const }));
 
@@ -771,7 +601,12 @@ export default defineBackground(() => {
             return { ok: false, error: 'Reading is for a different organization than the pinned one' };
           }
 
-          lastStreamIngestAt = now;
+          let accepted = false;
+          await mutate(streamTimeItem, (last) => {
+            accepted = now - last >= 2_000;
+            return accepted ? now : last;
+          });
+          if (!accepted) return { ok: false, error: 'Rate limited' };
           const state = await getUsageEngineState();
           const acc = getOrCreateAccount(state, resolveAccountKey(state, valid[0].accountKey));
           const hasApiPrimary = Object.values(acc.buckets).some(
@@ -798,10 +633,9 @@ export default defineBackground(() => {
 
     if (msg?.type === 'SET_CLAUDE_ORG') {
       const id = typeof msg.orgId === 'string' && msg.orgId ? msg.orgId : null;
-      claudeOrgPinnedItem
-        .setValue(id)
+      mutate(claudeOrgPinnedItem, () => id)
         .then(() => syncClaudeEndpoint(true))
-        .then(async (res) => ({ ...res, ...(await getClaudeBucketsSummary()), schemaReport: lastSchemaReport }))
+        .then(async (res) => ({ ...res, ...(await getClaudeBucketsSummary()), schemaReport: await schemaItem.getValue() }))
         .then((out) => updateBadge().then(() => sendResponse(out)))
         .catch(() => sendResponse({ ok: false }));
       return true;
@@ -809,7 +643,7 @@ export default defineBackground(() => {
 
     if (msg?.type === 'SYNC_CLAUDE_USAGE') {
       syncClaudeEndpoint(!!msg.force)
-        .then(async (res) => ({ ...res, ...(await getClaudeBucketsSummary()), schemaReport: lastSchemaReport }))
+        .then(async (res) => ({ ...res, ...(await getClaudeBucketsSummary()), schemaReport: await schemaItem.getValue() }))
         .then((out) => sendResponse(out))
         .catch(() => sendResponse({ ok: false }));
       return true;
@@ -885,13 +719,8 @@ export default defineBackground(() => {
     }
 
     if (msg?.type === 'SHOULD_OFFER_CHECKPOINT' && typeof msg?.chatId === 'string') {
-      codingCheckpointOfferedItem
-        .getValue()
-        .then(async (offered) => {
-          if (offered[msg.chatId]) return { offer: false };
-          await codingCheckpointOfferedItem.setValue({ ...offered, [msg.chatId]: Date.now() });
-          return { offer: true };
-        })
+      claim(codingCheckpointOfferedItem, msg.chatId, Date.now())
+        .then((offer) => ({ offer }))
         .then((res) => sendResponse(res))
         .catch(() => sendResponse({ offer: false }));
       return true;
@@ -949,11 +778,11 @@ export default defineBackground(() => {
       browser.tabs.create({ url: browser.runtime.getURL('/welcome.html') });
     } else if (details?.reason === 'update') {
       const version = browser.runtime.getManifest().version;
-      await updateBannerItem.setValue({
+      await mutate(updateBannerItem, () => ({
         version,
         updatedAt: Date.now(),
         dismissed: false,
-      });
+      }));
     }
   });
   browser.alarms?.create?.('badge', { periodInMinutes: 5 });

@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { Btn, Card, Muted, useFlash, useItem } from '../ui';
 import { askTab } from '@/lib/tab';
-import { getSettings, handoffsItem, pendingItem, supportBannerDismissedAtItem } from '@/lib/storage';
+import { getSettings, handoffsItem, queueHandoff, supportBannerDismissedAtItem } from '@/lib/storage';
 import { getActiveSupportUrl, shouldShowSupportPrompt } from '@/lib/support';
 import { buildHandoff, renderCapsule, retainHandoffs, sanitizeSecrets, type HandoffSections } from '@/lib/handoff';
 import { PROVIDERS, PROVIDER_IDS } from '@/lib/providers';
 import { formatTokenCount, estimateConversationTokens } from '@/lib/tokens';
 import { browser } from '#imports';
-import { track } from '@/lib/analytics';
 import { DEFAULT_CAPSULE_OPTIONS, type CapsuleOptions, type Conversation, type Handoff as H, type ProviderId } from '@/lib/types';
 import CodeHandoff from './CodeHandoff';
 
@@ -55,7 +54,6 @@ export default function Handoff({ onOpenSettings }: { onOpenSettings?: () => voi
       if (r.error) {
         setFlash(`AI API key issue (${r.error.slice(0, 35)}). Switched to Local Mode.`);
       }
-      track('handoff_generated', { mode: r.mode, provider: c.provider });
     } catch (e: any) {
       setErr(e.message);
     } finally {
@@ -76,18 +74,14 @@ export default function Handoff({ onOpenSettings }: { onOpenSettings?: () => voi
   const save = async () => {
     const clean = sanitizeSecrets(text).cleanText;
     const title = clean.split('\n')[0].replace(/^#\s*(Context handoff:)?\s*/i, '') || 'Handoff';
-    await setHistory(
-      retainHandoffs([
-        {
-          id: crypto.randomUUID(),
-          title,
-          provider: conv?.provider ?? null,
-          content: clean,
-          createdAt: Date.now(),
-        },
-        ...history,
-      ]),
-    );
+    const entry = {
+      id: crypto.randomUUID(),
+      title,
+      provider: conv?.provider ?? null,
+      content: clean,
+      createdAt: Date.now(),
+    };
+    await setHistory((current) => retainHandoffs([entry, ...current]));
     setFlash('Saved');
   };
 
@@ -107,10 +101,9 @@ export default function Handoff({ onOpenSettings }: { onOpenSettings?: () => voi
 
   const transfer = async (to: ProviderId) => {
     const clean = sanitizeSecrets(text).cleanText;
-    await pendingItem.setValue({ provider: to, text: clean, expires: Date.now() + 120_000 });
+    await queueHandoff({ provider: to, text: clean, expires: Date.now() + 120_000 });
     await navigator.clipboard.writeText(clean).catch(() => {});
     await browser.tabs.create({ url: PROVIDERS[to].newUrl });
-    track('handoff_transferred', { to });
   };
 
   return (
@@ -277,7 +270,7 @@ export default function Handoff({ onOpenSettings }: { onOpenSettings?: () => voi
                   if (next.length <= INITIAL_VISIBLE_HANDOFFS) {
                     setShowAllHistory(false);
                   }
-                  setHistory(next);
+                  setHistory((current) => retainHandoffs(current.filter((entry) => entry.id !== h.id)));
                 }}
               >
                 ✕

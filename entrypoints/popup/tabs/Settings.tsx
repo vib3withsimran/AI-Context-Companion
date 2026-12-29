@@ -1,41 +1,44 @@
 import { disableStreamReader, enableStreamReader } from '@/lib/stream-permission';
-import { useEffect, useState } from 'react';
-import { Btn, Card, Muted, useFlash, useItem } from '../ui';
-import { DEFAULT_SETTINGS, settingsItem } from '@/lib/storage';
+import { useState } from 'react';
+import { Btn, Card, Muted, useItem } from '../ui';
+import { DEFAULT_SETTINGS, normalizeSettings, settingsItem } from '@/lib/storage';
 import { PROVIDERS, PROVIDER_IDS } from '@/lib/providers';
 import { SUPPORT_CONFIG } from '@/lib/support';
 import { testKeyConnection } from '@/lib/llm';
 import { browser } from '#imports';
 import type { LLMProvider } from '@/lib/types';
 
-const LLM_OPTIONS: { id: LLMProvider; name: string; tag: string; defaultModel: string }[] = [
-  { id: 'local', name: 'Local Heuristics', tag: '₹0 / Zero Key', defaultModel: '' },
-  { id: 'gemini', name: 'Google Gemini', tag: 'Free Tier', defaultModel: 'gemini-2.5-flash' },
-  { id: 'groq', name: 'Groq (Llama 3.3 70B)', tag: 'Ultra-Fast', defaultModel: 'llama-3.3-70b-versatile' },
-  { id: 'openai', name: 'OpenAI (GPT-4o mini)', tag: 'BYOK', defaultModel: 'gpt-4o-mini' },
-  { id: 'anthropic', name: 'Anthropic (Claude 4.5)', tag: 'BYOK', defaultModel: 'claude-haiku-4-5-20251001' },
+const LLM_OPTIONS: { id: LLMProvider; name: string; tag: string }[] = [
+  { id: 'local', name: 'Local Heuristics', tag: '₹0 / Zero Key' },
+  { id: 'gemini', name: 'Google Gemini', tag: 'Free Tier' },
+  { id: 'groq', name: 'Groq (Llama 3.3 70B)', tag: 'Ultra-Fast' },
+  { id: 'openai', name: 'OpenAI (GPT-4o mini)', tag: 'BYOK' },
+  { id: 'anthropic', name: 'Anthropic (Claude 4.5)', tag: 'BYOK' },
 ];
 
 export default function Settings() {
-  const [s, setS] = useItem(settingsItem, DEFAULT_SETTINGS);
+  const [stored, save] = useItem(settingsItem, DEFAULT_SETTINGS);
+  const s = normalizeSettings(stored);
+  const patch = (fields: Partial<typeof s>) => save((raw) => ({ ...normalizeSettings(raw), ...fields }));
+  const setModel = (value: string) => save((raw) => {
+    const current = normalizeSettings(raw);
+    current.models[s.llmProvider] = value.trim();
+    return current;
+  });
   const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [testing, setTesting] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [feedbackText, setFeedbackText] = useState('');
   const [feedbackMsg, setFeedbackMsg] = useState('');
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [flash, setFlash] = useFlash();
 
-  const limit = (p: keyof typeof s.limits) => ({ ...DEFAULT_SETTINGS.limits[p], ...s.limits?.[p] });
+  const limit = (p: keyof typeof s.limits) => s.limits[p];
   const setLimit = (p: keyof typeof s.limits, k: 'messages' | 'windowHours', v: number) =>
-    setS({ ...s, limits: { ...s.limits, [p]: { ...limit(p), [k]: Math.max(1, v || 1) } } });
-
-  const auth = () => {};
-  const sync = () => {};
-  void auth;
-  void sync;
-  void flash;
-  void setFlash;
+    save((raw) => {
+      const current = normalizeSettings(raw);
+      current.limits[p][k] = Math.max(1, v || 1);
+      return current;
+    });
 
   const testKey = async () => {
     setTesting(true);
@@ -50,7 +53,7 @@ export default function Settings() {
             : s.llmProvider === 'anthropic'
               ? s.anthropicKey
               : '';
-    const res = await testKeyConnection(s.llmProvider, key, s.model);
+    const res = await testKeyConnection(s.llmProvider, key, s.models[s.llmProvider]);
     setTestResult(res);
     setTesting(false);
   };
@@ -97,7 +100,7 @@ export default function Settings() {
                   key={opt.id}
                   type="button"
                   onClick={() => {
-                    setS({ ...s, llmProvider: opt.id, model: opt.defaultModel || s.model });
+                    patch({ llmProvider: opt.id });
                     setTestResult(null);
                     setDropdownOpen(false);
                   }}
@@ -129,13 +132,13 @@ export default function Settings() {
               type="password"
               placeholder="Gemini API Key (AIzaSy...)"
               value={s.geminiKey}
-              onChange={(e) => setS({ ...s, geminiKey: e.target.value.trim() })}
+              onChange={(e) => patch({ geminiKey: e.target.value.trim() })}
             />
             <input
               className="field"
               placeholder="Model (e.g. gemini-1.5-flash)"
-              value={s.model}
-              onChange={(e) => setS({ ...s, model: e.target.value.trim() })}
+              value={s.models[s.llmProvider]}
+              onChange={(e) => setModel(e.target.value)}
             />
             <Muted>Free API keys available at aistudio.google.com without credit card.</Muted>
           </div>
@@ -148,13 +151,13 @@ export default function Settings() {
               type="password"
               placeholder="Groq API Key (gsk_...)"
               value={s.groqKey}
-              onChange={(e) => setS({ ...s, groqKey: e.target.value.trim() })}
+              onChange={(e) => patch({ groqKey: e.target.value.trim() })}
             />
             <input
               className="field"
               placeholder="Model (e.g. llama-3.3-70b-versatile)"
-              value={s.model}
-              onChange={(e) => setS({ ...s, model: e.target.value.trim() })}
+              value={s.models[s.llmProvider]}
+              onChange={(e) => setModel(e.target.value)}
             />
             <Muted>Ultra-fast inference. Free API keys available at console.groq.com.</Muted>
           </div>
@@ -167,13 +170,13 @@ export default function Settings() {
               type="password"
               placeholder="OpenAI API Key (sk-...)"
               value={s.openaiKey}
-              onChange={(e) => setS({ ...s, openaiKey: e.target.value.trim() })}
+              onChange={(e) => patch({ openaiKey: e.target.value.trim() })}
             />
             <input
               className="field"
               placeholder="Model (e.g. gpt-4o-mini)"
-              value={s.model}
-              onChange={(e) => setS({ ...s, model: e.target.value.trim() })}
+              value={s.models[s.llmProvider]}
+              onChange={(e) => setModel(e.target.value)}
             />
           </div>
         )}
@@ -185,13 +188,13 @@ export default function Settings() {
               type="password"
               placeholder="Anthropic API Key (sk-ant-...)"
               value={s.anthropicKey}
-              onChange={(e) => setS({ ...s, anthropicKey: e.target.value.trim() })}
+              onChange={(e) => patch({ anthropicKey: e.target.value.trim() })}
             />
             <input
               className="field"
               placeholder="Model (e.g. claude-3-5-haiku-latest)"
-              value={s.model}
-              onChange={(e) => setS({ ...s, model: e.target.value.trim() })}
+              value={s.models[s.llmProvider]}
+              onChange={(e) => setModel(e.target.value)}
             />
           </div>
         )}
@@ -235,14 +238,14 @@ export default function Settings() {
           max={100}
           step={5}
           value={Math.round(s.threshold * 100)}
-          onChange={(e) => setS({ ...s, threshold: Number(e.target.value) / 100 })}
+          onChange={(e) => patch({ threshold: Number(e.target.value) / 100 })}
         />
         <label className="flex items-center justify-between pt-1 text-[12px] text-white/75">
           <span>Enable threshold &amp; 0% reset notifications</span>
           <input
             type="checkbox"
             checked={s.notificationsEnabled !== false}
-            onChange={(e) => setS({ ...s, notificationsEnabled: e.target.checked })}
+            onChange={(e) => patch({ notificationsEnabled: e.target.checked })}
           />
         </label>
         <details className="mt-1">
@@ -279,7 +282,7 @@ export default function Settings() {
         <input
           type="checkbox"
           checked={s.showFloatingPill !== false}
-          onChange={(e) => setS({ ...s, showFloatingPill: e.target.checked })}
+          onChange={(e) => patch({ showFloatingPill: e.target.checked })}
         />
       </label>
 
@@ -288,7 +291,7 @@ export default function Settings() {
         <input
           type="checkbox"
           checked={!!s.claudeEndpointOptIn}
-          onChange={(e) => setS({ ...s, claudeEndpointOptIn: e.target.checked })}
+          onChange={(e) => patch({ claudeEndpointOptIn: e.target.checked })}
         />
       </label>
 
@@ -325,16 +328,6 @@ export default function Settings() {
           All features are free forever with no login required. Everything stays locally in your browser.
         </p>
       </Card>
-
-      {/* Anonymous Diagnostics */}
-      <label className="flex items-center justify-between px-1 text-[12px] text-white/50">
-        Share anonymous usage diagnostics (never chats)
-        <input
-          type="checkbox"
-          checked={s.analytics}
-          onChange={(e) => setS({ ...s, analytics: e.target.checked })}
-        />
-      </label>
 
       {/* Discreet Feedback & Contact Section */}
       <div className="mt-1 flex flex-col items-center border-t border-white/5 pt-2">
@@ -396,7 +389,7 @@ export default function Settings() {
           <input
             type="checkbox"
             checked={!!s.codingMode}
-            onChange={(e) => setS({ ...s, codingMode: e.target.checked })}
+            onChange={(e) => patch({ codingMode: e.target.checked })}
           />
         </label>
 
@@ -405,7 +398,7 @@ export default function Settings() {
           <input
             type="checkbox"
             checked={!!s.attachMdExperimental}
-            onChange={(e) => setS({ ...s, attachMdExperimental: e.target.checked })}
+            onChange={(e) => patch({ attachMdExperimental: e.target.checked })}
           />
         </label>
 
@@ -421,10 +414,12 @@ export default function Settings() {
                 value={s.codingBudgets?.[pid] ?? ''}
                 onChange={(e) => {
                   const raw = e.target.value ? Number(e.target.value) : undefined;
-                  const next = { ...(s.codingBudgets ?? {}) };
-                  if (raw && Number.isFinite(raw) && raw >= 1000) next[pid] = raw;
-                  else delete next[pid];
-                  setS({ ...s, codingBudgets: next });
+                  save((current) => {
+                    const next = { ...current.codingBudgets };
+                    if (raw && Number.isFinite(raw) && raw >= 1000) next[pid] = raw;
+                    else delete next[pid];
+                    return { ...current, codingBudgets: next };
+                  });
                 }}
                 className="w-16 rounded bg-black/30 px-1.5 py-0.5 text-right text-[10.5px] text-white border border-white/10"
               />

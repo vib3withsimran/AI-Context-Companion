@@ -1,3 +1,4 @@
+import { SESSION_LABEL, WEEKLY_LABEL } from './limits';
 // DOM adapters for each AI site with resilient multi-selector fallbacks
 // and targeted limit/quota banner detection (never scanning assistant responses).
 import type { LimitWarning, Message, ProviderId } from './types';
@@ -360,9 +361,9 @@ export function classifyClaudeUsageLabel(
   if (lower.includes('opus')) return { bucketId: 'seven_day_opus', kind: 'weekly_model', label: 'Opus Weekly' };
   if (lower.includes('fable')) return { bucketId: 'seven_day_fable', kind: 'other', label: 'Weekly Fable Limit' };
   if (lower.includes('design')) return { bucketId: 'seven_day_design', kind: 'weekly_model', label: 'Claude Design Weekly' };
-  if (/session|5[\s-]?hour|five[\s-]?hour/.test(lower)) return { bucketId: 'five_hour', kind: 'session', label: '5-Hour Session' };
+  if (/session|5[\s-]?hour|five[\s-]?hour/.test(lower)) return { bucketId: 'five_hour', kind: 'session', label: SESSION_LABEL };
   if (/weekly|all models|7[\s-]?day|seven[\s-]?day/.test(lower)) {
-    return { bucketId: 'seven_day', kind: 'weekly_all', label: 'Weekly Limit (All Models)' };
+    return { bucketId: 'seven_day', kind: 'weekly_all', label: WEEKLY_LABEL };
   }
   return null;
 }

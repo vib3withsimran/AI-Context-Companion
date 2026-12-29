@@ -1,4 +1,5 @@
-import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { mutate } from '@/lib/mutate';
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 
 export const Card = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
   <div className={`glass rounded-2xl p-3 ${className}`}>{children}</div>
@@ -30,13 +31,38 @@ export function Bar({ ratio, danger }: { ratio: number; danger: boolean }) {
 
 interface Item<T> { getValue(): Promise<T>; setValue(v: T): Promise<void>; watch(cb: (v: T) => void): () => void }
 
-export function useItem<T>(item: Item<T>, initial: T): [T, (v: T) => Promise<void>] {
+export function useItem<T>(item: Item<T>, initial: T): [T, (v: T | ((current: T) => T)) => Promise<void>] {
   const [val, setVal] = useState<T>(initial);
+  const generation = useRef(0);
+  const pending = useRef(false);
   useEffect(() => {
-    item.getValue().then(setVal);
-    return item.watch((v) => setVal(v));
-  }, []);
-  return [val, async (v: T) => { setVal(v); await item.setValue(v); }];
+    let active = true;
+    const refresh = (value: T) => {
+      if (active && !pending.current) setVal(value);
+    };
+    const initialGeneration = generation.current;
+    item.getValue().then((value) => {
+      if (initialGeneration === generation.current) refresh(value);
+    });
+    const stop = item.watch(refresh);
+    return () => { active = false; stop(); };
+  }, [item]);
+  return [val, async (v) => {
+    const update = typeof v === 'function' ? v as (current: T) => T : () => v as T;
+    const mine = ++generation.current;
+    pending.current = true;
+    setVal(update);
+    try {
+      const saved = await mutate(item, update);
+      if (generation.current === mine) setVal(saved);
+    } catch (error) {
+      const saved = await item.getValue();
+      if (generation.current === mine) setVal(saved);
+      throw error;
+    } finally {
+      if (generation.current === mine) pending.current = false;
+    }
+  }];
 }
 
 export function useFlash(): [string, (m: string) => void] {

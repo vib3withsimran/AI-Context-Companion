@@ -1,3 +1,4 @@
+import { boundedChunks } from '@/lib/stream-reader';
 import { defineContentScript } from '#imports';
 import { describeFrameShape, extractStreamUsageFromFrame } from '@/lib/usage-engine';
 import {
@@ -77,21 +78,15 @@ export default defineContentScript({
     };
 
     const readSse = async (cloned: Response, path: string, orgId: string | null) => {
-      const reader = cloned.body?.getReader();
-      if (!reader) return;
       const eventTypes = new Set<string>();
       const frames: Array<{ event: string; type: string; matched: boolean; shape: unknown }> = [];
       let matchedReadings = 0;
       try {
         const decoder = new TextDecoder();
         let buffer = '';
-        let bytesRead = 0;
         let currentEvent = '';
 
-        while (bytesRead < MAX_BYTES_PER_RESPONSE) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          bytesRead += value.byteLength;
+        for await (const value of boundedChunks(cloned, MAX_BYTES_PER_RESPONSE)) {
           buffer += decoder.decode(value, { stream: true });
 
           const lines = buffer.split('\n');
@@ -156,23 +151,16 @@ export default defineContentScript({
       } catch {
         /* ignore stream read errors */
       } finally {
-        reader.cancel().catch(() => {});
         postDiag({ paths: [path], eventTypes: Array.from(eventTypes), frames, matchedReadings });
       }
     };
 
     const readTimeline = async (cloned: Response, path: string) => {
-      const reader = cloned.body?.getReader();
-      if (!reader) return;
       const stats = { frames: 0, compressed: 0, decoded: 0, matched: 0 };
       const shapes: Array<{ event: string; type: string; matched: boolean; shape: unknown }> = [];
       try {
         let pending: Uint8Array = new Uint8Array(0);
-        let total = 0;
-        while (total < MAX_BYTES_PER_RESPONSE) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          total += value.byteLength;
+        for await (const value of boundedChunks(cloned, MAX_BYTES_PER_RESPONSE)) {
           const joined = new Uint8Array(pending.length + value.length);
           joined.set(pending, 0);
           joined.set(value, pending.length);
@@ -205,7 +193,6 @@ export default defineContentScript({
       } catch {
         /* ignore stream read errors */
       } finally {
-        reader.cancel().catch(() => {});
         postDiag({ paths: [path], eventTypes: [], frames: shapes, matchedReadings: stats.matched, timeline: stats });
       }
     };
