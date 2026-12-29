@@ -1,4 +1,4 @@
-// Formal Domain Model for Track 2 Usage Engine (v2.0)
+import type { UsageEvent } from './types';
 
 export type Source = 'provider_api' | 'provider_ui' | 'stream' | 'banner' | 'local';
 
@@ -82,6 +82,7 @@ export interface AccountUsageState {
 }
 
 export interface UsageEngineStorage {
+  events?: UsageEvent[];
   schemaVersion: number;
   accounts: Record<string, AccountUsageState>;
   activeAccountKey: string;
@@ -95,6 +96,8 @@ export interface ComputedBucketView {
   label: string;
   phase: Phase;
   pct: number | null;
+  remaining?: number;
+  resetsInText?: string;
   lo?: number;
   hi?: number;
   resetsAt: number | null;

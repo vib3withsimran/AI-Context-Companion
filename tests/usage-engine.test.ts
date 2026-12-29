@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   computeBucketView,
   computeTurnCost,
-  discoverClaudeBuckets,
   extractStreamUsageFromFrame,
   ingestReadings,
   parseProviderTimestamp,
@@ -34,7 +33,7 @@ describe('Track 2 Usage Engine', () => {
       seven_day_fable: { utilization: 10, resets_at: '2026-12-01T00:00:00Z' },
     };
 
-    const readings = discoverClaudeBuckets(raw, 'org-1', 1000);
+    const readings = parseUsage(raw, 'org-1', 1000).buckets;
     expect(readings.length).toBe(3);
 
     const session = readings.find((r) => r.bucketId === 'five_hour')!;
@@ -46,12 +45,12 @@ describe('Track 2 Usage Engine', () => {
     expect(weekly.pct).toBe(43);
   });
 
-  it('keeps null readings as not_started with 0% in view', () => {
-    const readings = discoverClaudeBuckets({ five_hour: { utilization: null, resets_at: null } }, 'org-1', 1000);
+  it('keeps null readings as not_started with unknown usage', () => {
+    const readings = parseUsage({ five_hour: { utilization: null, resets_at: null } }, 'org-1', 1000).buckets;
     const state = ingestReadings(emptyState(), readings, 1000);
     const view = computeBucketView(state.accounts['org-1'].buckets['five_hour'], 2000);
     expect(view.phase).toBe('not_started');
-    expect(view.pct).toBe(0);
+    expect(view.pct).toBeNull();
   });
 
   it('marks expired window as expired_idle and resets cleanly to 0%', () => {

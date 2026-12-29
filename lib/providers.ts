@@ -25,3 +25,13 @@ export function detectProvider(hostname: string): ProviderId | null {
   }
   return null;
 }
+
+export function conversationTitle(title: string, provider: ProviderId): string {
+  const trimmed = title.trim();
+  const suffix = /\s+[-|\u2013\u2014]\s+([^|\u2013\u2014-]+)$/.exec(trimmed);
+  const site = suffix?.[1].toLowerCase();
+  const matches = site === PROVIDERS[provider].name.toLowerCase() ||
+    (provider === 'copilot' && site === 'microsoft copilot') ||
+    (provider === 'gemini' && site === 'google gemini');
+  return (matches && suffix ? trimmed.slice(0, suffix.index).trim() : trimmed) || 'Untitled';
+}

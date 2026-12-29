@@ -1,8 +1,10 @@
+import { storage } from './mocks/wxt-imports';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_USAGE_ENGINE,
   USAGE_ENGINE_SCHEMA_VERSION,
   getUsageEngineState,
+  mutateEngine,
   usageEngineItem,
 } from '@/lib/storage';
 import type { AccountUsageState, UsageEngineStorage } from '@/lib/usage-types';
@@ -106,4 +108,20 @@ describe('getUsageEngineState storage recovery', () => {
     expect(DEFAULT_USAGE_ENGINE.accounts).toEqual({});
     expect(DEFAULT_USAGE_ENGINE.activeAccountKey).toBe('default');
   });
+});
+
+it('serializes migration with the first send and never reimports a cleared log', async () => {
+  const old = { provider: 'gemini' as const, model: null, session: 'old', t: 1 };
+  const legacy = storage.defineItem('local:events', { fallback: [old] });
+  await legacy.setValue([old]);
+  await usageEngineItem.setValue({ ...freshDefaults });
+  const init = mutateEngine((state) => state);
+  const send = mutateEngine((state) => ({
+    ...state, events: [...(state.events ?? []), { ...old, session: 'new' }],
+  }));
+  const lateInit = mutateEngine((state) => state);
+  await Promise.all([init, send, lateInit]);
+  expect((await usageEngineItem.getValue()).events?.map((e) => e.session)).toEqual(['old', 'new']);
+  await mutateEngine((state) => ({ ...state, events: [] }));
+  expect((await mutateEngine((state) => state)).events).toEqual([]);
 });

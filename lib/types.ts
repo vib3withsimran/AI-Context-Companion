@@ -1,3 +1,5 @@
+import type { Confidence } from './usage-types';
+
 export type ProviderId = 'chatgpt' | 'claude' | 'gemini' | 'perplexity' | 'grok' | 'deepseek' | 'copilot';
 
 export type LLMProvider = 'local' | 'gemini' | 'openai' | 'anthropic' | 'groq';
@@ -16,8 +18,8 @@ export interface Settings {
   openaiKey: string;
   anthropicKey: string;
   groqKey: string;
-  model: string;
-  analytics: boolean;
+  version: 2;
+  models: Record<LLMProvider, string>;
   showFloatingPill: boolean;
   notificationsEnabled?: boolean;
   claudeEndpointOptIn?: boolean;
@@ -39,10 +41,10 @@ export interface Handoff { id: string; title: string; provider: ProviderId | nul
 
 export interface Pending { provider: ProviderId; text: string; expires: number }
 
-export type Confidence = 'exact' | 'observed' | 'estimated';
-
+/** Raw notification from a page or API. Some banners contain only text. */
 export interface LimitWarning {
   detected: boolean;
+  fetchedAt?: number;
   message: string;
   resetsIn?: string | null;
   percentage?: number | null;

@@ -15,6 +15,7 @@ export interface ImproveResult {
   beforeScore: number;
   afterScore: number;
   changes: string[];
+  fallbackReason?: string;
 }
 
 const PRESET_INSTRUCTIONS: Record<ImprovePreset, string> = {
@@ -226,6 +227,7 @@ export async function improvePrompt(
   const beforeTokens = countTokens(input);
   const beforeScore = scorePrompt(input);
 
+  let fallbackReason: string | undefined;
   if (settings.llmProvider !== 'local') {
     try {
       const system = buildSystemPrompt(preset, targetFormat);
@@ -243,13 +245,17 @@ export async function improvePrompt(
             beforeTokens,
             afterTokens: countTokens(cleaned),
             beforeScore,
-            afterScore: Math.max(beforeScore + 8, scorePrompt(cleaned)),
+            afterScore: scorePrompt(cleaned),
             changes: summarizeChanges(input, cleaned, 'ai', preset, targetFormat, redactedCount, false),
           };
         }
       }
-    } catch {
-      /* fallback to local */
+      fallbackReason = res.mode === 'local' ? 'No API key configured.' : 'The provider returned an empty rewrite.';
+    } catch (error) {
+      // Do not expose provider response bodies, request URLs or credentials.
+      const message = error instanceof Error ? error.message : '';
+      const status = message.match(/\b(401|403|404|429|5\d\d)\b/)?.[1];
+      fallbackReason = status ? `Provider request failed (HTTP ${status}).` : 'Provider request failed.';
     }
   }
 
@@ -259,6 +265,7 @@ export async function improvePrompt(
     text: localText,
     mode: 'local',
     providerUsed: 'Local Heuristics',
+    fallbackReason,
     preset,
     targetFormat,
     redactedCount,

@@ -45,7 +45,7 @@ export default function App() {
             <button
               type="button"
               onClick={async () => {
-                await setUpdateBanner({ ...updateBanner, dismissed: true });
+                await setUpdateBanner((current) => current?.version === updateBanner.version ? { ...current, dismissed: true } : current);
                 browser.tabs.create({ url: 'https://ai-context-companion.vercel.app/changelog' });
               }}
               className="flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-semibold px-2 py-0.5 text-[10px] hover:bg-emerald-500/30 transition cursor-pointer"

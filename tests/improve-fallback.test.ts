@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { improveLocal, improvePrompt } from '@/lib/improve';
+import { improveLocal, improvePrompt, scorePrompt } from '@/lib/improve';
 import type { Settings } from '@/lib/types';
 import { makeTestSettings } from './fixtures/settings';
 
@@ -64,6 +64,7 @@ describe('Prompt Improver local fallback', () => {
     const result = await improvePrompt(DRAFT, aiSettings, OPTIONS);
 
     expectLocalFallback(result);
+    expect(result.fallbackReason).toBeTruthy();
     expectProviderWasAsked();
   });
 
@@ -83,6 +84,7 @@ describe('Prompt Improver local fallback', () => {
     const result = await improvePrompt(DRAFT, aiSettings, OPTIONS);
 
     expectLocalFallback(result);
+    expect(result.fallbackReason).toBeTruthy();
     expectProviderWasAsked();
   });
 
@@ -113,6 +115,15 @@ describe('Prompt Improver local fallback', () => {
     );
 
     expectLocalFallback(result);
+    expect(result.fallbackReason).toBeUndefined();
     expect(completeWithSettingsMock).not.toHaveBeenCalled();
   });
+});
+
+it('scores the displayed rewrite even when clarity does not improve', async () => {
+  completeWithSettingsMock.mockResolvedValue({ text: 'Do it.', mode: 'ai', providerUsed: 'Gemini' });
+  const result = await improvePrompt('Do it.', aiSettings, OPTIONS);
+  expect(result.mode).toBe('ai');
+  expect(result.afterScore).toBe(scorePrompt(result.text));
+  expect(result.afterScore).toBeLessThanOrEqual(result.beforeScore);
 });

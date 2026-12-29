@@ -46,3 +46,12 @@ describe('Saved handoff retention', () => {
     expect(retained.at(-1)?.id).toBe(`new${SAVED_HANDOFFS_LIMIT - 1}`);
   });
 });
+
+it('sorts before applying the cap without mutating the original history', () => {
+  const now = Date.now();
+  const items = Array.from({ length: SAVED_HANDOFFS_LIMIT + 1 }, (_, i) => handoff(now - SAVED_HANDOFFS_LIMIT + i));
+  const saved = retainHandoffs(items, now);
+  expect(saved[0].createdAt).toBe(now);
+  expect(saved).not.toContain(items[0]);
+  expect(items[0].createdAt).toBe(now - SAVED_HANDOFFS_LIMIT);
+});

@@ -1,3 +1,4 @@
+import { SESSION_LABEL, WEEKLY_LABEL, WEEKLY_SHORT_LABEL, validReset } from './limits';
 import type {
   AccountUsageState,
   BucketCalibration,
@@ -12,8 +13,6 @@ import type {
 } from './usage-types';
 
 const FIVE_HOURS_MS = 5 * 3_600_000;
-const SEVEN_DAYS_MS = 7 * 24 * 3_600_000;
-const MAX_RESET_BOUND_MS = 8 * 24 * 3_600_000; // Realistic upper bound for any reset timestamp
 const FRESH_TTL_MS = 5 * 60_000;
 const LAG_MARGIN_MS = 30_000; // 30s server aggregation lag margin
 const CALIB_MAX_GAP_MS = 30 * 60_000; // wider gaps mix in usage from other devices/surfaces
@@ -110,9 +109,9 @@ export function redactSchema(val: unknown, depth = 0): unknown {
 
 function mapKeyToKindAndLabel(key: string): { kind: BucketKind; label: string } {
   const labelMap: Record<string, { kind: BucketKind; label: string }> = {
-    five_hour: { kind: 'session', label: '5-Hour Session' },
-    session: { kind: 'session', label: '5-Hour Session' },
-    seven_day: { kind: 'weekly_all', label: 'Weekly Limit (All Models)' },
+    five_hour: { kind: 'session', label: SESSION_LABEL },
+    session: { kind: 'session', label: SESSION_LABEL },
+    seven_day: { kind: 'weekly_all', label: WEEKLY_LABEL },
     seven_day_sonnet: { kind: 'weekly_model', label: 'Sonnet Weekly' },
     seven_day_opus: { kind: 'weekly_model', label: 'Opus Weekly' },
     fable: { kind: 'other', label: 'Weekly Fable Limit' },
@@ -122,7 +121,7 @@ function mapKeyToKindAndLabel(key: string): { kind: BucketKind; label: string } 
 
   const lower = key.toLowerCase();
   if (lower.includes('five_hour') || lower.includes('session')) {
-    return { kind: 'session', label: '5-Hour Session' };
+    return { kind: 'session', label: SESSION_LABEL };
   }
   if (lower.includes('seven_day_') || lower.includes('weekly_')) {
     const suffix = key.replace(/^seven_day_|^weekly_/i, '').replace(/_/g, ' ');
@@ -132,7 +131,7 @@ function mapKeyToKindAndLabel(key: string): { kind: BucketKind; label: string } 
     };
   }
   if (lower.includes('seven_day') || lower.includes('weekly')) {
-    return { kind: 'weekly_all', label: 'Weekly Limit' };
+    return { kind: 'weekly_all', label: WEEKLY_SHORT_LABEL };
   }
   return { kind: 'other', label: key.replace(/_/g, ' ') };
 }
@@ -283,24 +282,12 @@ export function parseUsage(
 }
 
 /**
- * Dynamically discover Claude quota buckets by response shape.
- * Never hardcodes plan names or bucket limits.
- */
-export function discoverClaudeBuckets(
-  rawData: unknown,
-  accountKey: string,
-  fetchedAt: number = Date.now(),
-): BucketReading[] {
-  return parseUsage(rawData, accountKey, fetchedAt).buckets;
-}
-
-/**
  * Reset instants in reply-stream frames may be epoch SECONDS or epoch MILLISECONDS (or an ISO string).
  * The two differ by 1000x, so exactly one of them can land inside the valid window [now - 60s, now + 8d].
  * We pick the interpretation that is valid; if neither or both are, the value is unusable (null).
  */
 export function parseResetFlexible(v: unknown, now: number = Date.now()): number | null {
-  const inRange = (ms: number) => ms > now - 60_000 && ms <= now + MAX_RESET_BOUND_MS;
+  const inRange = (ms: number) => validReset(ms, now);
   if (typeof v === 'number' && Number.isFinite(v) && v > 0) {
     const msOk = inRange(v);
     const secOk = inRange(v * 1000);
@@ -317,8 +304,8 @@ export function parseResetFlexible(v: unknown, now: number = Date.now()): number
 
 function windowTarget(key: string): { bucketId: string; kind: BucketKind; label: string } | null {
   const k = key.toLowerCase();
-  if (/^5h$|five|session/.test(k)) return { bucketId: 'five_hour', kind: 'session', label: '5-Hour Session' };
-  if (/^7d$|seven|week/.test(k)) return { bucketId: 'seven_day', kind: 'weekly_all', label: 'Weekly Limit (All Models)' };
+  if (/^(5h|five[_ -]?hours?|session)$/.test(k)) return { bucketId: 'five_hour', kind: 'session', label: SESSION_LABEL };
+  if (/^(7d|seven[_ -]?days?|week|weekly|weekly_all)$/.test(k)) return { bucketId: 'seven_day', kind: 'weekly_all', label: WEEKLY_LABEL };
   return null; // e.g. overage windows are not tracked here
 }
 
@@ -355,10 +342,6 @@ export function describeFrameShape(val: unknown, depth = 0, key = ''): unknown {
   return typeof val;
 }
 
-const ALLOWED_STREAM_EVENT_TYPES = new Set([
-  'message_limit',
-]);
-
 /**
  * Extract ONLY whitelisted numeric utilization & reset fields from allow-listed Claude SSE frames.
  * Scale is determined strictly by source/field (never guessed by magnitude):
@@ -375,7 +358,7 @@ export function extractStreamUsageFromFrame(
   const obj = frame as Record<string, any>;
 
   // Pure allow-list: if `type` is present, it must be an explicitly allowed limit event type
-  if (typeof obj.type === 'string' && !ALLOWED_STREAM_EVENT_TYPES.has(obj.type)) {
+  if (typeof obj.type === 'string' && obj.type !== 'message_limit') {
     return [];
   }
 
@@ -387,8 +370,6 @@ export function extractStreamUsageFromFrame(
     Array.isArray(obj.limits);
   if (!hasAllowedTopKey) return [];
 
-  const isValidReset = (ts: number | null) =>
-    ts === null || (ts > now - 60_000 && ts <= now + MAX_RESET_BOUND_MS);
 
   const readings: BucketReading[] = [];
 
@@ -396,7 +377,8 @@ export function extractStreamUsageFromFrame(
   if ('five_hour' in obj || 'seven_day' in obj || Array.isArray(obj.limits)) {
     const parsed = parseUsage(obj, accountKey, now);
     for (const b of parsed.buckets) {
-      if (b.pct !== null && Number.isFinite(b.pct) && isValidReset(b.resetsAt)) {
+      if (b.bucketId !== 'five_hour' && b.bucketId !== 'seven_day' && b.kind !== 'weekly_model') continue;
+      if (b.pct !== null && Number.isFinite(b.pct) && validReset(b.resetsAt, now)) {
         readings.push({ ...b, source: 'stream' });
       }
     }
@@ -432,10 +414,10 @@ export function extractStreamUsageFromFrame(
   if (ml && typeof ml === 'object' && !Array.isArray(ml)) {
     let rawUtil: number | null = null;
     let pct: number | null = null;
-    if (typeof ml.utilization === 'number' && Number.isFinite(ml.utilization)) {
+    if (typeof ml.utilization === 'number' && ml.utilization >= 0 && ml.utilization <= 1) {
       rawUtil = ml.utilization;
       pct = clampPct(Math.round(ml.utilization * 100));
-    } else if (typeof ml.percent === 'number' && Number.isFinite(ml.percent)) {
+    } else if (typeof ml.percent === 'number' && ml.percent >= 0 && ml.percent <= 100) {
       rawUtil = ml.percent;
       pct = clampPct(Math.round(ml.percent));
     }
@@ -451,10 +433,12 @@ export function extractStreamUsageFromFrame(
       }
     }
 
-    if (pct !== null && isValidReset(resetsAt)) {
-      const bucketId = typeof ml.window === 'string' && ml.window.includes('week') ? 'seven_day' : 'five_hour';
-      const kind: BucketKind = bucketId === 'seven_day' ? 'weekly_all' : 'session';
-      const label = kind === 'weekly_all' ? 'Weekly Limit' : '5-Hour Session';
+    if (pct !== null && validReset(resetsAt, now)) {
+      // Legacy unlabelled message_limit frames describe the session.
+      const key = ml.window === undefined && obj.window === undefined ? 'session' : ml.window ?? obj.window;
+      const target = typeof key === 'string' ? windowTarget(key) : null;
+      if (!target) return readings;
+      const { bucketId, kind, label } = target;
       if (!readings.some((r) => r.bucketId === bucketId)) {
         readings.push({
           accountKey,
@@ -533,6 +517,7 @@ export function ingestReadings(
 
     // Case 1: Null utilization -> distinct phase (not_started or not_applicable), never 0%
     if (reading.pct === null) {
+      if (prev?.anchor || prev?.pending.length) continue;
       nextBuckets[reading.bucketId] = {
         bucketId: reading.bucketId,
         kind: reading.kind,
@@ -551,6 +536,7 @@ export function ingestReadings(
       continue;
     }
 
+    if (!Number.isFinite(reading.pct) || reading.pct < 0 || reading.pct > 100) continue;
     const newPhase: Phase = reading.pct >= 100 ? 'limited' : 'running';
     const newWindowId = makeWindowId(reading.bucketId, reading.resetsAt, reading.fetchedAt);
 
@@ -653,7 +639,7 @@ export function ingestReadings(
       prev.windowId === newWindowId &&
       reading.pct > prev.anchor.pct &&
       reading.fetchedAt - prev.anchor.at <= CALIB_MAX_GAP_MS &&
-      consumed.length > 0
+      consumed.length > 0 && consumed.every((turn) => turn.settled)
     ) {
       const deltaPct = reading.pct - prev.anchor.pct;
       const sumUnits = consumed.reduce((acc, t) => acc + computeTurnCost(t), 0);
@@ -737,7 +723,7 @@ export function recordTurnEvent(
     nextBuckets['five_hour'] = {
       bucketId: 'five_hour',
       kind: 'session',
-      label: '5-Hour Session',
+      label: SESSION_LABEL,
       phase: 'unknown',
       windowId: makeWindowId('five_hour', null, turn.t),
       pending: [],
@@ -788,6 +774,29 @@ export function recordTurnEvent(
   };
 }
 
+// A provider reading may reconcile a turn before the DOM finishes rendering.
+export function finishTurn(state: UsageEngineStorage, id: string, outTok: number): UsageEngineStorage {
+  if (!id || !Number.isSafeInteger(outTok) || outTok <= 0) return state;
+  for (const account of Object.values(state.accounts)) {
+    let changed = false;
+    const finish = (turn: TurnEvent) => {
+      if (turn.id !== id || turn.settled) return turn;
+      changed = true;
+      return { ...turn, settled: true, outTok };
+    };
+    const reconciledTurns = account.reconciledTurns.map(finish);
+    const buckets = { ...account.buckets };
+    for (const [key, bucket] of Object.entries(buckets)) {
+      if (bucket.kind === 'session') buckets[key] = { ...bucket, pending: bucket.pending.map(finish) };
+    }
+    if (changed) {
+      const updated = { ...account, buckets, reconciledTurns };
+      return { ...state, accounts: { ...state.accounts, [account.accountKey]: updated } };
+    }
+  }
+  return state;
+}
+
 function estimateSinceAnchor(bucket: BucketState, now: number, anchorAt: number | null) {
   const predictedUnits = bucket.pending.reduce((sum, t) => sum + computeTurnCost(t), 0);
   const delta = predictedUnits * bucket.calib.perUnit;
@@ -836,14 +845,16 @@ export function computeBucketView(
     }
     // Turns occurred after reset before a new provider reading arrived: never leak expired %
     const calibrated = bucket.calib.n >= MIN_CALIB_SAMPLES;
-    const est = calibrated ? estimateSinceAnchor(bucket, now, bucket.anchor.resetsAt) : undefined;
+    const est = calibrated
+      ? estimateSinceAnchor({ ...bucket, pending: turnsAfterReset }, now, bucket.anchor.resetsAt)
+      : undefined;
     const view: ComputedBucketView = {
       ...common,
       phase: 'running',
-      pct: est ? est.est : 0,
+      pct: est?.est ?? null,
       resetsAt: null,
       source: 'local',
-      confidence: est ? 'estimated' : 'as_of_last_reply',
+      confidence: est ? 'estimated' : 'unavailable',
       fetchedAt: bucket.anchor.at,
       pendingTurnsCount: turnsAfterReset.length,
     };
@@ -856,10 +867,10 @@ export function computeBucketView(
     return {
       ...common,
       phase: bucket.phase,
-      pct: bucket.phase === 'not_applicable' ? null : 0,
+      pct: null,
       resetsAt: bucket.anchor?.resetsAt ?? null,
       source: bucket.anchor?.source ?? 'local',
-      confidence: bucket.anchor ? 'exact_fresh' : 'as_of_last_reply',
+      confidence: 'unavailable',
       fetchedAt: bucket.anchor?.at ?? null,
       pendingTurnsCount: 0,
     };
@@ -896,15 +907,15 @@ export function computeBucketView(
     return view;
   }
 
-  // Turns seen (or fresh window) with no provider reading yet: show 0% or local estimate, never "Unavailable"
+  // Turns seen (or fresh window) with no provider reading yet: only show an estimate after calibration
   const est = pendingCount > 0 && calibrated ? estimateSinceAnchor(bucket, now, null) : undefined;
   const view: ComputedBucketView = {
     ...common,
     phase: pendingCount > 0 ? 'running' : 'not_started',
-    pct: est ? est.est : 0,
+    pct: est?.est ?? null,
     resetsAt: null,
     source: 'local',
-    confidence: est ? 'estimated' : 'as_of_last_reply',
+    confidence: est ? 'estimated' : 'unavailable',
     fetchedAt: null,
     pendingTurnsCount: pendingCount,
   };

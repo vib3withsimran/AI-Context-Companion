@@ -3,7 +3,6 @@ import { Btn, Card, Muted, useFlash } from '../ui';
 import { activeProvider, askTab } from '@/lib/tab';
 import { getSettings } from '@/lib/storage';
 import { improvePrompt, type ImproveResult } from '@/lib/improve';
-import { track } from '@/lib/analytics';
 import { browser } from '#imports';
 import type { ImprovePreset, ProviderId } from '@/lib/types';
 
@@ -50,7 +49,6 @@ import type { ImprovePreset, ProviderId } from '@/lib/types';
       setOriginalInput(text);
       setResult(r);
       setView('improved');
-      track('prompt_improved', { mode: r.mode, preset: r.preset });
     } catch (e: any) {
       setErr(e.message);
     } finally {
@@ -111,6 +109,9 @@ import type { ImprovePreset, ProviderId } from '@/lib/types';
           </div>
         </Card>
 
+        {result?.fallbackReason && (
+          <p role="status" className="text-xs text-amber-300">{result.fallbackReason} Used local rules.</p>
+        )}
         {err && <Muted className="text-rose-300">{err}</Muted>}
 
             {result && (

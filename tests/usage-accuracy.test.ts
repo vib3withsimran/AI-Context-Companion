@@ -8,6 +8,7 @@ import {
   parseResetFlexible,
   parseUsage,
   recordTurnEvent,
+  finishTurn,
   resolveAccountKey,
 } from '@/lib/usage-engine';
 import { classifyClaudeUsageLabel, pctFromUsageText } from '@/lib/scrapers';
@@ -120,21 +121,21 @@ describe('Usage accuracy fixes', () => {
     expect(computeBucketView(buckets['seven_day_opus'], 3_000).pct).toBe(55);
   });
 
-  it('defaults local turns without provider anchor to 0% rather than unavailable', () => {
+  it('keeps usage unknown until a provider reading arrives', () => {
     const state = recordTurnEvent(empty(), turn('a', 5_000));
     const view = computeBucketView(state.accounts['org-1'].buckets['five_hour'], 6_000);
-    expect(view.pct).toBe(0);
+    expect(view.pct).toBeNull();
     expect(view.pendingTurnsCount).toBe(1);
-    expect(view.confidence).toBe('as_of_last_reply');
+    expect(view.confidence).toBe('unavailable');
   });
 
-  it('a send after the window expired clears the obsolete percentage and resets to 0%', () => {
+  it('a send after the window expired clears the obsolete percentage and waits for a reading', () => {
     let state = ingestReadings(empty(), [reading({ pct: 90, resetsAt: 5_000 })], 1_000);
     state = recordTurnEvent(state, turn('late', 9_000));
     const bucket = state.accounts['org-1'].buckets['five_hour'];
     expect(bucket.anchor).toBeUndefined();
     const view = computeBucketView(bucket, 9_500);
-    expect(view.pct).toBe(0);
+    expect(view.pct).toBeNull();
     expect(view.pendingTurnsCount).toBe(1);
   });
 
@@ -303,4 +304,28 @@ describe('Reply-stream limit frames', () => {
     expect(shape.message_limit.windows['5h'].resets_at).toBe('number(10 digits)');
     expect(shape.message_limit.text).toBe('string');
   });
+});
+
+it('preserves a valid anchor and pending turns across null readings', () => {
+  const state = recordTurnEvent(ingestReadings(empty(), [reading()], 1000), turn('a', 2000));
+  const next = ingestReadings(state, [reading({ pct: null, rawPct: null, fetchedAt: 50000 })], 50000);
+  expect(next.accounts['org-1'].buckets.five_hour).toEqual(state.accounts['org-1'].buckets.five_hour);
+});
+
+it('matches reply token counts by ID before and after provider reconciliation', () => {
+  const state = recordTurnEvent(empty(), { ...turn('a', 2000), settled: false });
+  const done = finishTurn(state, 'a', 37);
+  expect(done.accounts['org-1'].buckets.five_hour.pending[0]).toMatchObject({ settled: true, outTok: 37 });
+  expect(finishTurn(done, 'a', 500)).toBe(done);
+  const synced = ingestReadings(state, [reading({ source: 'stream', fetchedAt: 5000 })], 5000);
+  expect(finishTurn(synced, 'a', 37).accounts['org-1'].reconciledTurns[0].outTok).toBe(37);
+});
+
+it('ignores unfamiliar explicit windows and recognizes the weekly alias', () => {
+  const parse = (window: string) => extractStreamUsageFromFrame({
+    type: 'message_limit', message_limit: { window, utilization: 0.4 },
+  }, 'org-1');
+  expect(parse('overage')).toEqual([]);
+  expect(parse('session_bonus')).toEqual([]);
+  expect(parse('7d')[0].bucketId).toBe('seven_day');
 });

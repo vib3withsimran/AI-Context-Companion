@@ -35,6 +35,8 @@ const events: UsageEvent[] = [
   },
 ];
 
+const state = { events, schemaVersion: 3, accounts: {}, activeAccountKey: 'default' };
+
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -44,7 +46,7 @@ describe('usageFor rolling-window boundaries', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(NOW));
 
-    expect(usageFor(events, 'chatgpt', limit)).toEqual({
+    expect(usageFor(state, 'chatgpt', limit)).toMatchObject({
       used: 2,
       limit: 4,
       ratio: 0.5,
@@ -56,7 +58,7 @@ describe('usageFor rolling-window boundaries', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(NOW + 1));
 
-    expect(usageFor(events, 'chatgpt', limit)).toEqual({
+    expect(usageFor(state, 'chatgpt', limit)).toMatchObject({
       used: 1,
       limit: 4,
       ratio: 0.25,
@@ -68,7 +70,7 @@ describe('usageFor rolling-window boundaries', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(NOW));
 
-    expect(usageFor(events, 'gemini', limit)).toEqual({
+    expect(usageFor(state, 'gemini', limit)).toMatchObject({
       used: 1,
       limit: 4,
       ratio: 0.25,
@@ -81,7 +83,7 @@ describe('usageFor rolling-window boundaries', () => {
     vi.setSystemTime(new Date(NOW));
 
     // Input is intentionally unsorted.
-    expect(usageFor(events, 'chatgpt', limit).resetsAt).toBe(
+    expect(usageFor(state, 'chatgpt', limit).resetsAt).toBe(
       NOW + 0 * HOUR,
     );
   });
@@ -90,7 +92,7 @@ describe('usageFor rolling-window boundaries', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(Date.parse('2026-01-02T14:00:00.001Z')));
 
-    expect(usageFor(events, 'chatgpt', limit)).toEqual({
+    expect(usageFor(state, 'chatgpt', limit)).toMatchObject({
       used: 0,
       limit: 4,
       ratio: 0,

@@ -14,7 +14,7 @@ export const SAVED_HANDOFFS_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
 export function retainHandoffs(history: Handoff[], now: number = Date.now()): Handoff[] {
   const cutoff = now - SAVED_HANDOFFS_MAX_AGE_MS;
   // `>=`, because a handoff exactly a year old is not yet older than a year.
-  return history.filter((h) => h.createdAt >= cutoff).slice(0, SAVED_HANDOFFS_LIMIT);
+  return history.filter((h) => h.createdAt >= cutoff).sort((a, b) => b.createdAt - a.createdAt).slice(0, SAVED_HANDOFFS_LIMIT);
 }
 
 const SENT = /(?<=[.!?])\s+|\n+/;

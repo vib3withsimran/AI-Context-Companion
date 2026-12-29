@@ -1,10 +1,9 @@
+import { SESSION_LABEL, WEEKLY_LABEL } from './limits';
 /**
  * Reading Claude's limit numbers from the newer "unified chat" reply route (Connect + Protobuf).
  *
- * The exact message layout is UNVERIFIED (it comes from a secondhand description of another extension), so this
- * decoder does not depend on field numbers. It decodes the bytes generically and looks for the window labels
- * `5h` / `7d` as strings, then reads the nearest utilization (a double or float between 0 and 1) and a plausible
- * reset instant (a varint holding epoch seconds or milliseconds) next to each label.
+ * The layout is unverified. Only the flat and nested field combinations covered
+ * by the synthetic fixtures are supported. Unknown layouts should be ignored.
  *
  * Only those numbers are ever returned. Compressed frames (which carry reply text) are never decoded.
  */
@@ -122,8 +121,8 @@ export function decodeProto(b: Uint8Array, depth = 0, budget = { left: 4000 }): 
 }
 
 const LABELS: Record<string, { bucketId: string; kind: 'session' | 'weekly_all'; label: string }> = {
-  '5h': { bucketId: 'five_hour', kind: 'session', label: '5-Hour Session' },
-  '7d': { bucketId: 'seven_day', kind: 'weekly_all', label: 'Weekly Limit (All Models)' },
+  '5h': { bucketId: 'five_hour', kind: 'session', label: SESSION_LABEL },
+  '7d': { bucketId: 'seven_day', kind: 'weekly_all', label: WEEKLY_LABEL },
 };
 
 export interface TimelineLimit {
@@ -132,43 +131,35 @@ export interface TimelineLimit {
   resetsAtMs: number;
 }
 
-function collectNumbers(fields: PField[], acc: { utils: number[]; resets: number[] }, depth = 0) {
-  for (const f of fields) {
-    if ((f.wt === 1 || f.wt === 5) && typeof f.f === 'number' && Number.isFinite(f.f) && f.f >= 0 && f.f <= 1) {
-      acc.utils.push(f.f);
-    }
-    if (f.wt === 0 && typeof f.v === 'number' && f.v > 0) acc.resets.push(f.v);
-    if (f.sub && depth < 4) collectNumbers(f.sub, acc, depth + 1);
-  }
+// Accept only the two observed layouts. Never borrow numeric fields from
+// adjacent windows or recursively search arbitrary reply metadata for a value.
+function readWindow(fields: PField[], nested: boolean, now: number) {
+  const utilField = nested ? 1 : 2;
+  const utils = fields.filter((f) => f.num === utilField && (f.wt === 1 || f.wt === 5));
+  if (utils.length > 1) return null;
+  // Zero may be omitted, but a float in an unexpected position is ambiguous.
+  if (!utils.length && fields.some((f) => f.wt === 1 || f.wt === 5)) return null;
+  const utilization = utils.length ? utils[0].f : 0;
+  if (utilization === undefined || !Number.isFinite(utilization) || utilization < 0 || utilization > 1) return null;
+  const resets = fields.filter((f) => f.wt === 0 &&
+    (f.num === utilField + 1 || (!nested && !utils.length && f.num === 2)));
+  if (resets.length !== 1) return null;
+  const resetsAtMs = parseResetFlexible(resets[0].v, now);
+  return resetsAtMs === null ? null : { utilization, resetsAtMs };
 }
 
 function walk(fields: PField[], now: number, found: Map<string, TimelineLimit>, depth = 0) {
-  const labelIdx: number[] = [];
-  fields.forEach((f, i) => {
-    if (f.wt === 2 && f.str && LABELS[f.str]) labelIdx.push(i);
-  });
-  for (const idx of labelIdx) {
-    const label = fields[idx].str as '5h' | '7d';
-    if (found.has(label)) continue;
-    const next = labelIdx.find((j) => j > idx) ?? fields.length;
-    const prev = [...labelIdx].reverse().find((j) => j < idx) ?? -1;
-    // Values normally follow their label; fall back to the fields before it
-    for (const scope of [fields.slice(idx + 1, next), fields.slice(prev + 1, idx)]) {
-      const acc = { utils: [] as number[], resets: [] as number[] };
-      collectNumbers(scope, acc);
-      let reset: number | null = null;
-      for (const r of acc.resets) {
-        reset = parseResetFlexible(r, now);
-        if (reset !== null) break;
-      }
-      // A plausible reset instant is required. Protobuf omits zero values, so a missing utilization means 0.
-      if (reset !== null) {
-        found.set(label, { window: label, utilization: acc.utils.length ? acc.utils[0] : 0, resetsAtMs: reset });
-        break;
-      }
-    }
+  for (const [index, field] of fields.entries()) {
+    if (field.num !== 1 || (field.str !== '5h' && field.str !== '7d')) continue;
+    const label = field.str;
+    const end = fields.findIndex((f, i) => i > index && f.num === 1);
+    const scope = fields.slice(index + 1, end < 0 ? undefined : end);
+    const nested = scope.filter((f) => f.num === 2 && f.wt === 2);
+    if (nested.length > 1 || (nested.length && scope.some((f) => f.num === 2 && f.wt !== 2))) continue;
+    const window = nested.length ? readWindow(nested[0].sub ?? [], true, now) : readWindow(scope, false, now);
+    if (window && !found.has(label)) found.set(label, { window: label, ...window });
   }
-  if (depth < 6) for (const f of fields) if (f.sub) walk(f.sub, now, found, depth + 1);
+  if (depth < 6) for (const field of fields) if (field.sub) walk(field.sub, now, found, depth + 1);
 }
 
 export function extractTimelineLimits(fields: PField[], now: number = Date.now()): TimelineLimit[] {

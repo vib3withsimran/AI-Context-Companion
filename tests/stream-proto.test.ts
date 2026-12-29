@@ -127,3 +127,11 @@ describe('Label prefilter (frames without a window label are never decoded)', ()
     expect(frameMayHaveWindowLabel(new Uint8Array(0))).toBe(false);
   });
 });
+
+it('does not borrow unrelated floats or another window’s reset', () => {
+  const bytes = cat(fStr(1, '5h'), fDouble(8, 0.97), fDouble(2, 0.4),
+    fVarint(3, sec(NOW + HOUR)), fStr(1, '7d'), fDouble(2, 0.9));
+  expect(extractTimelineLimits(decodeProto(bytes)!, NOW)).toEqual([
+    { window: '5h', utilization: 0.4, resetsAtMs: NOW + HOUR },
+  ]);
+});
