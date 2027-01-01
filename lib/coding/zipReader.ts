@@ -66,7 +66,10 @@ function shouldIgnorePath(norm: string): 'ignored' | 'binary' | 'secret' | null 
 }
 
 function inferLang(path: string): string {
-  const ext = path.split('.').pop()?.toLowerCase() ?? 'txt';
+  const base = path.slice(path.lastIndexOf('/') + 1);
+  const dot = base.lastIndexOf('.');
+  if (dot === -1) return 'txt';
+  const ext = base.slice(dot + 1).toLowerCase();
   const map: Record<string, string> = {
     ts: 'ts', tsx: 'tsx', js: 'js', jsx: 'jsx', py: 'py',
     json: 'json', md: 'md', css: 'css', html: 'html', sql: 'sql', yml: 'yml', yaml: 'yml', sh: 'sh',
