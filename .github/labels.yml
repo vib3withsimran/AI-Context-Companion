@@ -1,5 +1,5 @@
 # Declarative repository label configuration (source of truth).
-# GitHub does not apply this file automatically; apply changes manually or via GitHub CLI (`gh label create --force`).
+# Labels synchronize automatically when this file changes on `main`. See docs/GITHUB_AUTOMATION.md for the optional `dry_run` preview.
 
 # Issue Type
 - name: bug
