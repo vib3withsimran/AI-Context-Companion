@@ -6,6 +6,7 @@
     "studio": "remotion studio src/index.ts",
     "typecheck": "tsc --noEmit",
     "validate:render-shortcuts": "node scripts/validate-render-shortcuts.mjs",
+    "check": "npm run typecheck && npm run validate:render-shortcuts && node --test scripts/render-shortcuts-fixtures.mjs",
     "render:trailer": "remotion render src/index.ts ContextCompanionLaunchTrailer out/launch-trailer.mp4",
     "render:usage": "remotion render src/index.ts UsageTrackerShowcaseV2 out/usage-tracker.mp4",
     "render:prompt": "remotion render src/index.ts PromptImproverShowcaseV2 out/prompt-improver.mp4",

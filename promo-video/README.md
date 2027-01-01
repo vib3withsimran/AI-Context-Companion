@@ -44,6 +44,9 @@ to check every `render:*` script against the static composition IDs in `src/Root
 and output paths in this table. Run `node --test scripts/render-shortcuts-fixtures.mjs` for the regression
 tests, including synthetic failure cases. Both checks run offline without starting Remotion or rendering video.
 
+To run all three checks together from `promo-video/`, use `npm run check`. The combined command keeps the
+individual commands above available and stops at the first failed check.
+
 ### Custom Renders
 
 ```bash
