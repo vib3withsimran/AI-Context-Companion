@@ -30,10 +30,12 @@ npm run typecheck
 ### Render Shortcuts
 
 Each shortcut renders one registered composition to the listed output path.
+`render:trailer:preview` renders at half size (`--scale=0.5`).
 
 | Command | Composition | Output |
 |---|---|---|
 | `npm run render:trailer` | `ContextCompanionLaunchTrailer` | `out/launch-trailer.mp4` |
+| `npm run render:trailer:preview` | `ContextCompanionLaunchTrailer` | `out/launch-trailer-preview.mp4` |
 | `npm run render:usage` | `UsageTrackerShowcaseV2` | `out/usage-tracker.mp4` |
 | `npm run render:prompt` | `PromptImproverShowcaseV2` | `out/prompt-improver.mp4` |
 | `npm run render:handoff` | `ContextHandoffShowcase` | `out/context-handoff.mp4` |
