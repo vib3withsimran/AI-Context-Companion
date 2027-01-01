@@ -30,7 +30,7 @@ npm run typecheck
 ### Render Shortcuts
 
 Each shortcut renders one registered composition to the listed output path.
-`render:trailer:preview` renders at half size (`--scale=0.5`).
+The size of `render:trailer:preview` is set by `--scale` in `package.json`.
 
 | Command | Composition | Output |
 |---|---|---|
