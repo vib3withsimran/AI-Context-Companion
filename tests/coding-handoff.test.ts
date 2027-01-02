@@ -98,6 +98,42 @@ const mergeProgress: ProgressState = {
 };
 
 describe('Coding-Aware Handoff (Phase A)', () => {
+  it('keeps renamed ZIP files independent when their original path is imported again', () => {
+    const a = 'src/a.ts';
+    const b = 'src/b.ts';
+    const readZip = (files: Record<string, string>) => {
+      const entries = Object.entries(files).map(([path, text]) => [path, strToU8(text)]);
+      return parseZipBuffer(zipSync(Object.fromEntries(entries)), 'claude', 1000).artifacts;
+    };
+    const original = readZip({ [a]: 'export const x = 1;' });
+    const updated = versionArtifacts(original, readZip({ [a]: 'export const x = 2;' }));
+    const renamed = renameArtifact(updated, original[0].id, b);
+    const files = versionArtifacts(renamed, original);
+
+    expect(files).toHaveLength(2);
+    expect(files.find(file => file.path === b)).toMatchObject({
+      id: original[0].id,
+      content: updated[0].content,
+      version: 2,
+      status: 'unchanged',
+      changeSummary: undefined,
+      changedLineRanges: undefined,
+    });
+    expect(files.find(file => file.path === a)).toMatchObject({ version: 1, status: 'created' });
+    for (const file of files) {
+      const selected = new Set([file.id]);
+      expect(files.filter(item => selected.has(item.id))).toEqual([file]);
+      const result = renameArtifact(files, file.id, 'src/c.ts');
+      expect(result).toEqual(files.map(item => item === file ? { ...file, path: 'src/c.ts' } : item));
+    }
+
+    const both = readZip({ [a]: 'export const x = 3;', [b]: updated[0].content });
+    const repeated = versionArtifacts(files, both);
+    for (const file of files) {
+      expect(repeated.find(item => item.path === file.path)?.id).toBe(file.id);
+    }
+  });
+
   it('extracts named code blocks across anonymized provider HTML fixtures and reports healthy selectors', () => {
     const claudeDoc = parseHtml(`
       <div data-testid="assistant-message">
