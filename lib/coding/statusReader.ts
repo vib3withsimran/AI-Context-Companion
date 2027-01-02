@@ -141,7 +141,6 @@ function normalizeRunInstruction(value: string): string | null {
     .replace(/^[-*]\s*(?:\d+[.)]\s*)?/, '')
     .replace(/^[$>]\s*/, '')
     .replace(/^`+|`+$/g, '')
-    .replace(/\s+(?:&&|\|\||[;|])\s*.*$/, '')
     .trim();
 
   command = command.replace(/[,!?]+$/, '').trim();
@@ -166,7 +165,12 @@ function normalizeRunInstruction(value: string): string | null {
       quote = quote === char ? '' : quote || char;
       continue;
     }
-    if (quote || !/\s/.test(char)) continue;
+    if (quote) continue;
+    if (command.startsWith('&&', i) || command.startsWith('||', i) || char === ';' || char === '|') {
+      boundaryIndex = i;
+      break;
+    }
+    if (!/\s/.test(char)) continue;
 
     let tokenStart = i + 1;
     while (/\s/.test(command[tokenStart] || '')) tokenStart++;
