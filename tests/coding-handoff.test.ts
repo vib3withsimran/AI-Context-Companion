@@ -421,6 +421,49 @@ describe('Coding-Aware Handoff (Phase A)', () => {
     expect(parse('\r\n')).toEqual(lf);
   });
 
+  it.each([
+    'npm test | tee results.log',
+    'pnpm test || pnpm run lint',
+    'node -e "console.log(1); console.log(2)"',
+    'pnpm test && pnpm run lint',
+  ])('preserves shell operators in a checkpoint command: %s', (command) => {
+    const progress = parseCheckpointReply(
+      [{ role: 'assistant', text: `<<<HANDOFF_STATUS>>>\nhow_to_run: ${command}\n<<<END_HANDOFF_STATUS>>>` }],
+      1000,
+    );
+    expect(progress?.runInstructions).toEqual([command]);
+  });
+
+  it.each(['\n', '\r\n'])('preserves ordered checkpoint command bullets and rendered instructions (%j)', (eol) => {
+    const commands = [
+      'npm test | tee results.log',
+      'pnpm test || pnpm run lint',
+      'node -e "console.log(1); console.log(2)"',
+    ];
+    const text = [
+      '<<<HANDOFF_STATUS>>>',
+      'goal: Fix tests',
+      'stack: TypeScript; Vitest | Node',
+      'how_to_run:',
+      `- ${commands[0]}`,
+      `  * ${commands[1]}`,
+      `- ${commands[2]}`,
+      '<<<END_HANDOFF_STATUS>>>',
+    ].join(eol);
+    const progress = parseCheckpointReply([{ role: 'assistant', text }], 1000)!;
+    expect(progress.stack).toEqual(['TypeScript', 'Vitest', 'Node']);
+    expect(progress.runInstructions).toEqual(commands);
+
+    const capsule = renderCodingCapsule({
+      chatId: 'fixture',
+      provider: 'chatgpt',
+      targetProvider: 'chatgpt',
+      progress,
+      artifacts: [],
+    });
+    expect(capsule.text).toContain(`How to run:\n${commands.map((command) => `- ${command}`).join('\n')}`);
+  });
+
   it('preserves complete heuristic run instructions and distinct commands', () => {
     const progress = extractHeuristicProgress(
       {
