@@ -118,6 +118,31 @@ describe('renderCapsule optional sections (#69)', () => {
     expect(renderCapsule(sections).text).toContain('## Relevant code\n~~~ts\nconst value = 1;\n~~~\n\n## Next steps');
   });
 
+  it('closes unterminated fences in clipped Problem and Latest sections before later headings', () => {
+    const firstUser = `Debug this snippet:\n\n\`\`\`ts\n${'const a = 1;\n'.repeat(120)}\`\`\``;
+    const lastUser = `Also check this:\n\n~~~~py\n${'x = 1\n'.repeat(180)}~~~~`;
+    const sections = extractHandoffSections({
+      provider: 'chatgpt',
+      title: 'Clipped fenced user prompts',
+      url: '',
+      model: null,
+      messages: [
+        { role: 'user', text: firstUser },
+        { role: 'assistant', text: 'Investigated the first snippet and isolated the bug.' },
+        { role: 'user', text: lastUser },
+      ],
+      structured: true,
+    });
+
+    const { text } = renderCapsule(sections, {
+      ...DEFAULT_CAPSULE_OPTIONS,
+      includeTranscript: true,
+    });
+
+    expect(text).toContain('…\n```\n\n## What has been tried & outcomes');
+    expect(text).toContain('…\n~~~~\n\n## Full conversation transcript');
+  });
+
   it('uses fallback wording for empty enabled sections', () => {
     const emptySections: HandoffSections = {
       title: 'Empty Sections',
