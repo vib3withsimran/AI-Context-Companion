@@ -511,6 +511,35 @@ describe('Coding-Aware Handoff (Phase A)', () => {
     ]);
   });
 
+  it('preserves quoted shell operators in heuristic run instructions while still splitting unquoted chains', () => {
+    const progress = extractHeuristicProgress(
+      {
+        provider: 'chatgpt',
+        title: 'Quoted operators',
+        url: 'https://chatgpt.com/chat/quoted',
+        model: null,
+        structured: true,
+        messages: [
+          {
+            role: 'assistant',
+            text: [
+              'Run `npm test -- -t "foo || bar"` and then `pytest -k "alpha | beta"`.',
+              'Use `python -c "a = 1 ; print(a)"` && `cargo test "one && two"`.',
+            ].join('\n'),
+          },
+        ],
+      },
+      1000,
+    );
+
+    expect(progress.runInstructions).toEqual([
+      'npm test -- -t "foo || bar"',
+      'pytest -k "alpha | beta"',
+      'python -c "a = 1 ; print(a)"',
+      'cargo test "one && two"',
+    ]);
+  });
+
   it('keeps the four distinct run instruction limit', () => {
     const progress = extractHeuristicProgress(
       {
