@@ -24,6 +24,15 @@ import { CHECKPOINT_PROMPT } from '@/lib/coding/checkpoint';
 import { attachMarkdownOrPaste } from '@/lib/coding/attach';
 import { countTokens } from '@/lib/tokens';
 import { pickClaudeOrg } from '@/lib/claude-org';
+import {
+  detectGeminiAccountSlot,
+  extractGeminiUsageFromHtml,
+  fingerprintGeminiWindows,
+  geminiUsagePathFor,
+  isGeminiUsagePath,
+  resolveGeminiUsageResponse,
+  scrapeGeminiUsagePage,
+} from '@/lib/gemini-usage';
 import { parseUsage, redactSchema } from '@/lib/usage-engine';
 import type { Conversation, LimitWarning, ProviderId } from '@/lib/types';
 
@@ -585,11 +594,168 @@ export default defineContentScript({
       }).observe(document.body, { childList: true, subtree: true });
     }
 
+    // ---- Passive UI capture + account isolation on gemini.google.com ----
+    if (provider === 'gemini') {
+      let lastGeminiSlot: string | null | undefined;
+      let lastGeminiFingerprint = '';
+      let lastUsagePathname = '';
+      let syncedCurrentUsageVisit = false;
+
+      const scanGemini = () => {
+        const slot = detectGeminiAccountSlot(location.href, document);
+        if (slot !== lastGeminiSlot) {
+          lastGeminiSlot = slot;
+          lastGeminiFingerprint = '';
+          syncedCurrentUsageVisit = false;
+          browser.runtime.sendMessage({ type: 'CHECK_GEMINI_ACCOUNT', accountSlot: slot }).catch(() => {});
+        }
+
+        const onUsage = isGeminiUsagePath(location.pathname);
+        if (!onUsage) {
+          lastUsagePathname = '';
+          syncedCurrentUsageVisit = false;
+          return;
+        }
+
+        if (location.pathname !== lastUsagePathname) {
+          lastUsagePathname = location.pathname;
+          syncedCurrentUsageVisit = false;
+          lastGeminiFingerprint = '';
+        }
+
+        const result = scrapeGeminiUsagePage(document, location.href);
+        if (!result.windows.length) return;
+
+        const firstSyncForVisit = !syncedCurrentUsageVisit;
+        const fp = fingerprintGeminiWindows(result.windows);
+        if (!firstSyncForVisit && fp === lastGeminiFingerprint) return;
+        syncedCurrentUsageVisit = true;
+        lastGeminiFingerprint = fp;
+
+        browser.runtime
+          .sendMessage({
+            type: 'INGEST_GEMINI_USAGE',
+            accountSlot: result.accountSlot,
+            planTier: result.planTier,
+            windows: result.windows,
+            mode: firstSyncForVisit ? 'explicit_sync' : 'passive',
+          })
+          .catch(() => {});
+      };
+
+      let geminiTimer: number | undefined;
+      setTimeout(scanGemini, 1200);
+      window.addEventListener('popstate', () => {
+        clearTimeout(geminiTimer);
+        geminiTimer = window.setTimeout(scanGemini, 300);
+      });
+      new MutationObserver(() => {
+        clearTimeout(geminiTimer);
+        geminiTimer = window.setTimeout(scanGemini, 500);
+      }).observe(document.body, { childList: true, subtree: true });
+    }
+
     // ---- popup requests ----
     browser.runtime.onMessage.addListener((msg: any, sender, sendResponse) => {
       if (sender.id !== browser.runtime.id) {
         sendResponse({ ok: false, error: 'Unauthorized sender' });
         return false;
+      }
+      if (msg?.type === 'SYNC_GEMINI_SAME_ORIGIN' && provider === 'gemini') {
+        (async () => {
+          const ac = new AbortController();
+          const timer = setTimeout(() => ac.abort(), 10_000);
+          let detectedSlot: string | null = null;
+          try {
+            detectedSlot = detectGeminiAccountSlot(location.href, document);
+            if (!detectedSlot) {
+              browser.runtime.sendMessage({ type: 'CHECK_GEMINI_ACCOUNT', accountSlot: null }).catch(() => {});
+              sendResponse({
+                ok: false,
+                accountSlot: null,
+                planTier: null,
+                windows: [],
+                mode: 'passive',
+                fallbackToTab: true,
+              });
+              return;
+            }
+            const res = await fetch(geminiUsagePathFor(location.pathname, detectedSlot), {
+              credentials: 'include',
+              headers: { accept: 'text/html' },
+              signal: ac.signal,
+            }).catch(() => null);
+            let canAcceptSsrResponse = !!res?.ok;
+            if (res?.url) {
+              const resolved = resolveGeminiUsageResponse(res.url);
+              if (!resolved) {
+                canAcceptSsrResponse = false;
+              } else if (!resolved.isGeminiHost) {
+                browser.runtime.sendMessage({ type: 'CHECK_GEMINI_ACCOUNT', accountSlot: null }).catch(() => {});
+                sendResponse({
+                  ok: false,
+                  accountSlot: null,
+                  planTier: null,
+                  windows: [],
+                  mode: 'passive',
+                  fallbackToTab: true,
+                });
+                return;
+              } else if (!resolved.isUsagePath || resolved.accountSlot !== detectedSlot) {
+                canAcceptSsrResponse = false;
+              }
+            }
+            if (res && canAcceptSsrResponse) {
+              const html = await res.text().catch(() => null);
+              if (html) {
+                const extracted = extractGeminiUsageFromHtml(html);
+                if (extracted.windows.length > 0) {
+                  sendResponse({
+                    ok: true,
+                    accountSlot: detectedSlot,
+                    planTier: extracted.planTier,
+                    windows: extracted.windows,
+                    mode: 'explicit_sync',
+                    fallbackToTab: false,
+                  });
+                  return;
+                }
+              }
+            }
+            if (isGeminiUsagePath(location.pathname)) {
+              const scraped = scrapeGeminiUsagePage(document, location.href);
+              sendResponse({
+                ok: scraped.windows.length > 0,
+                accountSlot: scraped.accountSlot,
+                planTier: scraped.planTier,
+                windows: scraped.windows,
+                mode: 'passive',
+                fallbackToTab: scraped.windows.length === 0,
+              });
+              return;
+            }
+            sendResponse({
+              ok: false,
+              accountSlot: detectedSlot,
+              planTier: null,
+              windows: [],
+              mode: 'passive',
+              fallbackToTab: true,
+            });
+          } catch {
+            sendResponse({
+              ok: false,
+              accountSlot: detectedSlot,
+              planTier: null,
+              windows: [],
+              mode: 'passive',
+              fallbackToTab: true,
+            });
+          } finally {
+            clearTimeout(timer);
+          }
+        })();
+        return true;
       }
       if (msg?.type === 'SYNC_CLAUDE_SAME_ORIGIN' && provider === 'claude') {
         (async () => {
