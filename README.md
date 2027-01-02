@@ -30,9 +30,14 @@ Monitor estimated local turn counts across supported AI web chats, plus Claude 5
 - [![Watch Usage Tracker Video ShowCase](https://img.youtube.com/vi/XhnZQ-K3LaE/maxresdefault.jpg)](https://www.youtube.com/watch?v=XhnZQ-K3LaE)
 
 ### 2. Prompt Improver
-Rewrite rough prompts into clear, actionable requests using four presets (`Clear`, `Code`, `Structured`, `Concise`) with Before/After comparison, model-aware formatting (XML for Claude, Markdown for others), and an in-chat floating bar (`Alt+I` with Undo).
+Rewrite rough prompts into clear, actionable requests using four presets (`Clear`, `Code`, `Structured`, `Concise`) with Before/After comparison and an in-chat floating bar (`Alt+I` with Undo).
 
-- Works 100% offline with local heuristics by default, or with your own API key (BYOK).
+- **Local presets (`improveLocal`)**: Works 100% offline by default. `Clear`, `Code`, and `Concise` return cleaned plain prose (removing filler, fixing capitalization/punctuation, turning multi-step chains into numbered lists, and wrapping unformatted code in fences) regardless of target provider; `Concise` also strips filler phrases such as `in order to` and `make sure to`. Only `Structured` adds explicit section wrappers—`<task>` and `<output_format>` XML tags for Claude, or `**Task:**` and `**Output Format:**` Markdown sections for other providers.
+- **Optional AI (BYOK) formatting**: When an AI provider is configured, the system prompt passes a format preference (`claude_xml` for Claude, `markdown` for non-Claude `Structured`/`Code` presets, or `plain` for non-Claude `Clear`/`Concise` presets) as guidance rather than a guaranteed AI response.
+- **Synthetic example (`outline a sorting function`)**:
+  - `Clear`, `Code`, and `Concise` (Claude or ChatGPT): `Outline a sorting function.`
+  - `Structured` (Claude): `<task>` / `<output_format>` XML blocks wrapping the prompt and output instruction.
+  - `Structured` (ChatGPT): `**Task:**` / `**Output Format:**` Markdown sections wrapping the prompt and output instruction.
 - [![Watch Prompt Improver Video ShowCase](https://img.youtube.com/vi/B5h8ArNfOig/maxresdefault.jpg)](https://www.youtube.com/watch?v=B5h8ArNfOig)
 
 ### 3. Chat Handoff
@@ -91,42 +96,7 @@ See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md) for full details.
 ## Quick Start (Extension Development)
 
 ```bash
-git clone https://github.com/vib3withsimran/AI-Context-Companion.git
+git clone [https://github.com/vib3withsimran/AI-Context-Companion.git](https://github.com/vib3withsimran/AI-Context-Companion.git)
 cd AI-Context-Companion
 pnpm install
 pnpm run dev
-```
-
-While `pnpm run dev` is running, open `chrome://extensions/`, enable **Developer mode**, and use **Load unpacked** to select `.output/chrome-mv3-dev`. For a production build (`pnpm run build`), select `.output/chrome-mv3`.
-
-For full setup, testing, landing website, and Remotion video instructions, see:
-- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- [docs/ROADMAP.md](docs/ROADMAP.md)
-- [promo-video/README.md](promo-video/README.md)
-
----
-
-## Repository Structure
-
-Three independently installable projects:
-
-```text
-ai-context-companion/
-├── entrypoints/          # WXT MV3 extension (background, content scripts, popup, welcome)
-├── lib/                  # Shared extension logic (providers, usage, improve, handoff, coding/)
-├── tests/                # Vitest unit tests
-├── docs/                 # Development, architecture, and roadmap docs
-├── landing/              # Next.js 16 product & support website
-└── promo-video/          # Independent Remotion video production studio
-```
-
-**Tech Stack**: WXT, React 18, TypeScript, Tailwind CSS, `fflate`, Vitest (Extension) · Next.js 16, Tailwind CSS, Framer Motion (Landing) · Remotion 4 (Video Studio).
-
----
-
-## Contributing, Sponsorship & License
-
-- Read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) before opening an issue or PR.
-- Support ongoing open-source maintenance via [GitHub Sponsors / Buy Me a Coffee](.github/FUNDING.yml).
-- Licensed under the [MIT License](LICENSE).
