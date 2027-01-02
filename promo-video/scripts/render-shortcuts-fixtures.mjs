@@ -290,11 +290,39 @@ test('requires exactly one README row for each render script', () => {
   assert.match(duplicate.errors.join('\n'), /\[render:demo\].*Duplicate.*README\.md/);
 });
 
+test('accepts a scaled preview and still checks its composition and output path', () => {
+  const name = 'render:demo:preview';
+  const command = 'remotion render src/index.ts Demo out/preview.mp4 --scale=0.5';
+  const previewReadme = `${readme}\n| \`npm run ${name}\` | \`Demo\` | \`out/preview.mp4\` |`;
+  const preview = (changed) => validate({ scripts: { ...scripts, [name]: changed }, readme: previewReadme });
+
+  for (const scale of ['0.5', '1', '2', '16']) {
+    assert.deepEqual(preview(command.replace('0.5', scale)), { count: 2, errors: [] }, scale);
+  }
+  assert.match(preview(command.replace('Demo', 'Other')).errors.join('\n'), /\[render:demo:preview\].*Other.*not registered/);
+  assert.match(
+    preview(command.replace('preview.mp4', 'other.mp4')).errors.join('\n'),
+    /\[render:demo:preview\].*path mismatch.*other\.mp4.*preview\.mp4/,
+  );
+  assert.match(
+    preview(command.replace('preview.mp4', 'demo.mp4')).errors.join('\n'),
+    /\[render:demo:preview\].*out\/demo\.mp4.*conflicts with \[render:demo\]/,
+  );
+  for (const scale of ['0', '0.0', '17']) {
+    assert.match(preview(command.replace('0.5', scale)).errors.join('\n'), /\[render:demo:preview\].*--scale must be/, scale);
+  }
+});
+
 test('rejects unsupported commands instead of skipping them', () => {
   for (const command of [
     'remotion render src/index.ts Demo',
     'remotion render other.ts Demo out/demo.mp4',
     scripts['render:demo'] + ' && echo extra',
+    scripts['render:demo'] + ' --scale=0.5 && echo extra',
+    scripts['render:demo'] + ' --scale=half',
+    scripts['render:demo'] + ' --scale=-1',
+    scripts['render:demo'] + ' --scale=0.5 --scale=0.5',
+    scripts['render:demo'] + ' --scale=0.5 --concurrency=1',
   ]) {
     const { errors } = validate({ scripts: { 'render:demo': command } });
     assert.match(errors.join('\n'), /\[render:demo\].*package\.json.*expected/);

@@ -5,7 +5,9 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 const scriptPath = realpathSync(new URL(import.meta.url));
 const defaultPackageDir = dirname(dirname(scriptPath));
 const require = createRequire(scriptPath);
-const renderCommand = /^remotion render (?:\.\/)?src\/index\.ts (\w[\w-]*) ([\w./][\w./-]*)$/;
+const renderCommand = /^remotion render (?:\.\/)?src\/index\.ts (\w[\w-]*) ([\w./][\w./-]*)(?: --scale=(\d+(?:\.\d+)?))?$/;
+// Remotion refuses a larger scale.
+const MAX_SCALE = 16;
 
 const JSX_NAMED_ENTITIES = {
   lowbar: '_',
@@ -212,10 +214,13 @@ export function validateRenderShortcuts({ scripts, root, readme, packageDir = de
 
     const match = typeof command === 'string' && renderCommand.exec(command.trim().replace(/[ \t]+/g, ' '));
     if (!match) {
-      errors.push(`[${name}] package.json: expected "remotion render src/index.ts <id> <output>", got "${command}".`);
+      errors.push(`[${name}] package.json: expected "remotion render src/index.ts <id> <output> [--scale=<number>]", got "${command}".`);
       continue;
     }
-    const [, id, output] = match;
+    const [, id, output, scale] = match;
+    if (scale && !(Number(scale) > 0 && Number(scale) <= MAX_SCALE)) {
+      errors.push(`[${name}] package.json: --scale must be above 0 and at most ${MAX_SCALE}, got ${scale}.`);
+    }
     if (!ids.has(id)) errors.push(`[${name}] package.json targets "${id}", which is not registered in src/Root.tsx.`);
     const { key, label } = normalizeOutput(output, packageDir);
     const existing = outputs.get(key);
