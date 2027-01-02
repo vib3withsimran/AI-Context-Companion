@@ -106,11 +106,15 @@ export function versionArtifacts(
 }
 
 export function renameArtifact(artifacts: CodeArtifact[], id: string, newPath: string): CodeArtifact[] {
-  const clean = newPath.trim().replace(/^\.\//, '');
+  const clean = newPath
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^(?:\.\/)+/, '')
+    .replace(/\/{2,}/g, '/');
   if (!clean) return artifacts;
 
-  const isTaken = artifacts.some((a)=> a.id !== id && a.path === clean)
-  if (isTaken) return artifacts
+  const isTaken = artifacts.some((a) => a.id !== id && a.path === clean);
+  if (isTaken) return artifacts;
   return artifacts.map((a) => (a.id === id ? { ...a, path: clean } : a));
 }
 

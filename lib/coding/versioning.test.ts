@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CodeArtifact } from './types';
-import { versionArtifacts } from './versioning';
+import { renameArtifact, versionArtifacts } from './versioning';
 import { extractCodeArtifacts } from './extractor';
 
 function makeArtifact(content: string, version = 1, id = 'art-1'): CodeArtifact {
@@ -115,5 +115,22 @@ describe('versionArtifacts', () => {
 		const [res] = versionArtifacts(prev, next);
 		expect(res.status).toBe('modified');
 		expect(res.changeSummary).toBe('+2/-0 lines');
+	});
+});
+
+describe('renameArtifact', () => {
+	it('strips repeated ./ prefixes, normalizes backslashes, and collapses duplicate slashes', () => {
+		const artifacts = [makeArtifact('a', 1, 'art-1')];
+		expect(renameArtifact(artifacts, 'art-1', '././src//app.ts')[0].path).toBe('src/app.ts');
+		expect(renameArtifact(artifacts, 'art-1', 'src\\utils\\index.ts')[0].path).toBe('src/utils/index.ts');
+	});
+
+	it('prevents collisions when the target path uses repeated ./ or backslashes', () => {
+		const artifacts = [
+			{ ...makeArtifact('a', 1, 'art-1'), path: 'src/a.ts' },
+			{ ...makeArtifact('b', 1, 'art-2'), path: 'src/b.ts' },
+		];
+		expect(renameArtifact(artifacts, 'art-1', '././src/b.ts')).toBe(artifacts);
+		expect(renameArtifact(artifacts, 'art-1', 'src\\b.ts')).toBe(artifacts);
 	});
 });
