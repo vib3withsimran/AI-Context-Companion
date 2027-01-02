@@ -152,20 +152,41 @@ function walk(fields: PField[], now: number, found: Map<string, TimelineLimit>, 
     if (found.has(label)) continue;
     const next = labelIdx.find((j) => j > idx) ?? fields.length;
     const prev = [...labelIdx].reverse().find((j) => j < idx) ?? -1;
-    // Values normally follow their label; fall back to the fields before it
-    for (const scope of [fields.slice(idx + 1, next), fields.slice(prev + 1, idx)]) {
-      const acc = { utils: [] as number[], resets: [] as number[] };
-      collectNumbers(scope, acc);
-      let reset: number | null = null;
-      for (const r of acc.resets) {
-        reset = parseResetFlexible(r, now);
-        if (reset !== null) break;
+    const afterAcc = { utils: [] as number[], resets: [] as number[] };
+    const beforeAcc = { utils: [] as number[], resets: [] as number[] };
+    collectNumbers(fields.slice(idx + 1, next), afterAcc);
+    collectNumbers(fields.slice(prev + 1, idx), beforeAcc);
+
+    const findReset = (resets: number[]) => {
+      for (const r of resets) {
+        const parsed = parseResetFlexible(r, now);
+        if (parsed !== null) return parsed;
       }
-      // A plausible reset instant is required. Protobuf omits zero values, so a missing utilization means 0.
-      if (reset !== null) {
-        found.set(label, { window: label, utilization: acc.utils.length ? acc.utils[0] : 0, resetsAtMs: reset });
-        break;
-      }
+      return null;
+    };
+
+    // Values normally follow their label; fall back to the fields before it.
+    // When a single label sits between its utilization and reset in protobuf
+    // wire order, borrow utilization from the opposite side if no other label
+    // owns that side.
+    const afterReset = findReset(afterAcc.resets);
+    if (afterReset !== null) {
+      const utilization = afterAcc.utils.length
+        ? afterAcc.utils[0]
+        : prev === -1 && beforeAcc.utils.length
+        ? beforeAcc.utils[0]
+        : 0;
+      found.set(label, { window: label, utilization, resetsAtMs: afterReset });
+      continue;
+    }
+    const beforeReset = findReset(beforeAcc.resets);
+    if (beforeReset !== null) {
+      const utilization = beforeAcc.utils.length
+        ? beforeAcc.utils[0]
+        : next === fields.length && afterAcc.utils.length
+        ? afterAcc.utils[0]
+        : 0;
+      found.set(label, { window: label, utilization, resetsAtMs: beforeReset });
     }
   }
   if (depth < 6) for (const f of fields) if (f.sub) walk(f.sub, now, found, depth + 1);

@@ -95,6 +95,34 @@ describe('Timeline limit extraction (layout is a guess; the decoder does not dep
     expect(noReset.length).toBe(0);
   });
 
+  it('reads utilization when wire order places utilization and reset on opposite sides of the label', () => {
+    const utilBefore = cat(fDouble(1, 0.72), fStr(2, '5h'), fVarint(3, sec(NOW + HOUR)));
+    const limitsBefore = extractTimelineLimits(decodeProto(utilBefore)!, NOW);
+    expect(limitsBefore).toHaveLength(1);
+    expect(limitsBefore[0].window).toBe('5h');
+    expect(limitsBefore[0].utilization).toBe(0.72);
+
+    const resetBefore = cat(fVarint(1, sec(NOW + HOUR)), fStr(2, '7d'), fDouble(3, 0.35));
+    const limitsAfter = extractTimelineLimits(decodeProto(resetBefore)!, NOW);
+    expect(limitsAfter).toHaveLength(1);
+    expect(limitsAfter[0].window).toBe('7d');
+    expect(limitsAfter[0].utilization).toBe(0.35);
+  });
+
+  it('does not borrow another window label utilization when sibling labels share a message', () => {
+    const payload = cat(
+      fStr(1, '5h'),
+      fDouble(2, 0.6),
+      fVarint(3, sec(NOW + HOUR)),
+      fStr(4, '7d'),
+      fVarint(5, sec(NOW + 24 * HOUR)),
+    );
+    const limits = extractTimelineLimits(decodeProto(payload)!, NOW);
+    const by = Object.fromEntries(limits.map((l) => [l.window, l]));
+    expect(by['5h'].utilization).toBe(0.6);
+    expect(by['7d'].utilization).toBe(0);
+  });
+
   it('ignores implausible reset times and frames that only contain text', () => {
     const stale = cat(fStr(1, '5h'), fDouble(2, 0.4), fVarint(3, sec(NOW - 50 * HOUR)));
     expect(extractTimelineLimits(decodeProto(stale)!, NOW).length).toBe(0);
