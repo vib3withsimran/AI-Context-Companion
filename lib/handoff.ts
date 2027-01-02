@@ -274,7 +274,7 @@ export function renderCapsule(
   ];
 
   if (opts.includeProblem) {
-    parts.push(`## Problem / Goal\n${sec.problem}`);
+    parts.push(`## Problem / Goal\n${closeUnterminatedFence(sec.problem)}`);
   }
   if (opts.includeTried) {
     parts.push(`## What has been tried & outcomes\n${list(sec.tried, 'Nothing captured.')}`);
@@ -290,7 +290,7 @@ export function renderCapsule(
     parts.push(`## Next steps\n${list(sec.next, 'Continue from the latest request below.')}`);
   }
   if (opts.includeLatest) {
-    parts.push(`## Latest request\n${sec.latest}`);
+    parts.push(`## Latest request\n${closeUnterminatedFence(sec.latest)}`);
   }
   if (opts.includeTranscript && sec.transcript) {
     parts.push(`## Full conversation transcript\n${sec.transcript}`);
