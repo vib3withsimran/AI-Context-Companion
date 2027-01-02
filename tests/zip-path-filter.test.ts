@@ -13,4 +13,17 @@ describe('ZIP handoff path filtering', () => {
     expect(result.artifacts.map(file => file.path).sort()).toEqual([...keep].sort());
     expect(result.skipped.ignored).toBe(ignore.length);
   });
+
+  it('infers languages from filenames without including parent directories', () => {
+    const files = [
+      { path: 'docs/README', content: 'Documentation', lang: 'txt' },
+      { path: 'v1.2/README', content: 'Release notes', lang: 'txt' },
+      { path: 'src/App.TS', content: 'export const app = 1;', lang: 'ts' },
+      { path: 'config/app.yaml', content: 'enabled: true', lang: 'yml' },
+    ];
+    const entries = files.map(({ path, content }) => [path, strToU8(content)]);
+    const result = parseZipBuffer(zipSync(Object.fromEntries(entries)), 'claude', 1000);
+
+    expect(result.artifacts).toMatchObject(files);
+  });
 });
