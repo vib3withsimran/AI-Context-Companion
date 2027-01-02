@@ -42,6 +42,7 @@ describe('renderCapsule optional sections (#69)', () => {
     const { text } = renderCapsule(FULL_SECTIONS);
 
     expect(text).toContain('# Context handoff: Capsule Section Test');
+    expect(text).toContain('Read this fully, then continue from "Next steps".');
     expect(text).toContain('## Problem / Goal');
     expect(text).toContain('UNIQUE_PROBLEM_TEXT');
     expect(text).toContain('## What has been tried & outcomes');
@@ -57,6 +58,28 @@ describe('renderCapsule optional sections (#69)', () => {
 
     expect(text).not.toContain('## Full conversation transcript');
     expect(text).not.toContain('UNIQUE_TRANSCRIPT_TEXT');
+  });
+
+  it('uses neutral opening instructions when Next steps is disabled', () => {
+    const { text } = renderCapsule(FULL_SECTIONS, {
+      ...DEFAULT_CAPSULE_OPTIONS,
+      includeNext: false,
+    });
+
+    expect(text).not.toContain('## Next steps');
+    expect(text).toContain('Read this fully, then continue from the available context.');
+    expect(text).not.toContain('continue from "Next steps"');
+  });
+
+  it('uses neutral empty Next steps wording when Latest request is disabled', () => {
+    const { text } = renderCapsule(
+      { ...FULL_SECTIONS, next: [] },
+      { ...DEFAULT_CAPSULE_OPTIONS, includeLatest: false },
+    );
+
+    expect(text).toContain('## Next steps\n- Continue using the available context.');
+    expect(text).not.toContain('## Latest request');
+    expect(text).not.toContain('Continue from the latest request below.');
   });
 
   it('omits code or decisions heading and text when individually disabled', () => {

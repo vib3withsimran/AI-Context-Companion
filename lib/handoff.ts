@@ -268,9 +268,10 @@ export function renderCapsule(
   sec: HandoffSections,
   opts: CapsuleOptions = DEFAULT_CAPSULE_OPTIONS,
 ): { text: string; sanitizedCount: number } {
+  const continuation = opts.includeNext ? 'continue from "Next steps"' : 'continue from the available context';
   const parts: string[] = [
     `# Context handoff: ${sec.title}`,
-    `Continuing from ${sec.providerName} (${new Date().toLocaleDateString()}). Read this fully, then continue from "Next steps".`,
+    `Continuing from ${sec.providerName} (${new Date().toLocaleDateString()}). Read this fully, then ${continuation}.`,
   ];
 
   if (opts.includeProblem) {
@@ -287,7 +288,10 @@ export function renderCapsule(
     parts.push(`## Relevant code\n${code.length ? code.join('\n\n') : '_No code captured._'}`);
   }
   if (opts.includeNext) {
-    parts.push(`## Next steps\n${list(sec.next, 'Continue from the latest request below.')}`);
+    const emptyNext = opts.includeLatest
+      ? 'Continue from the latest request below.'
+      : 'Continue using the available context.';
+    parts.push(`## Next steps\n${list(sec.next, emptyNext)}`);
   }
   if (opts.includeLatest) {
     parts.push(`## Latest request\n${sec.latest}`);
