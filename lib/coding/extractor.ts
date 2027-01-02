@@ -131,7 +131,7 @@ export function guessPathFromContext(
     precedingText.slice(-240).match(FILE_PATH_RE)?.[1],
   ];
   for (const c of candidates) {
-    if (c && !c.startsWith('http') && c.length <= 120) return c.replace(/^\.\//, '');
+    if (c && !/^https?:\/\//i.test(c) && c.length <= 120) return c.replace(/^\.\//, '');
   }
   return null;
 }

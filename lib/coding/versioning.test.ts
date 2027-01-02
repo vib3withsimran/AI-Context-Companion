@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CodeArtifact } from './types';
 import { versionArtifacts } from './versioning';
+import { extractCodeArtifacts } from './extractor';
 
 function makeArtifact(content: string, version = 1, id = 'art-1'): CodeArtifact {
 	return {
@@ -16,6 +17,55 @@ function makeArtifact(content: string, version = 1, id = 'art-1'): CodeArtifact 
 }
 
 describe('versionArtifacts', () => {
+	const capture = (values: number[]) => {
+		const html = values.map((value) => `<div data-message-author-role="assistant"><p>src/a.ts</p><pre><code>export const x = ${value};</code></pre></div>`).join('');
+		return extractCodeArtifacts('chatgpt', new DOMParser().parseFromString(html, 'text/html'), 1000).artifacts;
+	};
+
+	it('keeps only the latest repeated path and counts appended edits and reverts', () => {
+		const batch = capture([1, 2]);
+		let saved = versionArtifacts([], batch);
+		expect(saved).toHaveLength(1);
+		expect(saved[0]).toMatchObject({ content: 'export const x = 2;', version: 1, status: 'created' });
+		for (let i = 0; i < 3; i++) saved = versionArtifacts(saved, batch);
+		expect(saved[0]).toMatchObject({ content: 'export const x = 2;', version: 1, status: 'unchanged' });
+		saved = versionArtifacts(saved, capture([1, 2, 3]));
+		expect(saved[0]).toMatchObject({ content: 'export const x = 3;', version: 2, status: 'modified' });
+		saved = versionArtifacts(saved, capture([1, 2, 3, 1]));
+		expect(saved[0]).toMatchObject({ content: 'export const x = 1;', version: 3, status: 'modified' });
+	});
+
+	it('clears stale change details when an unchanged capture repeats', () => {
+		const saved = versionArtifacts([], capture([1, 2]));
+		const modified = versionArtifacts(saved, capture([1, 2, 3]));
+		expect(modified[0].changeSummary).toBeDefined();
+		expect(modified[0].changedLineRanges).toBeDefined();
+
+		const unchanged = versionArtifacts(modified, capture([1, 2, 3]));
+		expect(unchanged[0]).toMatchObject({ status: 'unchanged', version: 2 });
+		expect(unchanged[0].changeSummary).toBeUndefined();
+		expect(unchanged[0].changedLineRanges).toBeUndefined();
+	});
+
+	it('keeps last duplicate snapshot content and id with the highest version', () => {
+		const first = { ...makeArtifact('old', 4, 'first'), path: 'same.ts' };
+		const last = { ...makeArtifact('saved', 2, 'last'), path: 'same.ts' };
+		const [result] = versionArtifacts([first, last], []);
+		expect(result).toMatchObject({ id: 'last', content: 'saved', version: 4, status: 'unchanged' });
+	});
+
+	it('keeps interleaved latest paths and unrelated saved files', () => {
+		const file = (path: string, content: string) => ({ ...makeArtifact(content, 1, path), path });
+		const result = versionArtifacts([file('keep.ts', 'keep')], [file('a.ts', 'a1'), file('b.ts', 'b'), file('a.ts', 'a2')]);
+		expect(result.map(({ path, content }) => [path, content])).toEqual([['keep.ts', 'keep'], ['a.ts', 'a2'], ['b.ts', 'b']]);
+	});
+
+	it('leaves a saved file unchanged when it changes and returns between captures', () => {
+		const saved = versionArtifacts([], capture([2]));
+		const roundTrip = versionArtifacts(saved, capture([2, 1, 2]));
+		expect(roundTrip[0]).toMatchObject({ content: 'export const x = 2;', version: 1, status: 'unchanged' });
+	});
+
 	it('counts duplicate line additions', () => {
 		const prev = [makeArtifact('run();', 1, 'art-1')];
 		const next = [makeArtifact('run();\nrun();', 1, 'incoming-1')];

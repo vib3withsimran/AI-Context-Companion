@@ -59,11 +59,21 @@ export function versionArtifacts(
   const byPath = new Map<string, CodeArtifact>();
   const usedIds = new Set<string>();
   for (const art of previous) {
-    byPath.set(art.path, { ...art, status: 'unchanged' });
     usedIds.add(art.id);
+    const saved = byPath.get(art.path);
+    byPath.set(art.path, {
+      ...art,
+      version: Math.max(art.version, saved?.version ?? 0),
+      status: 'unchanged',
+      changeSummary: undefined,
+      changedLineRanges: undefined,
+    });
   }
 
-  for (const next of incoming) {
+  const latestByPath = new Map<string, CodeArtifact>();
+  for (const next of incoming) latestByPath.set(next.path, next);
+
+  for (const next of latestByPath.values()) {
     const prev = byPath.get(next.path);
     if (!prev) {
       // A renamed file keeps its ID even when its original path is imported again.

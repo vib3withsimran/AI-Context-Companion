@@ -22,6 +22,13 @@ const splitList = (val: string): string[] =>
     .map((s) => s.replace(/^[-*]\s*/, '').trim())
     .filter(Boolean);
 
+// Shell separators are part of a command; only separate explicit bullet items.
+const splitRunInstructions = (val: string): string[] =>
+  val
+    .split(/\r?\n[ \t]*[-*][ \t]+/)
+    .map((s) => s.replace(/^[-*][ \t]+/, '').trim())
+    .filter(Boolean);
+
 export function parseCheckpointReply(
   messages: Conversation['messages'],
   now: number = Date.now(),
@@ -53,7 +60,7 @@ export function parseCheckpointReply(
     const filesChanged = splitList(fields.files_changed || '');
     const errors = splitList(fields.known_errors || '').map((summary) => ({ summary }));
     const decisions = splitList(fields.decisions || '');
-    const runInstructions = splitList(fields.how_to_run || '');
+    const runInstructions = splitRunInstructions(fields.how_to_run || '');
     const parsedCount = [
       fields.goal,
       stack.length,

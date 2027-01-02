@@ -5,6 +5,13 @@ import type { BucketKind, BucketReading } from './usage-types';
 
 const all = (s: string) => Array.from(document.querySelectorAll<HTMLElement>(s));
 
+// Scratch holders toText() adds to body. The conversation observer ignores mutations made only of these.
+const scratchHolders = new WeakSet<Node>();
+export function isScratchRecord(record: MutationRecord): boolean {
+  const nodes = [...Array.from(record.addedNodes), ...Array.from(record.removedNodes)];
+  return nodes.length > 0 && nodes.every((node) => scratchHolders.has(node));
+}
+
 function toText(el: HTMLElement): string {
   const clone = el.cloneNode(true) as HTMLElement;
   const codeBlocks: { marker: string; markdown: string }[] = [];
@@ -28,6 +35,7 @@ function toText(el: HTMLElement): string {
   const holder = document.createElement('div');
   holder.style.cssText = 'position:fixed;left:-99999px;top:0;opacity:0;pointer-events:none;width:800px';
   holder.appendChild(clone);
+  scratchHolders.add(holder);
   document.body.appendChild(holder);
   let text = (clone.innerText || clone.textContent || '').trim();
   holder.remove();

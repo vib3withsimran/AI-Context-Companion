@@ -861,9 +861,7 @@ export default defineBackground(() => {
       const incoming = msg.snapshot as CodingSnapshot;
       withSnapshotLock(incoming.chatId, async () => {
         const existing = await getCodingSnapshot(incoming.chatId);
-        const mergedArtifacts = existing
-          ? versionArtifacts(existing.artifacts, incoming.artifacts)
-          : incoming.artifacts;
+        const mergedArtifacts = versionArtifacts(existing?.artifacts ?? [], incoming.artifacts);
         const nextSnap: CodingSnapshot = {
           ...incoming,
           artifacts: mergedArtifacts,

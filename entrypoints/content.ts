@@ -7,6 +7,7 @@ import {
   findInput,
   getInputText,
   scrapeClaudeUsagePage,
+  isScratchRecord,
   scrapeMessages,
   setInputText,
   userMessageCount,
@@ -528,7 +529,10 @@ export default defineContentScript({
       }, 600);
     };
     setTimeout(check, 1500); // baseline
-    new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+    // Batches made only of scrapeMessages() scratch holders are ignored so a scan cannot trigger another scan.
+    new MutationObserver((records) => {
+      if (!records.every(isScratchRecord)) schedule();
+    }).observe(document.body, { childList: true, subtree: true });
 
     // ---- Passive UI capture on claude.ai/settings/usage + MAIN-world stream bridge ----
     if (provider === 'claude') {

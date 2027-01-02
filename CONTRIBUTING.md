@@ -18,7 +18,8 @@ To avoid duplicate work and wasted effort, please follow this workflow before wr
    - **Technical Improvement** (`chore` + `needs-triage`) — for tooling, testing, refactoring, CI/CD, or maintenance
 3. **Wait for maintainer approval** of the issue scope before implementing. New issues start with `needs-triage`; once `@vib3withsimran` approves the scope, the issue is marked `ready-for-contribution`. Contributors may create and claim their own approved issues, but cannot approve their own issues.
 4. **Claim with `/assign`** (up to **3** open assigned issues at a time). Do not work on issues assigned to someone else.
-   - Comment `/assign` on an open, unassigned `ready-for-contribution` issue. Use `/unassign` to step away.
+   - Comment `/assign` on an open, unassigned issue only when it has the `ready-for-contribution` label and does not have the `needs-triage` or `blocked` label. Use `/unassign` to step away.
+   - **Re-claiming an issue**: After any assignment removal recorded by GitHub, non-maintainers must wait **24 hours** before using `/assign` on that same issue again. This includes `/unassign`, automatic expiration, and removing the assignee through GitHub. The wait applies per contributor and per issue; maintainers are exempt. For example, if you unassigned yourself 2 hours ago, wait 22 more hours before reclaiming that issue.
    - Any eligible contributor can claim an issue opened by the repository owner. For contributor-opened issues, only the issue author or the repository owner can use `/assign`.
    - **7-day duration**: Assignments send a reminder at ~6 days and expire automatically after 7 days (on the first scheduled run after the deadline) unless you have an **open linked PR** (`Closes #...`) under review or request a maintainer `/extend` in the comments.
    - See [docs/GITHUB_AUTOMATION.md](docs/GITHUB_AUTOMATION.md) for full automation details.

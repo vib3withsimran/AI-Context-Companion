@@ -12,16 +12,22 @@ export async function POST(req: Request) {
     );
   }
 
+  let body;
   try {
-    const body = await req.json();
-    const reason = typeof body?.reason === 'string' ? body.reason.trim().slice(0, 200) : '';
-    const details = typeof body?.details === 'string' ? body.details.trim().slice(0, 5000) : null;
-    const version = typeof body?.version === 'string' ? body.version.trim().slice(0, 40) : null;
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ ok: false, error: 'Invalid request.' }, { status: 400 });
+  }
 
-    if (!reason) {
-      return NextResponse.json({ ok: false, error: 'Please select a reason.' }, { status: 400 });
-    }
+  const reason = typeof body?.reason === 'string' ? body.reason.trim().slice(0, 200) : '';
+  const details = typeof body?.details === 'string' ? body.details.trim().slice(0, 5000) : null;
+  const version = typeof body?.version === 'string' ? body.version.trim().slice(0, 40) : null;
 
+  if (!reason) {
+    return NextResponse.json({ ok: false, error: 'Please select a reason.' }, { status: 400 });
+  }
+
+  try {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
     if (!url || !key) {
@@ -41,6 +47,6 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ ok: true });
   } catch {
-    return NextResponse.json({ ok: false, error: 'Invalid request.' }, { status: 400 });
+    return NextResponse.json({ ok: false, error: 'Could not save feedback.' }, { status: 500 });
   }
 }

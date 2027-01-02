@@ -339,17 +339,26 @@ describe('local transcript size limit (#148)', () => {
     expect(hasUnpairedSurrogate(transcript)).toBe(false);
   });
 
-  it('closes a fenced block when truncating the newest message', () => {
-    const transcript = transcriptFor([
-      { role: 'assistant', text: `\`\`\`ts\n${'x'.repeat(TRANSCRIPT_LIMIT)}\n\`\`\`` },
-    ]);
-    const message = transcript.split('---').at(-1) ?? '';
-    const fences = message.match(/^```/gm) ?? [];
+  it.each([
+    ['LF', '\n', '```'],
+    ['LF', '\n', '~~~'],
+    ['CRLF', '\r\n', '```'],
+    ['CRLF', '\r\n', '~~~'],
+    ['CRLF', '\r\n', '````'],
+    ['LF', '\n', '~~~~'],
+  ])('closes a truncated %s block with its matching marker (%j, %s)', (_, eol, marker) => {
+    const inner = marker.length > 3 ? marker.slice(0, 3) + eol : '';
+    const start = marker + 'ts' + eol + inner;
+    const text = start + 'x'.repeat(42_000) + eol + marker;
+    const transcript = transcriptFor([{ role: 'assistant', text }]);
 
     expect(transcript.length).toBeLessThanOrEqual(TRANSCRIPT_LIMIT);
-    expect(transcript).toContain('**ASSISTANT**:\n');
-    expect(fences.length % 2).toBe(0);
-    expect(transcript).toContain('x'.repeat(100));
-    expect(transcript).toContain('[Newest message shortened');
+    expect(transcript).toContain('**ASSISTANT**:\n' + start + 'x'.repeat(100));
+    expect(transcript).toContain('x\n' + marker + '\n\n[Newest message shortened');
+  });
+
+  it('preserves short fenced transcripts with Windows line endings', () => {
+    const text = '~~~js\r\nconst x = 42;\r\n~~~';
+    expect(transcriptFor([{ role: 'assistant', text }])).toBe('**ASSISTANT**:\n' + text);
   });
 });

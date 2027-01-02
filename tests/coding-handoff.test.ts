@@ -3,6 +3,7 @@ import { zipSync, strToU8 } from 'fflate';
 import {
   extractCodeArtifacts,
   extractClaudeTurnStatus,
+  guessPathFromContext,
   isExperimentalCodingSource,
   isProviderStreaming,
   shouldAutoCaptureCodingSnapshot,
@@ -111,7 +112,12 @@ describe('Coding-Aware Handoff (Phase A)', () => {
 
     expect(files).toHaveLength(2);
     expect(files.find(file => file.path === b)).toMatchObject({
-      id: original[0].id, version: 2, changeSummary: updated[0].changeSummary,
+      id: original[0].id,
+      content: updated[0].content,
+      version: 2,
+      status: 'unchanged',
+      changeSummary: undefined,
+      changedLineRanges: undefined,
     });
     expect(files.find(file => file.path === a)).toMatchObject({ version: 1, status: 'created' });
     for (const file of files) {
@@ -141,6 +147,31 @@ describe('Coding-Aware Handoff (Phase A)', () => {
     expect(artifacts).toHaveLength(1);
     expect(artifacts[0].path).toBe('src/auth.ts');
     expect(artifacts[0].lang).toBe('ts');
+  });
+
+  it.each(['httpClient.ts', 'http/server.ts', 'httpsHelper.js', 'server.ts'])(
+    'preserves %s in code headers and nearby text',
+    (path) => {
+      expect(guessPathFromContext(path, '', '')).toBe(path);
+      expect(guessPathFromContext('', `Updated ${path}:`, '')).toBe(path);
+    },
+  );
+
+  it.each(['http://example.org/server.ts', 'HTTPS://example.org/server.ts'])(
+    'ignores a file directive with the URL %s and checks the header',
+    (url) => {
+      expect(guessPathFromContext('server.ts', '', `// file: ${url}`)).toBe('server.ts');
+    },
+  );
+
+  it.each(['https://example.org/server.ts', ''])('uses an unnamed block fallback for "%s"', (text) => {
+    const doc = parseHtml(`
+      <div data-testid="assistant-message">
+        <p>${text}</p>
+        <pre><code class="language-ts">export const a = 42;</code></pre>
+      </div>
+    `);
+    expect(extractCodeArtifacts('claude', doc, 1_000).artifacts[0].path).toBe('untitled-1.ts');
   });
 
   it('reports selectors_broken when assistant messages fail to match on non-empty page', () => {
@@ -424,6 +455,49 @@ describe('Coding-Aware Handoff (Phase A)', () => {
       isStale: false,
     });
     expect(parse('\r\n')).toEqual(lf);
+  });
+
+  it.each([
+    'npm test | tee results.log',
+    'pnpm test || pnpm run lint',
+    'node -e "console.log(1); console.log(2)"',
+    'pnpm test && pnpm run lint',
+  ])('preserves shell operators in a checkpoint command: %s', (command) => {
+    const progress = parseCheckpointReply(
+      [{ role: 'assistant', text: `<<<HANDOFF_STATUS>>>\nhow_to_run: ${command}\n<<<END_HANDOFF_STATUS>>>` }],
+      1000,
+    );
+    expect(progress?.runInstructions).toEqual([command]);
+  });
+
+  it.each(['\n', '\r\n'])('preserves ordered checkpoint command bullets and rendered instructions (%j)', (eol) => {
+    const commands = [
+      'npm test | tee results.log',
+      'pnpm test || pnpm run lint',
+      'node -e "console.log(1); console.log(2)"',
+    ];
+    const text = [
+      '<<<HANDOFF_STATUS>>>',
+      'goal: Fix tests',
+      'stack: TypeScript; Vitest | Node',
+      'how_to_run:',
+      `- ${commands[0]}`,
+      `  * ${commands[1]}`,
+      `- ${commands[2]}`,
+      '<<<END_HANDOFF_STATUS>>>',
+    ].join(eol);
+    const progress = parseCheckpointReply([{ role: 'assistant', text }], 1000)!;
+    expect(progress.stack).toEqual(['TypeScript', 'Vitest', 'Node']);
+    expect(progress.runInstructions).toEqual(commands);
+
+    const capsule = renderCodingCapsule({
+      chatId: 'fixture',
+      provider: 'chatgpt',
+      targetProvider: 'chatgpt',
+      progress,
+      artifacts: [],
+    });
+    expect(capsule.text).toContain(`How to run:\n${commands.map((command) => `- ${command}`).join('\n')}`);
   });
 
   it('preserves complete heuristic run instructions and distinct commands', () => {
